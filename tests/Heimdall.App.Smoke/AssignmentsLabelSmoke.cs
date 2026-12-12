@@ -32,6 +32,7 @@ namespace Heimdall.App.Smoke
             {
                 ProfileId = secondProfile.Id,
                 Device = "Second controller",
+                Controls = [new("axis", "Trigger", "JOY_BTN7", 20, 20, 200, 50)],
                 Svg = graphic.Svg.Replace("black", "navy", StringComparison.Ordinal)
             };
             var workspace = new DcsEditorWorkspaceSnapshot(new(module, [profile, secondProfile], [], [], "smoke"), [], [],
@@ -86,6 +87,30 @@ namespace Heimdall.App.Smoke
                 devices.SelectedValue = secondProfile.Id;
                 ThemeControlSmoke.Pump(window);
                 var secondArtwork = diagram.Children.OfType<Canvas>().Single().Children.OfType<Image>().Single().Source;
+                var unassigned = diagram.Children.OfType<Canvas>().Single().Children.OfType<Border>().Single();
+                if (unassigned.Child is not TextBlock { Text: "BTN_7 - Trigger" })
+                    throw new InvalidOperationException("Unassigned DCS callout lost its physical input and authored caption.");
+                ((ComboBox)view.FindName("InputPicker")!).SelectedValue = "JOY_BTN7";
+                ThemeControlSmoke.Pump(window);
+                if (((TextBox)view.FindName("LabelEditor")!).Text.Length != 0)
+                    throw new InvalidOperationException("An editor-only unassigned hint leaked into the saved label editor.");
+                var sharedCanvas = new Canvas();
+                var presenter = new Heimdall.App.Games.HardwareDiagramPresenter(sharedCanvas);
+                var emptyPage = new KneeboardComposite("", "", new Dictionary<string, IReadOnlyList<KneeboardLabelVariant>>(),
+                    new Dictionary<string, string>(), []);
+                presenter.Show(secondGraphic, emptyPage, new Heimdall.App.Games.HardwareDiagramInteractions(null));
+                if (presenter.Regions.Single().Outline.Child is not TextBlock { Text: "BTN_7 - Trigger" })
+                    throw new InvalidOperationException("Shared game editor omitted the unassigned input hint.");
+                var assignedPage = emptyPage with
+                {
+                    Labels = new Dictionary<string, IReadOnlyList<KneeboardLabelVariant>>
+                    {
+                        ["axis"] = [new("Assigned", "#ffffff", AssignmentLayer.Module, "")]
+                    }
+                };
+                presenter.Show(secondGraphic, assignedPage, new Heimdall.App.Games.HardwareDiagramInteractions(null));
+                if (presenter.Regions.Single().Outline.Child is not null || emptyPage.Labels.Count != 0)
+                    throw new InvalidOperationException("An editor hint covered an assignment or mutated the render projection.");
                 if (ReferenceEquals(firstArtwork, secondArtwork))
                     throw new InvalidOperationException("Switching to distinct DCS artwork reused the previous controller image.");
                 devices.SelectedValue = profile.Id;

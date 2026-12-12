@@ -31,6 +31,14 @@ namespace Heimdall.App.Games
                 var border = new Border { Width = control.Width, Height = control.Height, Background = Brushes.Transparent,
                     BorderBrush = Brushes.Transparent, BorderThickness = new Thickness(3), AllowDrop = true,
                     ToolTip = tooltip?.Invoke(control) ?? control.Label + " · " + control.InputKey, Tag = control };
+                if (!page.Labels.TryGetValue(control.Control, out var labels) || labels.Count == 0)
+                    border.Child = new TextBlock
+                    {
+                        Text = AssignmentInputLabel.ForUnassignedCallout(control.InputKey, control.Label),
+                        FontSize = 11, TextWrapping = TextWrapping.Wrap,
+                        TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                        Foreground = Brushes.White, IsHitTestVisible = false
+                    };
                 Canvas.SetLeft(border, control.X); Canvas.SetTop(border, control.Y);
                 if (actions.Select is { } select)
                     border.MouseLeftButtonDown += (_, e) => { select(control); e.Handled = true; };

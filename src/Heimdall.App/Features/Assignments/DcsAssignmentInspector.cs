@@ -15,7 +15,6 @@ namespace Heimdall.App.Features.Assignments
         Button RenameGenericControlButton,
         Action refreshActions)
     {
-        private const string UnAssignedText = "Unassigned";
         #region BEGIN Public
         internal void Select(HardwareGraphicControl control, UiLayerDiagram diagram, string caption, bool protectedInput, string modifierDescription)
         {
@@ -46,7 +45,7 @@ namespace Heimdall.App.Features.Assignments
                     (pendingAssignment is null ? "" : "\nExisting assignment can still be cleared.");
             refreshActions();
             state.UpdatingLabel = true;
-            LabelEditor.Text = protectedInput || caption == UnAssignedText ? "" : caption;
+            LabelEditor.Text = protectedInput || pendingAssignment is null ? "" : caption;
             LabelEditor.IsEnabled = !protectedInput;
             state.UpdatingLabel = false;
             var isGeneric = diagram.GenericCapabilities is not null;

@@ -7,6 +7,20 @@ namespace Heimdall.Tests
     public sealed class AssignmentInputLabelTests
     {
         #region BEGIN Public
+        /// <summary>Editor hints identify every input while keeping compact button numbers and authored captions.</summary>
+        [Theory]
+        [InlineData("JOY_BTN7", "Trigger", "BTN_7 - Trigger")]
+        [InlineData("JOY_BTN7", "B07 | Trigger", "BTN_7 - Trigger")]
+        [InlineData("JOY_BTN7", "Button 7", "BTN_7")]
+        [InlineData("JOY_BTN7", null, "BTN_7")]
+        [InlineData("JOY_RX", "Roll", "JOY_RX - Roll")]
+        [InlineData("JOY_BTN_POV1_U", "Hat up", "JOY_BTN_POV1_U - Hat up")]
+        [InlineData("Space", "Space", "Space")]
+        public void FormatsUnassignedEditorCallouts(string key, string? caption, string expected)
+        {
+            Assert.Equal(expected, AssignmentInputLabel.ForUnassignedCallout(key, caption));
+        }
+
         /// <summary>Combines physical button identifiers and captions without duplicating a matching button number.</summary>
         [Theory]
         [InlineData("JOY_BTN1", "Button 1 - VIACOM TX1", "Button 1 — VIACOM TX1")]
