@@ -38,7 +38,7 @@ namespace Heimdall.App.Features.Assignments
                 void Redraw()
                 {
                     pages.Children.Clear();
-                    var images = DeviceKneeboardPages.Render(diagram, page, "HEIMDALL · current draft preview",
+                    var images = DeviceKneeboardPages.Render(diagram, page with { Typography = KneeboardTypographyPreferences.Current }, "HEIMDALL · current draft preview",
                         AppearanceManager.HasBackground(view), AppearanceManager.ArtworkOpacityFor(view));
                     foreach (var png in images)
                     {

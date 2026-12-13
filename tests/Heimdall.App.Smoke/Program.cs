@@ -67,6 +67,7 @@ namespace Heimdall.App.Smoke
                 "browser-state" => BrowserEditorConformanceSmoke.Verify,
                 "device-add" => VerifyDeviceAdd,
                 "callout-labels" => AssignmentsLabelSmoke.Verify,
+                "kneeboard-text" => KneeboardTypographySmoke.Verify,
                 _ => throw new ArgumentException("Unknown smoke group: " + group, nameof(group))
             };
             // Every group owns the shared themed host; startup creates it after logging, as the single-process Main did.
@@ -120,6 +121,7 @@ namespace Heimdall.App.Smoke
         }
         private static void GamesGroup()
         {
+            KneeboardTypographySmoke.Verify();
             Console.WriteLine("Smoke: game selection and Elite profile authoring.");
             GameWorkspaceSmoke.Verify();
             SharedConsumerHostSmoke.Verify();

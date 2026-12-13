@@ -100,8 +100,17 @@ namespace Heimdall.Tests
                     .Concat(DcsSnapshotSummaryKneeboardRenderer.Generate(reopened)).ToDictionary(x => x.Key, x => x.Value);
                 var legacyPages = Directory.GetFiles(Path.Combine(FixtureRoot, "Expected", "KNEEBOARD"), "*.png", SearchOption.AllDirectories);
                 Assert.Equal(6, legacyPages.Length);
-                Assert.Equal(legacyPages.Select(x => Path.GetRelativePath(Path.Combine(FixtureRoot, "Expected"), x).Replace('\\', '/')).Order(StringComparer.Ordinal),
-                    rendered.Keys.Order(StringComparer.Ordinal));
+                var originalPaths = legacyPages.Select(x => Path.GetRelativePath(Path.Combine(FixtureRoot, "Expected"), x).Replace('\\', '/')).ToHashSet(StringComparer.Ordinal);
+                Assert.All(originalPaths, path => Assert.Contains(path, rendered.Keys));
+                var continuations = rendered.Keys.Except(originalPaths).ToArray();
+                Assert.NotEmpty(continuations);
+                Assert.All(continuations, path =>
+                {
+                    Assert.Contains(originalPaths, original => path.StartsWith(original[..^4] + "-", StringComparison.Ordinal));
+                    using var image = SKBitmap.Decode(rendered[path]);
+                    Assert.Equal(1200, image.Width);
+                    Assert.Equal(1600, image.Height);
+                });
                 var pageReport = legacyPages.Select(file =>
                 {
                     var path = Path.GetRelativePath(Path.Combine(FixtureRoot, "Expected"), file).Replace('\\', '/');

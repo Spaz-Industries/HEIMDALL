@@ -27,6 +27,7 @@ namespace Heimdall.App.Features.Kneeboards
             InitializeComponent();
             _viewport = new DiagramViewport(DiagramScroll, ZoomBox, Zoom, "kneeboards.zoom");
             AppearanceManager.ObserveArtwork(this, RefreshPreview);
+            KneeboardTypographyPreferences.Observe(this, RefreshPreview);
         }
 
 
@@ -41,6 +42,17 @@ namespace Heimdall.App.Features.Kneeboards
         #endregion END Public
 
         #region BEGIN private helpers
+        private void TypographyClicked(object sender, RoutedEventArgs e)
+        {
+            var workspace = _context?.Working ?? _context?.Saved;
+            var selected = workspace?.Pages.OrderBy(x => x.Order).ElementAtOrDefault(Math.Max(0, KneeboardList.SelectedIndex));
+            var diagram = selected?.Kind == KneeboardPageKind.Device ? workspace?.Diagrams.FirstOrDefault(x => DcsKneeboardPageLocator.PageKeyForProfile(workspace!, x.ProfileId) == selected.StableKey) : null;
+            var page = diagram is not null && workspace is not null
+                ? DcsKneeboardDraftProjection.CreateCombined(workspace, diagram, workspace.Assignments, workspace.Labels) : null;
+            new KneeboardTypographyWindow(diagram, page) { Owner = Window.GetWindow(this) }.ShowDialog();
+            RefreshPreview();
+        }
+
         private void FitDiagramClicked(object sender, RoutedEventArgs e) => _viewport.Fit();
 
         private void Refresh()
@@ -94,24 +106,20 @@ namespace Heimdall.App.Features.Kneeboards
                     var diagram = workspace.Diagrams.Single(x =>
                         DcsKneeboardPageLocator.PageKeyForProfile(workspace, x.ProfileId) == page.StableKey);
                     var combined = DcsKneeboardDraftProjection.CreateCombined(workspace, diagram, workspace.Assignments, workspace.Labels);
-                    if (diagram.GenericCapabilities is null && diagram.CustomMapping is null)
-                        bytes = CompositeKneeboardRenderer.Render(diagram, combined, "", AppearanceManager.HasBackground(this), AppearanceManager.ArtworkOpacityFor(this));
-                    else
+                    combined = combined with { Typography = KneeboardTypographyPreferences.Current };
+                    var generated = DeviceKneeboardPages.Render(diagram, combined, transparent: AppearanceManager.HasBackground(this), artworkOpacity: AppearanceManager.ArtworkOpacityFor(this));
+                    var choices = Enumerable.Range(1, generated.Count).Select(x => "Page " + x).ToArray();
+                    if (!(GenericPageChoice.ItemsSource as string[] ?? []).SequenceEqual(choices, StringComparer.Ordinal))
                     {
-                        var generated = DeviceKneeboardPages.Render(diagram, combined, transparent: AppearanceManager.HasBackground(this), artworkOpacity: AppearanceManager.ArtworkOpacityFor(this));
-                        var choices = Enumerable.Range(1, generated.Count).Select(x => "Page " + x).ToArray();
-                        if (!(GenericPageChoice.ItemsSource as string[] ?? []).SequenceEqual(choices, StringComparer.Ordinal))
-                        {
-                            _updating = true;
-                            GenericPageChoice.ItemsSource = choices;
-                            GenericPageChoice.SelectedIndex = 0;
-                            _updating = false;
-                        }
-                        GenericPageChoice.IsEnabled = generated.Count > 1;
-                        var selected = Math.Max(0, GenericPageChoice.SelectedIndex);
-                        bytes = generated[selected];
-                        path = path[..^4] + (selected == 0 ? "" : "-" + (selected + 1).ToString("D3", CultureInfo.InvariantCulture)) + ".png";
+                        _updating = true;
+                        GenericPageChoice.ItemsSource = choices;
+                        GenericPageChoice.SelectedIndex = 0;
+                        _updating = false;
                     }
+                    GenericPageChoice.IsEnabled = generated.Count > 1;
+                    var selected = Math.Max(0, GenericPageChoice.SelectedIndex);
+                    bytes = generated[selected];
+                    path = path[..^4] + (selected == 0 ? "" : "-" + (selected + 1).ToString("D3", CultureInfo.InvariantCulture)) + ".png";
                 }
                 else if (page.Kind == KneeboardPageKind.Summary)
                 {

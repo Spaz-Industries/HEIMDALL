@@ -134,3 +134,5 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md), [the architecture](docs/architecture/RE
 CI requires restore, formatting, build, and tests. Every measured production assembly must independently retain at least 80% line and branch coverage.
 
 See [coverage and CRAP gates](docs/development/quality-gates.md) for independent 80/80 output, the enforcing CRAP ceiling, and local verification commands.
+
+Controller labels can be tuned through **Kneeboards > Text settings...**; see [kneeboard typography](docs/kneeboard-typography.md) for final-page sizes, preview, and readable continuation pages.

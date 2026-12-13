@@ -17,10 +17,11 @@ namespace Heimdall.Tests
         {
             var workspace = Workspace();
             var first = DcsSnapshotDeviceKneeboardRenderer.Generate(workspace);
-            var bytes = Assert.Single(first).Value;
+            Assert.Equal(2, first.Count);
+            var bytes = first["KNEEBOARD/TEST/01-DEVICE.png"];
             Assert.Equal(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, bytes.Take(8));
             Assert.Contains("KNEEBOARD/TEST/01-DEVICE.png", first.Keys);
-            Assert.Equal(bytes, Assert.Single(DcsSnapshotDeviceKneeboardRenderer.Generate(workspace)).Value);
+            Assert.All(first, entry => Assert.Equal(entry.Value, DcsSnapshotDeviceKneeboardRenderer.Generate(workspace)[entry.Key]));
             var slot = workspace.Assignments[0].Slot.Key;
             var changed =
                 workspace with { Labels = new Dictionary<string, string> { [slot] = "Different saved callout" } };
@@ -30,12 +31,29 @@ namespace Heimdall.Tests
             Assert.Contains("Different saved callout",
                             CompositeKneeboardRenderer.BuildDeviceSvg(changed.Diagrams[0], changedPage),
                             StringComparison.Ordinal);
-            Assert.NotEqual(bytes, Assert.Single(DcsSnapshotDeviceKneeboardRenderer.Generate(changed)).Value);
+            Assert.NotEqual(first["KNEEBOARD/TEST/01-DEVICE-002.png"], DcsSnapshotDeviceKneeboardRenderer.Generate(changed)["KNEEBOARD/TEST/01-DEVICE-002.png"]);
             var page = DcsKneeboardDraftProjection.CreateCombined(workspace, workspace.Diagrams[0], workspace.Assignments,
                                                                workspace.Labels);
             var svg = CompositeKneeboardRenderer.BuildPageSvg(workspace.Diagrams[0], page, "");
             Assert.Contains("data-modifier-legend", svg, StringComparison.Ordinal);
             Assert.DoesNotContain("current draft preview", svg, StringComparison.Ordinal);
+        }
+
+        /// <summary>Portable export settings produce the same pages as the preview renderer.</summary>
+        [Fact]
+        public void Pinned_typography_matches_preview_pages()
+        {
+            var typography = new KneeboardTypography(36, 28, 1.4);
+            var workspace = typography.Pin(Workspace());
+            var diagram = workspace.Diagrams[0];
+            var page = DcsKneeboardDraftProjection.CreateCombined(workspace, diagram, workspace.Assignments, workspace.Labels)
+                with { Typography = typography };
+            var preview = DeviceKneeboardPages.Render(diagram, page);
+            var exported = DcsSnapshotDeviceKneeboardRenderer.Generate(workspace);
+            Assert.Equal(preview.Count, exported.Count);
+            for (var i = 0; i < preview.Count; i++)
+                Assert.Equal(preview[i], exported["KNEEBOARD/TEST/01-DEVICE" +
+                    (i == 0 ? "" : "-" + (i + 1).ToString("D3", System.Globalization.CultureInfo.InvariantCulture)) + ".png"]);
         }
 
         /// <summary>Missing pinned manifest, page mapping, or graphic prevents a partial package.</summary>

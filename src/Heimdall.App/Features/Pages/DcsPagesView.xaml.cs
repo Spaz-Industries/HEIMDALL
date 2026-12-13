@@ -473,8 +473,8 @@ namespace Heimdall.App.Features.Pages
                     else
                     {
                         var diagram = updated.Diagrams.Single(x => x.ProfileId == settings.ProfileId);
-                        images = [CompositeKneeboardRenderer.Render(diagram,
-                            DcsKneeboardDraftProjection.CreateCombined(updated, diagram, updated.Assignments, updated.Labels), "", AppearanceManager.HasBackground(preview), AppearanceManager.ArtworkOpacityFor(preview))];
+                        images = DeviceKneeboardPages.Render(diagram,
+                            DcsKneeboardDraftProjection.CreateCombined(updated, diagram, updated.Assignments, updated.Labels) with { Typography = KneeboardTypographyPreferences.Current }, "", AppearanceManager.HasBackground(preview), AppearanceManager.ArtworkOpacityFor(preview)).ToArray();
                     }
                     foreach (var png in images)
                     {

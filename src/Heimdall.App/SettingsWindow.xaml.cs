@@ -31,6 +31,8 @@ namespace Heimdall.App
         #endregion END Public
 
         #region BEGIN private helpers
+        private void KneeboardTextClicked(object sender, RoutedEventArgs e) => new KneeboardTypographyWindow { Owner = this }.ShowDialog();
+
         private void InstallOwnerLicenseClicked(object sender, RoutedEventArgs e)
         {
             var picker = new ThemeBrowseDialog { Title = "Install signed Premium or Owner license", Filter = "HEIMDALL license JSON|*.json", CheckFileExists = true };

@@ -63,6 +63,7 @@ namespace Heimdall.App
             var userFolder = releaseSmoke ? Path.GetFullPath(e.Args[1]) : profile.DataDirectory;
             EditionAccess.Load();
             AppearanceManager.Configure(new FileAppearanceStore(userFolder));
+            KneeboardTypographyPreferences.Store = new FileKneeboardTypographyStore(userFolder);
             var recovery = new UserDataRecoveryService(userFolder, ApplicationVersion.Label);
             var connectionString = new SqliteConnectionStringBuilder { DataSource = Path.Combine(userFolder, "ipia.db"),
                                                                        ForeignKeys = true }

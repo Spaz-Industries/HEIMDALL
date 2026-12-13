@@ -323,7 +323,7 @@ namespace Heimdall.App
             var dialog = new ThemeBrowseDialog { Save = true, Filter = "Shared defaults ZIP|*.zip", FileName = "HEIMDALL-Shared-Defaults.zip" };
             if (dialog.ShowDialog(this) != true) return;
             var bytes = DcsSharedUiLayerOutputArchive.Build(snapshot,
-                DcsSharedUiLayerKneeboardRenderer.Generate(DcsSharedUiLayerOutputSerializer.CreatePreview(snapshot)));
+                DcsSharedUiLayerKneeboardRenderer.Generate(KneeboardTypographyPreferences.Current.Pin(DcsSharedUiLayerOutputSerializer.CreatePreview(snapshot))));
             var temporary = dialog.FileName + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {

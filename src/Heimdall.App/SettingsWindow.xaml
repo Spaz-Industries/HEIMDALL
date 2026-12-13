@@ -24,6 +24,7 @@
     <Button x:Name="ResetAppearance" Content="Restore default appearance" Click="ResetAppearanceClicked"
             HorizontalAlignment="Left" Padding="10,4" Margin="0,0,0,16"
             AutomationProperties.Name="Restore default appearance"/>
+    <Button Content="Kneeboard text settings..." Click="KneeboardTextClicked" HorizontalAlignment="Left" Padding="10,4" Margin="0,0,0,16"/>
     <TextBlock FontWeight="SemiBold" Text="Occupied destination"/>
     <ComboBox Style="{StaticResource AppComboBox}" x:Name="ConflictChoice" Width="235" HorizontalAlignment="Left" Margin="0,6,0,8"
               AutomationProperties.Name="Occupied destination behavior" SelectionChanged="ConflictChoice_SelectionChanged">

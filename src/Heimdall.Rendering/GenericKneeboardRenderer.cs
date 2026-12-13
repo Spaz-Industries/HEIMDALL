@@ -19,8 +19,17 @@ namespace Heimdall.Rendering
         {
             GenericHardwareLayout.Validate(diagram);
             if (diagram.GenericCapabilities is null) throw new InvalidDataException("A generic layout is required.");
+            return BuildReadablePages(diagram, page, footer, inputKeys);
+        }
+        internal static IReadOnlyList<string> BuildReadablePages(UiLayerDiagram diagram, KneeboardComposite page, string footer, IReadOnlySet<string>? inputKeys = null)
+        {
+            var typography = page.Typography ?? KneeboardTypography.Default;
+            typography.Validate();
+            var fontSize = (int)Math.Ceiling(typography.PreferredSize);
+            var lineHeight = (int)Math.Ceiling(fontSize * typography.LineSpacing * 1.2);
+            var capacity = Math.Max(2, 1340 / lineHeight);
             using var typeface = Typeface();
-            using var font = new SKFont(typeface, 22);
+            using var font = new SKFont(typeface, fontSize);
             var groups = new List<(string Text, string Color)[]>();
             var lines = new List<(string Text, string Color)>();
             foreach (var control in diagram.Controls.Where(x => inputKeys is null || inputKeys.Contains(x.InputKey)).OrderBy(x => x.X).ThenBy(x => x.Y))
@@ -46,7 +55,7 @@ namespace Heimdall.Rendering
                     lines.AddRange(Wrap(entry.Label, font, 1070).Select(x => (x, entry.Color)));
             }
             if (lines.Count > 0) groups.Add(lines.ToArray());
-            var paginated = Paginate(groups);
+            var paginated = Paginate(groups, capacity);
             var count = paginated.Count;
             var result = new List<string>();
             XNamespace ns = "http://www.w3.org/2000/svg";
@@ -61,7 +70,7 @@ namespace Heimdall.Rendering
                 if (titleLines.Count > 1) Text(svg, titleLines[1], 54, 90, 30, "#ffffff", ns);
                 Text(svg, page.Kicker + " · " + (index + 1).ToString(CultureInfo.InvariantCulture) + " / " + count.ToString(CultureInfo.InvariantCulture), 54, 135, 22, "#ffc95c", ns);
                 foreach (var (line, offset) in paginated[index].Select((value, offset) => (value, offset)))
-                    Text(svg, line.Text, 54, 175 + offset * 32, 22, line.Color, ns);
+                    Text(svg, line.Text, 54, 175 + offset * lineHeight, fontSize, line.Color, ns);
                 Text(svg, footer, 54, 1570, 18, "#94a3b8", ns);
                 result.Add(svg.ToString(SaveOptions.DisableFormatting));
             }
@@ -76,9 +85,13 @@ namespace Heimdall.Rendering
         /// <returns>All ordered PNG pages without any filesystem reads.</returns>
         public static IReadOnlyList<byte[]> RenderPages(UiLayerDiagram diagram, KneeboardComposite page, string footer = "", IReadOnlySet<string>? inputKeys = null, bool transparent = false)
         {
+            return Rasterize(BuildPages(diagram, page, footer, inputKeys), transparent);
+        }
+        internal static IReadOnlyList<byte[]> Rasterize(IReadOnlyList<string> pages, bool transparent)
+        {
             using var typeface = Typeface();
             var result = new List<byte[]>();
-            foreach (var source in BuildPages(diagram, page, footer, inputKeys))
+            foreach (var source in pages)
             {
                 using var surface = SKSurface.Create(new SKImageInfo(1200, 1600)) ?? throw new InvalidDataException("Could not allocate generic kneeboard.");
                 surface.Canvas.Clear(transparent ? SKColors.Transparent : SKColor.Parse("#06101d"));
@@ -98,20 +111,20 @@ namespace Heimdall.Rendering
         }
         #endregion END Public
         #region BEGIN private helpers
-        private static List<List<(string Text, string Color)>> Paginate(List<(string Text, string Color)[]> groups)
+        private static List<List<(string Text, string Color)>> Paginate(List<(string Text, string Color)[]> groups, int capacity)
         {
             List<List<(string Text, string Color)>> pages = [[]];
             foreach (var group in groups)
             {
-                if (group.Length <= 42)
+                if (group.Length <= capacity)
                 {
-                    if (pages[^1].Count + group.Length > 42) pages.Add([]);
+                    if (pages[^1].Count + group.Length > capacity) pages.Add([]);
                     pages[^1].AddRange(group);
                     continue;
                 }
                 // Keep normal controls together. Oversized chord groups repeat their input heading on continuation pages.
                 if (pages[^1].Count > 0) pages.Add([]);
-                var chunks = group.Chunk(41).ToArray();
+                var chunks = group.Chunk(capacity - 1).ToArray();
                 for (var index = 0; index < chunks.Length; index++)
                 {
                     if (index > 0) { pages.Add([]); pages[^1].Add(group[0]); }

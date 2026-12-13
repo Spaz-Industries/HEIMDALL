@@ -15,8 +15,11 @@ namespace Heimdall.Rendering
             foreach (var diagram in projection.Diagrams)
             {
                 var page = DcsKneeboardDraftProjection.CreateCombined(projection, diagram, projection.Assignments, projection.Labels)
-                    with { Kicker = "SHARED DEFAULT UI LAYER" };
-                result.Add("KNEEBOARD/UiLayer/" + diagram.ProfileId.ToString("N") + ".png", CompositeKneeboardRenderer.Render(diagram, page, ""));
+                    with { Kicker = "SHARED DEFAULT UI LAYER", Typography = KneeboardTypography.FromWorkspace(projection) };
+                var pages = DeviceKneeboardPages.Render(diagram, page);
+                for (var i = 0; i < pages.Count; i++)
+                    result.Add("KNEEBOARD/UiLayer/" + diagram.ProfileId.ToString("N") +
+                        (i == 0 ? "" : "-" + (i + 1).ToString("D3", System.Globalization.CultureInfo.InvariantCulture)) + ".png", pages[i]);
             }
             return result;
         }

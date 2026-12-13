@@ -9,5 +9,11 @@ namespace Heimdall.Application
     public sealed record KneeboardComposite(string Title, string Kicker,
                                             IReadOnlyDictionary<string, IReadOnlyList<KneeboardLabelVariant>> Labels,
                                             IReadOnlyDictionary<string, string> CategoryLabels,
-                                            IReadOnlyList<KneeboardModifierLegend> Legend);
+                                            IReadOnlyList<KneeboardModifierLegend> Legend)
+    {
+        #region BEGIN Public
+        /// <summary>Optional final-page typography; null preserves native artwork sizing for interactive diagrams.</summary>
+        public KneeboardTypography? Typography { get; init; }
+        #endregion END Public
+    }
 }

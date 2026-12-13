@@ -42,7 +42,7 @@ namespace Heimdall.App.Games.Dcs
                 DcsOutputKind.ModuleSnapshot => outputPath(true),
                 _ => outputPath(false)
             };
-            return new(saved, request.Version.Trim(), request.Kind, destination);
+            return new(KneeboardTypographyPreferences.Current.Pin(saved), request.Version.Trim(), request.Kind, destination);
         }
         /// <inheritdoc/>
         protected override async Task<ProfileCommandReceipt> RunNativeAsync(DcsOutputPlan prepared, IWorkspaceOperationLease lease)

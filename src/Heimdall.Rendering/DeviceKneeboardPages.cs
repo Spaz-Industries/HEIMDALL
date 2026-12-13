@@ -14,18 +14,30 @@ namespace Heimdall.Rendering
         public static IReadOnlyList<byte[]> Render(UiLayerDiagram diagram, KneeboardComposite page, string footer = "", bool transparent = false, double artworkOpacity = 1)
         {
             GenericHardwareLayout.Validate(diagram);
-            if (diagram.CustomMapping is not { } revision)
-                return diagram.GenericCapabilities is null ? [CompositeKneeboardRenderer.Render(diagram, page, footer, transparent, artworkOpacity)]
-                    : GenericKneeboardRenderer.RenderPages(diagram, page, footer, transparent: transparent);
-            UserMappingImageVerifier.Validate(revision);
+            page = page with { Typography = page.Typography ?? KneeboardTypography.Default };
+            if (diagram.GenericCapabilities is not null && diagram.CustomMapping is null)
+                return GenericKneeboardRenderer.RenderPages(diagram, page, footer, transparent: transparent);
+            if (diagram.CustomMapping is { } pin) UserMappingImageVerifier.Validate(pin);
             var result = new List<byte[]> { CompositeKneeboardRenderer.Render(diagram, page, footer, transparent, artworkOpacity) };
-            var missing = revision.Definition.Capabilities.DcsKeys.Except(revision.MappedInputs, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
-            if (missing.Count > 0)
+            var source = System.Xml.Linq.XDocument.Parse(CompositeKneeboardRenderer.BuildDeviceSvg(diagram, page));
+            var overflow = source.Descendants().Where(x => x.Attribute("data-kneeboard-overflow")?.Value == "true")
+                .Select(x => x.Attribute("id")!.Value[4..]).ToHashSet(StringComparer.Ordinal);
+            if (overflow.Count > 0)
             {
-                var labels = diagram.Controls.GroupBy(x => x.InputKey, StringComparer.Ordinal)
-                    .ToDictionary(x => x.Key, x => x.OrderBy(y => y.Control.EndsWith("-shifted", StringComparison.Ordinal)).First().Label, StringComparer.Ordinal);
-                var generic = GenericHardwareLayout.Create(revision.Definition, labels).Diagram;
-                result.AddRange(GenericKneeboardRenderer.RenderPages(generic, page, footer, missing, transparent));
+                var continuation = diagram with { Controls = diagram.Controls.Where(x => overflow.Contains(x.Control)).ToArray() };
+                result.AddRange(GenericKneeboardRenderer.Rasterize(
+                    GenericKneeboardRenderer.BuildReadablePages(continuation, page with { Kicker = page.Kicker + " / Continued controller functions" }, footer), transparent));
+            }
+            if (diagram.CustomMapping is { } revision)
+            {
+                var missing = revision.Definition.Capabilities.DcsKeys.Except(revision.MappedInputs, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
+                if (missing.Count > 0)
+                {
+                    var labels = diagram.Controls.GroupBy(x => x.InputKey, StringComparer.Ordinal)
+                        .ToDictionary(x => x.Key, x => x.OrderBy(y => y.Control.EndsWith("-shifted", StringComparison.Ordinal)).First().Label, StringComparer.Ordinal);
+                    var generic = GenericHardwareLayout.Create(revision.Definition, labels).Diagram;
+                    result.AddRange(GenericKneeboardRenderer.RenderPages(generic, page, footer, missing, transparent));
+                }
             }
             return result;
         }
