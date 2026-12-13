@@ -32,3 +32,5 @@ Physical matching uses DirectInput instance GUIDs from generated native filename
 Testing uses foreground nonexclusive DirectInput acquisition and sends no input or force-feedback commands. Switching away from HEIMDALL stops the test and releases native handles. Invalid Lua generation prevents Start; acquisition loss stops the whole session with a diagnostic. DCS installation is not required. An actual DCS walkthrough is needed to verify cockpit behavior.
 
 Automated acceptance uses fake input sequences and real SQLite/generated-payload round trips, plus Windows UI smoke tests for Start/Stop, saved/current selection, highlight/log feedback, focus loss and disconnect, and rendered contrast rings on black and white backgrounds for every palette color. Both interactive training scenarios verify blue Base, matching red/orange sample modifier highlights, and cyan UI Base swatches. Physical-controller verification remains the user's acceptance step.
+
+See [hardware default captions](hardware-default-labels.md) for manufacturer-backed PTO2 hints and their source.

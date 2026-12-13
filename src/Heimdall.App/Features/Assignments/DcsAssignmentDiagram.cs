@@ -95,7 +95,7 @@ namespace Heimdall.App.Features.Assignments
                     var protectedInput = reserved.Count != 0;
                     var modifierDescription = string.Join("\n", reserved.Select(DcsModifierAssignmentReservation.Description));
                     var caption = protectedInput ? "MODIFIER\n" + string.Join(", ", reserved.Select(x => x.Name))
-                        : assignment is null ? AssignmentInputLabel.ForUnassignedCallout(control.InputKey, control.Label)
+                        : assignment is null ? AssignmentInputLabel.ForUnassignedCallout(control.InputKey, HardwareControlDefaultLabels.Resolve(control))
                         : state.Context.Labels.GetValueOrDefault(slot.Key) ?? assignment.Command.Name;
 
                     // Every native input remains selectable; only authored callouts belong on the artwork canvas.
@@ -198,7 +198,7 @@ namespace Heimdall.App.Features.Assignments
             InputPicker.ItemsSource = diagram.Controls.Where(control => _inputSelections.ContainsKey(control.InputKey))
                 .DistinctBy(control => control.InputKey)
                 .Select(control => new KeyValuePair<string, string>(control.InputKey,
-                    AssignmentInputLabel.ForPhysicalKey(control.InputKey, control.Label))).ToArray();
+                    AssignmentInputLabel.ForPhysicalKey(control.InputKey, HardwareControlDefaultLabels.Resolve(control)))).ToArray();
             InputPicker.IsEnabled = _inputSelections.Count > 0;
             InputPicker.SelectedValue = state.InputKey;
         }

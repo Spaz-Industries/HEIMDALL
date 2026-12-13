@@ -1,1 +1,7 @@
-<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><ProjectReference Include="../Heimdall.Domain/Heimdall.Domain.csproj"/></ItemGroup><ItemGroup><EmbeddedResource Include="../../data/validation/*.json" LogicalName="Heimdall.Validation.%(Filename)%(Extension)" /></ItemGroup></Project>
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Heimdall.Domain/Heimdall.Domain.csproj"/>
+    <EmbeddedResource Include="../../data/validation/*.json" LogicalName="Heimdall.Validation.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="HardwareDefaults/*.json" />
+  </ItemGroup>
+</Project>
