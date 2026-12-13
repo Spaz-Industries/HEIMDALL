@@ -60,6 +60,7 @@ namespace Heimdall.App.Smoke
             Action run = group switch
             {
                 "startup" => StartupGroup,
+                "summary-order" => SummaryCardOrderSmoke.Verify,
                 "games" => GamesGroup,
                 "squadrons" => SquadronsGroup,
                 "dcs-shared" => DcsSharedGroup,

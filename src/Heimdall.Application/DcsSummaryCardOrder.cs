@@ -1,8 +1,6 @@
-using System.Globalization;
-
 namespace Heimdall.Application
 {
-    /// <summary>Moves a summary card to an insertion boundary and numbers the resulting list.</summary>
+    /// <summary>Moves a summary card to an insertion boundary without changing its authored content.</summary>
     public static class DcsSummaryCardOrder
     {
         #region BEGIN Public
@@ -10,7 +8,7 @@ namespace Heimdall.Application
         /// <param name="cards">Current ordered form cards.</param>
         /// <param name="sourceIndex">Index of the dragged card.</param>
         /// <param name="insertionIndex">Boundary in the original list, from zero through Count.</param>
-        /// <returns>Numbered cards, or the original list when the position is unchanged.</returns>
+        /// <returns>Reordered cards, or the original list when the position is unchanged.</returns>
         public static IReadOnlyList<DcsModuleSummaryCard> Move(IReadOnlyList<DcsModuleSummaryCard> cards, int sourceIndex, int insertionIndex)
         {
             ArgumentNullException.ThrowIfNull(cards);
@@ -24,7 +22,7 @@ namespace Heimdall.Application
             var card = result[sourceIndex];
             result.RemoveAt(sourceIndex);
             result.Insert(destination, card);
-            return result.Select((item, index) => item with { Key = (index + 1).ToString("D2", CultureInfo.InvariantCulture) }).ToArray();
+            return result.ToArray();
         }
         #endregion END Public
     }
