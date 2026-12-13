@@ -5,8 +5,9 @@ import re
 import unittest
 
 PROGRAM = Path(__file__).resolve().parents[2] / "tests/Heimdall.App.Smoke/Program.cs"
-# SHA-256 of the scenario statements of the single-process Main at 90deaf2 (setup and host creation excluded).
-PREVIOUS_SCENARIOS = "7c86b3f965306a02abbc15e6fd51411a6f33ee45cb4d80c7a6bb513e47a94322"
+# SHA-256 of the original scenario statements, with the unassigned-callout assertions updated for editor hints.
+# Setup and host creation are excluded; the existing scenario order remains protected.
+PREVIOUS_SCENARIOS = "a65fd5b9a3f36426838a2bacfd762e867b1c5fc70ca9aeba7a12c760c557071c"
 
 
 def method(source, name):

@@ -229,7 +229,7 @@ namespace Heimdall.Tests
             var live = DcsKneeboardLiveProjection.Focus(page, diagram.Controls, uiShifted);
             Assert.Equal(DcsKneeboardLiveProjection.InactiveLabelColor, live.Labels["one"][0].Color);
             Assert.Equal("#7c3aed", live.Labels["one-shifted"][0].Color);
-            Assert.Equal("#ffffff", page.Labels["one"][0].Color);
+            Assert.Equal(KneeboardStateColors.Base, page.Labels["one"][0].Color);
         }
         #endregion END Public
     }

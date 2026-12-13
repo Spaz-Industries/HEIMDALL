@@ -340,7 +340,7 @@ namespace Heimdall.App.Smoke
                 return ((TextBlock)target.Child).Text;
             }
             if (Caption("mfd-osb-t1") != "Base authored" || Caption("trim-up") != "Pilot" ||
-                Caption("mfd-osb-t2") != "Unassigned" ||
+                Caption("mfd-osb-t2") != "BTN_2 - OSB02" ||
                 ((Canvas)WorkspaceUi.Find(savedWindow, "Diagram")!)
                     .Children.OfType<Canvas>()
                     .Single()
@@ -354,12 +354,12 @@ namespace Heimdall.App.Smoke
             scope.SelectedIndex = 1;
             savedWindow.UpdateLayout();
             if ((string?)layers.SelectedItem != "MOZA_MODIFIER_BTN3" || Caption("mfd-osb-t1-shifted") != "VR Zoom" ||
-                Caption("mfd-osb-t2") != "Unassigned")
+                Caption("mfd-osb-t2") != "BTN_2 - OSB02")
                 throw new InvalidOperationException(
                     "UI Layer displayed an assignment or authored label from another layer.");
             layers.SelectedIndex = 0;
             savedWindow.UpdateLayout();
-            if (Caption("mfd-osb-t1") != "Unassigned" || Caption("mfd-osb-t2") != "Unassigned")
+            if (Caption("mfd-osb-t1") != "BTN_1 - OSB01" || Caption("mfd-osb-t2") != "BTN_2 - OSB02")
                 throw new InvalidOperationException("Base UI Layer displayed a module assignment or stale label.");
             savedWindow.Close();
             var shiftedUiSlot = new DcsDraftAssignmentSlot(module.Id, mfd.Id, AssignmentLayer.UiLayer, BindingSection.Key,
@@ -384,7 +384,7 @@ namespace Heimdall.App.Smoke
             var clearedSurface = ((Canvas)WorkspaceUi.Find(clearedWindow, "Diagram")!).Children.OfType<Canvas>().Single();
             var clearedControl = clearedSurface.Children.OfType<Border>().Single(
                 x => x.Tag is HardwareGraphicControl item && item.Control == "mfd-osb-t1-shifted");
-            if (((TextBlock)clearedControl.Child).Text != "Unassigned")
+            if (((TextBlock)clearedControl.Child).Text != "BTN_1 - OSB01")
                 throw new InvalidOperationException("Cleared UI assignment retained an old label.");
             clearedWindow.Close();
             SqliteConnection.ClearAllPools();

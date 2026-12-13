@@ -83,8 +83,8 @@ namespace Heimdall.Application
                     .Distinct(StringComparer.Ordinal)
                     .Order(StringComparer.Ordinal)
                     .ToArray();
-            var moduleColors = new[] { "#dc2626", "#ea580c", "#c026d3", "#16a34a", "#9333ea" };
-            var uiColors = new[] { KneeboardStateColors.UiBase, "#7c3aed", "#be185d", "#0f766e" };
+            var moduleColors = KneeboardStateColors.ModuleShifts.ToArray();
+            var uiColors = new[] { KneeboardStateColors.UiBase }.Concat(KneeboardStateColors.UiShifts).ToArray();
             var modifiers = ModifierDefinitions(snapshot);
             var used = new HashSet<string>(StringComparer.Ordinal);
             var variants = new Dictionary<string, IReadOnlyList<KneeboardLabelVariant>>(StringComparer.Ordinal);
@@ -101,7 +101,7 @@ namespace Heimdall.Application
                     entries.Add(new(text, color, scope, chord));
                     used.Add(scope + "\u001f" + chord);
                 }
-                Add(AssignmentLayer.Module, "", "#ffffff");
+                Add(AssignmentLayer.Module, "", KneeboardStateColors.Base);
                 for (var i = 0; i < moduleChords.Length; i++)
                     Add(AssignmentLayer.Module, moduleChords[i], moduleColors[Math.Min(i, moduleColors.Length - 1)]);
                 if (diagram.SupportsUiLayer)
@@ -157,7 +157,7 @@ namespace Heimdall.Application
         {
             var legend = new List<KneeboardModifierLegend>();
             if (used.Any(x => x != AssignmentLayer.Module + "\u001f"))
-                legend.Add(new("Base (no modifier)", "#ffffff", AssignmentLayer.Module, ""));
+                legend.Add(new("Base (no modifier)", KneeboardStateColors.Base, AssignmentLayer.Module, ""));
             for (var i = 0; i < moduleChords.Length; i++)
                 if (used.Contains(AssignmentLayer.Module + "\u001f" + moduleChords[i]))
                     legend.Add(new(DescribeChord(snapshot, diagram, modifiers, AssignmentLayer.Module, moduleChords[i]),

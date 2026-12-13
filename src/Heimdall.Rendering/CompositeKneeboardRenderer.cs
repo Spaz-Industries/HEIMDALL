@@ -141,6 +141,7 @@ namespace Heimdall.Rendering
         {
             var control = id["lbl-".Length..];
             page.Labels.TryGetValue(control, out var variants);
+            label.SetAttributeValue("opacity", KneeboardStateColors.TextOpacity.ToString(CultureInfo.InvariantCulture));
             if (label.Attribute("data-ipia-text-layout")?.Value == "stacked")
             {
                 label.RemoveNodes();

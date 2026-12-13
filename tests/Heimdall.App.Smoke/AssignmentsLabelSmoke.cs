@@ -32,6 +32,7 @@ namespace Heimdall.App.Smoke
             {
                 ProfileId = secondProfile.Id,
                 Device = "Second controller",
+                Controls = [new("axis", "Trigger", "JOY_BTN7", 20, 20, 200, 50)],
                 Svg = graphic.Svg.Replace("black", "navy", StringComparison.Ordinal)
             };
             var workspace = new DcsEditorWorkspaceSnapshot(new(module, [profile, secondProfile], [], [], "smoke"), [], [],
@@ -62,6 +63,9 @@ namespace Heimdall.App.Smoke
                     (((TextBlock)captions[0].Child).Foreground as SolidColorBrush)?.Color != blue)
                     throw new InvalidOperationException("Assignments Base retained theme gold instead of shared blue state ink.");
 
+                var assignedText = (TextBlock)captions[0].Child;
+                if (assignedText.Opacity != KneeboardStateColors.TextOpacity || assignedText.FontStyle != System.Windows.FontStyles.Normal)
+                    throw new InvalidOperationException("Assigned DCS text did not use the shared assigned appearance.");
                 foreach (var opacity in new[] { 1.0, .35, 0.0 })
                 {
                     view.Resources["ControlBackgroundBrush"] = new SolidColorBrush(Color.FromArgb((byte)(255 * opacity), 0, 0, 0));
@@ -86,6 +90,44 @@ namespace Heimdall.App.Smoke
                 devices.SelectedValue = secondProfile.Id;
                 ThemeControlSmoke.Pump(window);
                 var secondArtwork = diagram.Children.OfType<Canvas>().Single().Children.OfType<Image>().Single().Source;
+                var unassigned = diagram.Children.OfType<Canvas>().Single().Children.OfType<Border>().Single();
+                if (unassigned.Child is not TextBlock { Text: "BTN_7 - Trigger" })
+                    throw new InvalidOperationException("Unassigned DCS callout lost its physical input and authored caption.");
+                var dcsHint = (TextBlock)unassigned.Child;
+                var muted = (Color)ColorConverter.ConvertFromString(KneeboardStateColors.Unassigned);
+                if ((dcsHint.Foreground as SolidColorBrush)?.Color != muted || dcsHint.Effect is not null ||
+                    dcsHint.Opacity != KneeboardStateColors.TextOpacity * KneeboardStateColors.UnassignedOpacity ||
+                    dcsHint.FontStyle != System.Windows.FontStyles.Italic)
+                    throw new InvalidOperationException("Unassigned DCS hint looks like an assigned command.");
+                ((ComboBox)view.FindName("InputPicker")!).SelectedValue = "JOY_BTN7";
+                ThemeControlSmoke.Pump(window);
+                if (((TextBox)view.FindName("LabelEditor")!).Text.Length != 0)
+                    throw new InvalidOperationException("An editor-only unassigned hint leaked into the saved label editor.");
+                var sharedCanvas = new Canvas();
+                sharedCanvas.Resources["ControlForegroundBrush"] = Brushes.Gold;
+                var presenter = new Heimdall.App.Games.HardwareDiagramPresenter(sharedCanvas);
+                var emptyPage = new KneeboardComposite("", "", new Dictionary<string, IReadOnlyList<KneeboardLabelVariant>>(),
+                    new Dictionary<string, string>(), []);
+                presenter.Show(secondGraphic, emptyPage, new Heimdall.App.Games.HardwareDiagramInteractions(null));
+                if (presenter.Regions.Single().Outline.Child is not TextBlock { Text: "BTN_7 - Trigger" })
+                    throw new InvalidOperationException("Shared game editor omitted the unassigned input hint.");
+                var hint = (TextBlock)presenter.Regions.Single().Outline.Child;
+                if ((hint.Foreground as SolidColorBrush)?.Color != muted || hint.Opacity != dcsHint.Opacity ||
+                    hint.FontStyle != dcsHint.FontStyle)
+                    throw new InvalidOperationException("Shared editor and DCS unassigned hints use different appearance policies.");
+                sharedCanvas.Resources["ControlForegroundBrush"] = Brushes.LimeGreen;
+                if ((hint.Foreground as SolidColorBrush)?.Color != muted)
+                    throw new InvalidOperationException("A general UI color overrode the semantic unassigned hint color.");
+                var assignedPage = emptyPage with
+                {
+                    Labels = new Dictionary<string, IReadOnlyList<KneeboardLabelVariant>>
+                    {
+                        ["axis"] = [new("Assigned", "#ffffff", AssignmentLayer.Module, "")]
+                    }
+                };
+                presenter.Show(secondGraphic, assignedPage, new Heimdall.App.Games.HardwareDiagramInteractions(null));
+                if (presenter.Regions.Single().Outline.Child is not null || emptyPage.Labels.Count != 0)
+                    throw new InvalidOperationException("An editor hint covered an assignment or mutated the render projection.");
                 if (ReferenceEquals(firstArtwork, secondArtwork))
                     throw new InvalidOperationException("Switching to distinct DCS artwork reused the previous controller image.");
                 devices.SelectedValue = profile.Id;

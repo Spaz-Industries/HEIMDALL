@@ -29,7 +29,7 @@ namespace Heimdall.App.Features.Assignments
         private readonly HardwareDiagramArtworkCache _artwork = new(capacity: 12, preserveLabels: false,
             pixelBudget: 64 * 1024 * 1024);
         private readonly Dictionary<string, Action> _inputSelections = new(StringComparer.Ordinal);
-        private const string UnAssignedText = "Unassigned", SelectDeviceText = "Select a device", UnableToRenderMessage = "Unable to render: ";
+        private const string SelectDeviceText = "Select a device", UnableToRenderMessage = "Unable to render: ";
         #region BEGIN Public
         internal void InputPickerChanged(object sender, SelectionChangedEventArgs e)
         {
@@ -95,7 +95,7 @@ namespace Heimdall.App.Features.Assignments
                     var protectedInput = reserved.Count != 0;
                     var modifierDescription = string.Join("\n", reserved.Select(DcsModifierAssignmentReservation.Description));
                     var caption = protectedInput ? "MODIFIER\n" + string.Join(", ", reserved.Select(x => x.Name))
-                        : assignment is null ? UnAssignedText
+                        : assignment is null ? AssignmentInputLabel.ForUnassignedCallout(control.InputKey, control.Label)
                         : state.Context.Labels.GetValueOrDefault(slot.Key) ?? assignment.Command.Name;
 
                     // Every native input remains selectable; only authored callouts belong on the artwork canvas.
@@ -124,6 +124,8 @@ namespace Heimdall.App.Features.Assignments
                         FontSize = 11,
                         FontWeight = protectedInput ? FontWeights.Bold : FontWeights.Normal
                     };
+                    CalloutTextAppearance.Apply(text, protectedInput || assignment is not null,
+                        KneeboardStateColors.Resolve(layer, slot.ModifierChord, variantColor));
                     var border = new ContrastOutlineBorder
                     {
                         BorderBrush = ink,

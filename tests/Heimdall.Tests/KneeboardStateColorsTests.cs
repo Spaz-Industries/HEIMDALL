@@ -7,6 +7,19 @@ namespace Heimdall.Tests
     public sealed class KneeboardStateColorsTests
     {
         #region BEGIN Public
+        /// <summary>Unassigned hints have their own neutral color and lower opacity than assigned labels.</summary>
+        [Fact]
+        public void Unassigned_hints_are_distinct_from_every_assignment_palette()
+        {
+            var assigned = new[] { KneeboardStateColors.Base, KneeboardStateColors.UiBase }
+                .Concat(KneeboardStateColors.ModuleShifts).Concat(KneeboardStateColors.UiShifts);
+            Assert.DoesNotContain(KneeboardStateColors.Unassigned, assigned);
+            Assert.InRange(KneeboardStateColors.UnassignedOpacity, 0.01, 0.99);
+            Assert.InRange(KneeboardStateColors.TextOpacity, 0.01, 1.0);
+            Assert.Throws<NotSupportedException>(() => ((IList<string>)KneeboardStateColors.ModuleShifts)[0] = "#000000");
+            Assert.Throws<NotSupportedException>(() => ((IList<string>)KneeboardStateColors.UiShifts)[0] = "#000000");
+        }
+
         /// <summary>Aircraft Base overrides native lettering while UI and shifted colors remain authoritative.</summary>
         [Theory]
         [InlineData(AssignmentLayer.Module, "", "#ffffff", "#007ACC")]

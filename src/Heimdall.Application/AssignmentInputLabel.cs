@@ -27,6 +27,16 @@ namespace Heimdall.Application
             return WithCaption(identifier, caption);
         }
 
+        /// <summary>Formats editor-only hints for unassigned callouts without changing saved or rendered labels.</summary>
+        public static string ForUnassignedCallout(string key, string? caption)
+        {
+            var label = ForPhysicalKey(key, caption);
+            var separator = label.IndexOf(" \u2014 ", StringComparison.Ordinal);
+            if (separator >= 0) label = label[..separator] + " - " + label[(separator + 3)..];
+            return label.StartsWith("Button ", StringComparison.Ordinal)
+                ? "BTN_" + label[7..] : label;
+        }
+
         #endregion END Public
 
         #region BEGIN private helpers
