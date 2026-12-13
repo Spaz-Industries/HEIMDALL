@@ -1,0 +1,211 @@
+{
+  "source": "https://winctrl.com/static/assets/files/en/PTO2-User%20Manual%20EN%20V1.1.pdf",
+  "sourceSection": "2.2 Buttons, printed page 7 (PDF page 9), plus panel legends",
+  "controls": {
+    "pto2-button-1": {
+      "inputKey": "JOY_BTN1",
+      "label": "PUSH TO JETT",
+      "legacyLabel": "Lower-left panel pushbutton"
+    },
+    "pto2-button-2": {
+      "inputKey": "JOY_BTN2",
+      "label": "MASTER CAUTION",
+      "legacyLabel": "Master caution pushbutton"
+    },
+    "pto2-button-3": {
+      "inputKey": "JOY_BTN3",
+      "label": "LAUNCH BAR - RETRACT",
+      "legacyLabel": "Launch bar retract"
+    },
+    "pto2-button-4": {
+      "inputKey": "JOY_BTN4",
+      "label": "LAUNCH BAR - EXTEND",
+      "legacyLabel": "Launch bar extend"
+    },
+    "pto2-button-5": {
+      "inputKey": "JOY_BTN5",
+      "label": "FLAP - AUTO",
+      "legacyLabel": "Flaps upper position"
+    },
+    "pto2-button-6": {
+      "inputKey": "JOY_BTN6",
+      "label": "FLAP - HALF",
+      "legacyLabel": "Flaps auto"
+    },
+    "pto2-button-7": {
+      "inputKey": "JOY_BTN7",
+      "label": "FLAP - FULL",
+      "legacyLabel": "Flaps full"
+    },
+    "pto2-button-8": {
+      "inputKey": "JOY_BTN8",
+      "label": "LDG/TAXI LIGHT - ON",
+      "legacyLabel": "Landing gear upper auxiliary input"
+    },
+    "pto2-button-9": {
+      "inputKey": "JOY_BTN9",
+      "label": "LDG/TAXI LIGHT - OFF",
+      "legacyLabel": "Landing gear lower auxiliary input"
+    },
+    "pto2-button-10": {
+      "inputKey": "JOY_BTN10",
+      "label": "ANTI SKID - ON",
+      "legacyLabel": "Probe extend"
+    },
+    "pto2-button-11": {
+      "inputKey": "JOY_BTN11",
+      "label": "ANTI SKID - OFF",
+      "legacyLabel": "Probe retract"
+    },
+    "pto2-button-12": {
+      "inputKey": "JOY_BTN12",
+      "label": "HOOK BYPASS - FIELD",
+      "legacyLabel": "bypass field"
+    },
+    "pto2-button-13": {
+      "inputKey": "JOY_BTN13",
+      "label": "HOOK BYPASS - CARRIER",
+      "legacyLabel": "bypass carrier"
+    },
+    "pto2-button-14": {
+      "inputKey": "JOY_BTN14",
+      "label": "PROBE - EXTEND",
+      "legacyLabel": "Emergency jettison upper position"
+    },
+    "pto2-button-15": {
+      "inputKey": "JOY_BTN15",
+      "label": "PROBE - RETRACT",
+      "legacyLabel": "Emergency jettison center position"
+    },
+    "pto2-button-16": {
+      "inputKey": "JOY_BTN16",
+      "label": "PROBE - EMERG EXTD",
+      "legacyLabel": "Emergency jettison lower position"
+    },
+    "pto2-button-17": {
+      "inputKey": "JOY_BTN17",
+      "label": "SELECT JETT - L FUS MSL",
+      "legacyLabel": "jettison L FUS / MSL"
+    },
+    "pto2-button-18": {
+      "inputKey": "JOY_BTN18",
+      "label": "SELECT JETT - SAFE",
+      "legacyLabel": "jettison SAFE"
+    },
+    "pto2-button-19": {
+      "inputKey": "JOY_BTN19",
+      "label": "SELECT JETT - R FUS MSL",
+      "legacyLabel": "jettison R FUS / MSL"
+    },
+    "pto2-button-20": {
+      "inputKey": "JOY_BTN20",
+      "label": "SELECT JETT - RACK/LCHR",
+      "legacyLabel": "jettison RACK / LCHR"
+    },
+    "pto2-button-21": {
+      "inputKey": "JOY_BTN21",
+      "label": "SELECT JETT - STORES",
+      "legacyLabel": "jettison STORES"
+    },
+    "pto2-button-22": {
+      "inputKey": "JOY_BTN22",
+      "label": "SELECT JETT - PUSH",
+      "legacyLabel": "Jet Button"
+    },
+    "pto2-button-23": {
+      "inputKey": "JOY_BTN23",
+      "label": "JETT STATION SELECT - CTR",
+      "legacyLabel": "Jet Center"
+    },
+    "pto2-button-24": {
+      "inputKey": "JOY_BTN24",
+      "label": "JETT STATION SELECT - LI",
+      "legacyLabel": "Jet LI"
+    },
+    "pto2-button-25": {
+      "inputKey": "JOY_BTN25",
+      "label": "JETT STATION SELECT - RI",
+      "legacyLabel": "Jet RI"
+    },
+    "pto2-button-26": {
+      "inputKey": "JOY_BTN26",
+      "label": "JETT STATION SELECT - LO",
+      "legacyLabel": "Jet LO"
+    },
+    "pto2-button-27": {
+      "inputKey": "JOY_BTN27",
+      "label": "JETT STATION SELECT - RO",
+      "legacyLabel": "Jet RO"
+    },
+    "pto2-button-28": {
+      "inputKey": "JOY_BTN28",
+      "label": "WING FOLD - FOLD",
+      "legacyLabel": "Wings fold"
+    },
+    "pto2-button-29": {
+      "inputKey": "JOY_BTN29",
+      "label": "WING FOLD - HOLD",
+      "legacyLabel": "Wings hold"
+    },
+    "pto2-button-30": {
+      "inputKey": "JOY_BTN30",
+      "label": "WING FOLD - SPREAD",
+      "legacyLabel": "Wings spread"
+    },
+    "pto2-button-31": {
+      "inputKey": "JOY_BTN31",
+      "label": "WING FOLD - REL/LOCK",
+      "legacyLabel": "Wings lock/unlock"
+    },
+    "pto2-button-32": {
+      "inputKey": "JOY_BTN32",
+      "label": "HOOK - UP",
+      "legacyLabel": "Hook handle upper position"
+    },
+    "pto2-button-33": {
+      "inputKey": "JOY_BTN33",
+      "label": "HOOK - CENTER",
+      "legacyLabel": "Hook handle center position"
+    },
+    "pto2-button-34": {
+      "inputKey": "JOY_BTN34",
+      "label": "HOOK - DOWN",
+      "legacyLabel": "Hook handle lower position"
+    },
+    "pto2-button-35": {
+      "inputKey": "JOY_BTN35",
+      "label": "LDG GEAR - UP",
+      "legacyLabel": "Landing gear up"
+    },
+    "pto2-button-36": {
+      "inputKey": "JOY_BTN36",
+      "label": "LDG GEAR - CENTER",
+      "legacyLabel": "Landing gear Center"
+    },
+    "pto2-button-37": {
+      "inputKey": "JOY_BTN37",
+      "label": "LDG GEAR - DOWN",
+      "legacyLabel": "Landing gear down"
+    },
+    "pto2-button-38": {
+      "inputKey": "JOY_BTN38",
+      "label": "EMERG/PARK BRK",
+      "legacyLabel": "EBrake 1"
+    },
+    "pto2-button-39": {
+      "inputKey": "JOY_BTN39",
+      "label": "EMERG/PARK BRK",
+      "legacyLabel": "EBrake 2"
+    },
+    "pto2-button-40": {
+      "inputKey": "JOY_BTN40",
+      "label": "EMERG/PARK BRK",
+      "legacyLabel": "EBrake 3"
+    },
+    "pto2-button-41": {
+      "inputKey": "JOY_BTN41",
+      "label": "EMERG/PARK BRK",
+      "legacyLabel": "EBrake 4"
+    }
+  }
+}

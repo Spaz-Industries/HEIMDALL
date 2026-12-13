@@ -7,7 +7,7 @@ namespace Heimdall.Application
     public sealed record DcsModuleSummaryCard(string Key, string Text, string Accent)
     {
         #region BEGIN Public
-        /// <summary>Gets the original manifest item index so metadata follows edits and renumbering.</summary>
+        /// <summary>Gets the original manifest item index so metadata follows edits and reordering.</summary>
         public int? SourceIndex { get; init; }
         /// <summary>Gets the card's label for page authoring.</summary>
         public string Display => Key + " · " + Text;

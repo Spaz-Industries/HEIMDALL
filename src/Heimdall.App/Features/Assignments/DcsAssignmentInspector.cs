@@ -38,7 +38,7 @@ namespace Heimdall.App.Features.Assignments
                 ? ""
                 : $"Input: {control.InputKey}   Chord: {(selectedSlot.ModifierChord.Length == 0 ? "Base" : selectedSlot.ModifierChord)}\n" +
                   $"Saved: {original?.Command.Name ?? "Unassigned"}   Pending: {pendingAssignment?.Command.Name ?? "Unassigned"}\n" +
-                  $"Default label: {control.Label}";
+                  $"Default label: {HardwareControlDefaultLabels.Resolve(control)}";
             if (protectedInput)
                 InspectorDetails.Text += "\n" + modifierDescription +
                     "\nReserved: change or remove it in Modifiers before assigning a command." +

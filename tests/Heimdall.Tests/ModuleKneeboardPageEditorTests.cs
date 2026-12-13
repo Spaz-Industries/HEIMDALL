@@ -13,7 +13,7 @@ namespace Heimdall.Tests
     public sealed class ModuleKneeboardPageEditorTests
     {
         private static readonly string[] ReorderedMetadata = ["metadata-2", "metadata-0", "metadata-1"];
-        private static readonly string[] NumberedKeys = ["01", "02", "03"];
+        private static readonly string[] ReorderedKeys = ["MFD1", "FLT", "PTO"];
         private static readonly string[] ReorderedTexts = ["Third edited", "First", "Second"];
         #region BEGIN Public
         /// <summary>Moving pages compacts output order without changing identities or authored manifest metadata.</summary>
@@ -41,13 +41,13 @@ namespace Heimdall.Tests
             var restored = DcsModuleKneeboardPageEditor.Move(moved, moved.Pages[^1], 0);
             Assert.Equal(pages.Select(x => x.Id), restored.Pages.Select(x => x.Id));
         }
-        /// <summary>Renumbered cards retain their original metadata through edits, rendering and a database reopen.</summary>
+        /// <summary>Reordered cards retain their authored headings and their original metadata through edits, rendering and a database reopen.</summary>
         [Fact]
-        public async Task Reordered_numbered_cards_keep_metadata_and_reopen()
+        public async Task Reordered_authored_cards_keep_metadata_and_reopen()
         {
             var workspace = DcsModuleKneeboardPageEditor.Set(Workspace(), null,
                 new(KneeboardPageKind.Summary, null, "summary", "Summary", "CONTROLS", 1,
-                    [new("01", "First", "red"), new("01", "Second", "green"), new("03", "Third", "blue")]));
+                    [new("FLT", "First", "red"), new("PTO", "Second", "green"), new("MFD1", "Third", "blue")]));
             var page = workspace.Pages.Single(x => x.Kind == KneeboardPageKind.Summary);
             var root = JsonNode.Parse(workspace.Sources!["config/kneeboard.json"])!;
             for (var i = 0; i < 3; i++) root["summaryPages"]![0]!["items"]![i]!["custom"] = "metadata-" + i;
@@ -59,7 +59,7 @@ namespace Heimdall.Tests
             var reordered = DcsModuleKneeboardPageEditor.Set(workspace, page, settings with { Cards = DcsSummaryCardOrder.Move(cards, 2, 0) });
             var items = JsonNode.Parse(reordered.Sources!["config/kneeboard.json"])!["summaryPages"]![0]!["items"]!.AsArray();
             Assert.Equal(ReorderedMetadata, items.Select(x => x!["custom"]!.GetValue<string>()));
-            Assert.Equal(NumberedKeys, items.Select(x => x!["key"]!.GetValue<string>()));
+            Assert.Equal(ReorderedKeys, items.Select(x => x!["key"]!.GetValue<string>()));
             Assert.Equal(workspace.Assignments, reordered.Assignments);
             Assert.Equal(workspace.Configuration, reordered.Configuration);
             var after = DcsSnapshotSummaryKneeboardRenderer.Generate(reordered).Single().Value;
@@ -75,6 +75,8 @@ namespace Heimdall.Tests
                 Assert.Equal(reordered.Sources!["config/kneeboard.json"], reopened.Sources!["config/kneeboard.json"]);
                 Assert.Equal(ReorderedTexts, DcsModuleKneeboardPageEditor.Describe(reopened,
                     reopened.Pages.Single(x => x.Id == page.Id)).Cards.Select(x => x.Text));
+                Assert.Equal(ReorderedKeys, DcsModuleKneeboardPageEditor.Describe(reopened,
+                    reopened.Pages.Single(x => x.Id == page.Id)).Cards.Select(x => x.Key));
                 Assert.Equal(after, DcsSnapshotSummaryKneeboardRenderer.Generate(reopened).Single().Value);
             }
             finally { File.Delete(path); }

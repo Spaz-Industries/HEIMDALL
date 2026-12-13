@@ -316,13 +316,14 @@ namespace Heimdall.Dcs
                                          x.Attribute("id")?.Value == "lbl-" + pair.Key)
                     ?.Value.Trim() ??
                 pair.Key;
-            return new HardwareGraphicControl(
+            var graphic = new HardwareGraphicControl(
                 pair.Key, label, mapping.InputKey,
                 Coordinate(box, "x", path, pair.Key),
                 Coordinate(box, "y", path, pair.Key),
                 Size(box, "width", path, pair.Key),
                 Size(box, "height", path, pair.Key),
                 mapping.Control.Kind == global::Heimdall.Domain.ControlKind.Axis);
+            return graphic with { Label = HardwareControlDefaultLabels.Resolve(graphic) };
         }
 
         /// <summary>Uses an unambiguous pinned function binding before a template fallback.</summary>

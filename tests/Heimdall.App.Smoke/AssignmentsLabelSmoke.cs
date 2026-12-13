@@ -32,8 +32,9 @@ namespace Heimdall.App.Smoke
             {
                 ProfileId = secondProfile.Id,
                 Device = "Second controller",
-                Controls = [new("axis", "Trigger", "JOY_BTN7", 20, 20, 200, 50)],
+                Controls = [new("pto2-button-7", "JOY_BTN7", "JOY_BTN7", 20, 20, 200, 50)],
                 Svg = graphic.Svg.Replace("black", "navy", StringComparison.Ordinal)
+                    .Replace("axis", "pto2-button-7", StringComparison.Ordinal)
             };
             var workspace = new DcsEditorWorkspaceSnapshot(new(module, [profile, secondProfile], [], [], "smoke"), [], [],
                 [graphic, secondGraphic],
@@ -91,7 +92,7 @@ namespace Heimdall.App.Smoke
                 ThemeControlSmoke.Pump(window);
                 var secondArtwork = diagram.Children.OfType<Canvas>().Single().Children.OfType<Image>().Single().Source;
                 var unassigned = diagram.Children.OfType<Canvas>().Single().Children.OfType<Border>().Single();
-                if (unassigned.Child is not TextBlock { Text: "BTN_7 - Trigger" })
+                if (unassigned.Child is not TextBlock { Text: "BTN_7 - FLAP - FULL" })
                     throw new InvalidOperationException("Unassigned DCS callout lost its physical input and authored caption.");
                 var dcsHint = (TextBlock)unassigned.Child;
                 var muted = (Color)ColorConverter.ConvertFromString(KneeboardStateColors.Unassigned);
@@ -109,7 +110,7 @@ namespace Heimdall.App.Smoke
                 var emptyPage = new KneeboardComposite("", "", new Dictionary<string, IReadOnlyList<KneeboardLabelVariant>>(),
                     new Dictionary<string, string>(), []);
                 presenter.Show(secondGraphic, emptyPage, new Heimdall.App.Games.HardwareDiagramInteractions(null));
-                if (presenter.Regions.Single().Outline.Child is not TextBlock { Text: "BTN_7 - Trigger" })
+                if (presenter.Regions.Single().Outline.Child is not TextBlock { Text: "BTN_7 - FLAP - FULL" })
                     throw new InvalidOperationException("Shared game editor omitted the unassigned input hint.");
                 var hint = (TextBlock)presenter.Regions.Single().Outline.Child;
                 if ((hint.Foreground as SolidColorBrush)?.Color != muted || hint.Opacity != dcsHint.Opacity ||
@@ -122,7 +123,7 @@ namespace Heimdall.App.Smoke
                 {
                     Labels = new Dictionary<string, IReadOnlyList<KneeboardLabelVariant>>
                     {
-                        ["axis"] = [new("Assigned", "#ffffff", AssignmentLayer.Module, "")]
+                        ["pto2-button-7"] = [new("Assigned", "#ffffff", AssignmentLayer.Module, "")]
                     }
                 };
                 presenter.Show(secondGraphic, assignedPage, new Heimdall.App.Games.HardwareDiagramInteractions(null));

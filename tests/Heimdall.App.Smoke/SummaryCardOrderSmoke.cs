@@ -16,7 +16,8 @@ namespace Heimdall.App.Smoke
     /// <summary>Exercises routed summary-card drop events, selection and the real page save boundary.</summary>
     public static class SummaryCardOrderSmoke
     {
-        private static readonly string[] NumberedKeys = ["01", "02", "03"];
+        private static readonly Dictionary<string, string> Headings = new(StringComparer.Ordinal)
+            { ["First"] = "FLT", ["Second"] = "PTO", ["Third"] = "MFD1" };
         #region BEGIN Public
         /// <summary>Checks valid, foreign and unchanged drops and reopens the saved reordered summary.</summary>
         public static void Verify()
@@ -32,7 +33,7 @@ namespace Heimdall.App.Smoke
                     new Dictionary<string, string>(), new Dictionary<string, string> { ["config/kneeboard.json"] = "{}" });
                 workspace = DcsModuleKneeboardPageEditor.Set(workspace, null,
                     new(KneeboardPageKind.Summary, null, "summary", "Summary", "CONTROLS", 0,
-                        [new("07", "First", "red"), new("08", "Second", "green"), new("09", "Third", "blue")]));
+                        [new("FLT", "First", "red"), new("PTO", "Second", "green"), new("MFD1", "Third", "blue")]));
                 repository.SaveAsync(workspace).GetAwaiter().GetResult();
                 var window = new DcsModuleWorkspaceWindow(new DcsModuleWorkspaceViewModel(workspace), repository: repository,
                     deviceDiscovery: new EmptyDeviceDiscovery());
@@ -60,7 +61,7 @@ namespace Heimdall.App.Smoke
                 if (over.Effects != DragDropEffects.Move) throw new InvalidOperationException("A same-list drag was rejected.");
                 cards.RaiseEvent(DragArgs(payload, cards, point, DragDrop.PreviewDropEvent));
                 Check(cards, "Second,Third,First");
-                if (cards.SelectedIndex != 2 || ((TextBox)WorkspaceUi.Find(window, "SummaryCardKey")!).Text != "03")
+                if (cards.SelectedIndex != 2 || ((TextBox)WorkspaceUi.Find(window, "SummaryCardKey")!).Text != "FLT")
                     throw new InvalidOperationException("The moved card/editor selection was not refreshed.");
                 // Move upward onto the upper half of the first row.
                 window.UpdateLayout();
@@ -81,7 +82,7 @@ namespace Heimdall.App.Smoke
                 cards.RaiseEvent(DragArgs(payload, cards, point, DragDrop.PreviewDropEvent));
                 Check(cards, "Second,Third,First");
                 var saved = repository.GetAsync(module.Id).GetAwaiter().GetResult()!;
-                if (DcsModuleKneeboardPageEditor.Describe(saved, saved.Pages[0]).Cards[0].Key != "07")
+                if (DcsModuleKneeboardPageEditor.Describe(saved, saved.Pages[0]).Cards[0].Key != "FLT")
                     throw new InvalidOperationException("A form drag bypassed Stage/Save.");
                 ((Button)WorkspaceUi.Find(window, "StageAuthoredPageButton")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 var previous = SynchronizationContext.Current;
@@ -93,7 +94,7 @@ namespace Heimdall.App.Smoke
                 {
                     saved = repository.GetAsync(module.Id).GetAwaiter().GetResult()!;
                     var savedCards = DcsModuleKneeboardPageEditor.Describe(saved, saved.Pages[0]).Cards;
-                    if (savedCards[0].Text == "Second" && savedCards[0].Key == "01" &&
+                    if (savedCards[0].Text == "Second" && savedCards[0].Key == "PTO" &&
                         ((TextBlock)WorkspaceUi.Find(window, "PageAuthoringStatus")!).Text.Equals("Saved to database.", StringComparison.Ordinal)) break;
                     if (((TextBlock)WorkspaceUi.Find(window, "EditorMessage")!).Text.StartsWith("Database save failed:", StringComparison.Ordinal))
                         throw new InvalidOperationException(((TextBlock)WorkspaceUi.Find(window, "EditorMessage")!).Text);
@@ -101,6 +102,20 @@ namespace Heimdall.App.Smoke
                     window.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
                 }
                 window.Close();
+                var reopened = new DcsModuleWorkspaceWindow(new DcsModuleWorkspaceViewModel(saved), repository: repository,
+                    deviceDiscovery: new EmptyDeviceDiscovery());
+                try
+                {
+                    reopened.Show();
+                    WorkspaceUi.Navigate(reopened, "Pages");
+                    ((DataGrid)WorkspaceUi.Find(reopened, "AuthoredPages")!).SelectedIndex = 0;
+                    var reopenedCards = (ListBox)WorkspaceUi.Find(reopened, "SummaryCards")!;
+                    Check(reopenedCards, "Second,Third,First");
+                    reopenedCards.SelectedIndex = 2;
+                    if (((TextBox)WorkspaceUi.Find(reopened, "SummaryCardKey")!).Text != "FLT")
+                        throw new InvalidOperationException("Reopened summary changed the moved card heading.");
+                }
+                finally { reopened.Close(); }
             }
             finally { File.Delete(path); }
         }
@@ -144,8 +159,8 @@ namespace Heimdall.App.Smoke
         private static void Check(ListBox cards, string expected)
         {
             if (!cards.Items.Cast<DcsModuleSummaryCard>().Select(x => x.Text).SequenceEqual(expected.Split(',')) ||
-                !cards.Items.Cast<DcsModuleSummaryCard>().Select(x => x.Key).SequenceEqual(NumberedKeys))
-                throw new InvalidOperationException("Summary drop did not reorder and renumber the rows.");
+                cards.Items.Cast<DcsModuleSummaryCard>().Any(x => x.Key != Headings[x.Text]))
+                throw new InvalidOperationException("Summary drop changed authored card headings or lost its order.");
         }
         #endregion END private helpers
     }
