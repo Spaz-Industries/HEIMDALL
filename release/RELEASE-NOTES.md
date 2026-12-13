@@ -1,33 +1,35 @@
-# HEIMDALL v1.5.0.0
+# HEIMDALL v1.6.0.0
 
-## Shared controllers and module setup
+## Clear assignment callouts
 
-- Manage physical devices and preferred drawings in the shared **Devices...** window. Device names, roles, and drawing preferences are shared across games; game and module assignments remain separate.
-- Use **Assigned devices** and **Available devices** in Controllers to add a connected device, open its Properties, or remove it from the selected Aircraft or UI Layer scope. Exact physical identities prevent duplicate membership while allowing distinct units with the same native name.
-- New module links use the reviewed shared drawing or recognized shared hardware by default. Explicit Generic choices remain generic. Adding another scope preserves an existing imported or custom drawing pin.
-- Applying bundled artwork now associates the profile with the actual shared hardware, rather than leaving it labeled Generic controller. Physical profile identity, native filenames, assignments, modifiers, and extra native inputs are retained through save/reopen.
-- Properties and Remove reuse the existing ActionBar control, with shared row sizing to keep actions aligned. Advanced physical-link and drawing-replacement controls remain available in Properties.
-- Kneeboard titles and subtitles are staged with the module and follow Save to database or Discard draft.
+- Unassigned interactive callouts show the physical input and default hardware caption, such as `BTN_7 - FLAP - FULL`. Assigned commands retain their authored assignment text.
+- Unassigned hints use muted gray italic text with separate dimness, making them visibly different from assigned labels. They remain blank in rendered kneeboards and exported artwork.
+- Base colors, shift palettes, text opacity, and unassigned hint styling values share the existing `KneeboardStateColors` policy. Editors, generated callout artwork, and live legends consume that policy. Aircraft Base assignment lettering now uses the configured blue consistently in generated kneeboards too.
 
-## Controller artwork and assignments
+## WINCTRL PTO2 function captions
 
-- Controllers, Assignments & Testing, and kneeboard artwork pages use the same authored-artwork projection. Generated generic input tables no longer appear below shared hardware drawings.
-- Driver-reported inputs without artwork callouts remain available in the assignment input picker. Kneeboard exports retain those inputs on separate continuation pages.
-- Native and compressed draw.io sources retain their authored canvas and immutable revision evidence. Displaying the artwork does not rewrite the saved mapping or discard native controls.
-- Expanded regressions cover PTO2, Viper TQS, WINCTRL ICP, and VKB F-14 drawing selection, shared hardware association, input selection, row alignment, SQLite save/reopen, removal, and duplicate physical identities.
+- All 41 numbered PTO2 inputs have manufacturer-backed function captions from WINCTRL's PTO2 User Manual V1.1 and panel legends.
+- Corrected defaults include the AUTO/HALF flap positions, landing/taxi lights, anti-skid, probe, jettison selectors, hook, gear, wing-fold, and emergency/parking-brake controls.
+- One embedded default-label catalog serves built-in discovery and interactive editors. Existing native-key placeholders and known former defaults resolve without replacing custom control names, assigned commands, or immutable drawing revisions.
+- Buttons 38–41 retain distinct button prefixes and the common emergency/parking-brake caption because the manual does not name each motion individually. See [hardware default captions](../docs/hardware-default-labels.md).
 
-## Editions and compatibility
+## Summary-card drag-and-drop fix
 
-Free continues to support DCS World using the reviewed Thrustmaster catalog and fixed Navy-Amber appearance. Other simulator integrations and additional Premium features require a signed Premium or Owner license. Customer Premium availability and pricing remain TBA.
+- Reordering summary cards preserves every authored heading, description, accent, and metadata value. Moving MFD1 no longer replaces FLT/HOTAS/PTO headings with sequential numbers.
+- The moved card stays selected. Stage/Save, SQLite reopen, and generated summary output retain the intended order and authored content.
+- Existing numeric headings are also preserved. Headings already overwritten and saved as numbers cannot be reconstructed automatically.
 
-Existing profiles, shared inventory, licenses, and saved custom mappings retain their compatibility paths. Module edits remain staged until saved; changing shared preferences does not silently replace an existing custom module drawing.
+## Build infrastructure
 
-## Install and verify
+- Consolidates the shared Linux-tool preparation and reusable .NET workflow updates onto the reviewed immutable revision `87f6b0699071b4b61e1538b0ac1678b810179328`.
+- Existing self-hosted runner selection and hosted Windows interactive UI checks remain in place.
 
-Back up user data and game-native controls before upgrading. Use the tested Windows x64 installer or portable ZIP from the same verified release. See the [release guide](../docs/application-release.md), [shared-device workflow](../README.md#shared-devices-and-controller-artwork), and [distribution readiness](../docs/distribution-readiness.md).
+## Compatibility and upgrade
 
-Automated validation includes independent 80% line and branch coverage gates, a method CRAP ceiling of 50, Windows/Linux tests, rendered WPF smoke, and exact installer/portable payload checks. Controller-specific in-game acceptance remains separate from those automated checks.
+Profiles, physical controller identities, assignments, shared hardware, licenses, and pinned drawings retain their compatibility paths. The original shared hardware assets keep their source provenance. Free/Premium/Owner edition boundaries are unchanged.
+
+Back up user data and native simulator controls before upgrading. Install the tested Windows x64 installer or use the portable ZIP from the same verified release. See the [release guide](../docs/application-release.md) and [module authoring guide](../docs/module-authoring.md).
 
 ## Previous release
 
-[HEIMDALL v1.4.0.0](RELEASE-NOTES-1.4.0.0.md)
+[HEIMDALL v1.5.0.0](RELEASE-NOTES-1.5.0.0.md)

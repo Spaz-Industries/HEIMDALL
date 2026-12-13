@@ -356,7 +356,7 @@ namespace Heimdall.App.Features.Pages
             SummaryCards.SelectedIndex = destination;
             SummaryCards.ScrollIntoView(SummaryCards.SelectedItem);
             e.Effects = DragDropEffects.Move;
-            StatusText.Text = "Cards reordered and renumbered in the form. Stage page, then Save to database to keep them.";
+            StatusText.Text = "Cards reordered in the form. Stage page, then Save to database to keep them.";
         }
 
         private void GenerateSummaryClicked(object sender, RoutedEventArgs e)

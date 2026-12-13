@@ -35,7 +35,7 @@ namespace Heimdall.App.Games
                 {
                     var hint = new TextBlock
                     {
-                        Text = AssignmentInputLabel.ForUnassignedCallout(control.InputKey, control.Label),
+                        Text = AssignmentInputLabel.ForUnassignedCallout(control.InputKey, HardwareControlDefaultLabels.Resolve(control)),
                         FontSize = 11, TextWrapping = TextWrapping.Wrap,
                         TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                         IsHitTestVisible = false

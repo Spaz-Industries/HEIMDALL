@@ -5,9 +5,14 @@
 HEIMDALL — Simulation Control Manager replaces DCS-IPIA. See the [branding and upgrade guide](docs/heimdall-branding.md) and [release notes](release/RELEASE-NOTES.md).
 [HEIMDALL artwork and asset guide](src/Heimdall.App/Branding/PROVENANCE.md).
 
-## v1.5.0.0
+## v1.6.0.0
 
-This release simplifies shared controller setup and fixes drawing selection and presentation across Controllers, Assignments & Testing, and kneeboard artwork. See the [v1.5.0.0 release notes](release/RELEASE-NOTES.md) for changes, compatibility, and upgrade guidance.
+This release makes unassigned callouts distinct and useful, adds manufacturer-backed PTO2 function captions, and fixes summary-card drag-and-drop overwriting authored headings. See the [v1.6.0.0 release notes](release/RELEASE-NOTES.md) for changes and upgrade guidance; [v1.5.0.0 notes](release/RELEASE-NOTES-1.5.0.0.md) remain available.
+
+- Unassigned editor hints show the button number and default function in muted gray italic text. Assigned command labels stay intact; unassigned exported callouts remain blank.
+- PTO2 defaults cover all 41 numbered inputs from WINCTRL's documentation, including corrected light, anti-skid, probe and flap captions. The [hardware default-label guide](docs/hardware-default-labels.md) explains the shared catalog and source.
+- Summary-card reordering preserves headings, descriptions, accents and metadata through saving, reopening and rendering.
+- Callout colors, shift palettes and dimness have one shared configuration owner. Shared CI workflow references are updated to their reviewed immutable revision.
 
 ### Shared devices and controller artwork
 

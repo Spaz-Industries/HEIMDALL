@@ -60,11 +60,13 @@ namespace Heimdall.App.Smoke
             Action run = group switch
             {
                 "startup" => StartupGroup,
+                "summary-order" => SummaryCardOrderSmoke.Verify,
                 "games" => GamesGroup,
                 "squadrons" => SquadronsGroup,
                 "dcs-shared" => DcsSharedGroup,
                 "browser-state" => BrowserEditorConformanceSmoke.Verify,
                 "device-add" => VerifyDeviceAdd,
+                "callout-labels" => AssignmentsLabelSmoke.Verify,
                 _ => throw new ArgumentException("Unknown smoke group: " + group, nameof(group))
             };
             // Every group owns the shared themed host; startup creates it after logging, as the single-process Main did.
