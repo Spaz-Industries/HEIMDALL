@@ -151,7 +151,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Prepare self-hosted Linux tools
         if: runner.os == 'Linux' && runner.environment == 'self-hosted'
-        uses: ScottyMac52/shared-github-workflows/.github/actions/setup-linux-tools@4e941a5587d45892b94c04c2d151c32ff72d62b6
+        uses: ScottyMac52/shared-github-workflows/.github/actions/setup-linux-tools@87f6b0699071b4b61e1538b0ac1678b810179328
       - name: Check C# type and documentation layout
         run: python3 scripts/check_csharp_layout.py
       - name: Check documentation links and release-note version
@@ -177,7 +177,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Prepare self-hosted Linux tools
         if: runner.os == 'Linux' && runner.environment == 'self-hosted'
-        uses: ScottyMac52/shared-github-workflows/.github/actions/setup-linux-tools@4e941a5587d45892b94c04c2d151c32ff72d62b6
+        uses: ScottyMac52/shared-github-workflows/.github/actions/setup-linux-tools@87f6b0699071b4b61e1538b0ac1678b810179328
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
@@ -266,7 +266,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Prepare self-hosted Linux tools
         if: runner.os == 'Linux' && runner.environment == 'self-hosted'
-        uses: ScottyMac52/shared-github-workflows/.github/actions/setup-linux-tools@4e941a5587d45892b94c04c2d151c32ff72d62b6
+        uses: ScottyMac52/shared-github-workflows/.github/actions/setup-linux-tools@87f6b0699071b4b61e1538b0ac1678b810179328
       - uses: actions/setup-node@v7
         with:
           node-version: 24
