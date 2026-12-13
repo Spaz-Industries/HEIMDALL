@@ -95,12 +95,19 @@ namespace Heimdall.App.Smoke
                 if (((TextBox)view.FindName("LabelEditor")!).Text.Length != 0)
                     throw new InvalidOperationException("An editor-only unassigned hint leaked into the saved label editor.");
                 var sharedCanvas = new Canvas();
+                sharedCanvas.Resources["ControlForegroundBrush"] = Brushes.Gold;
                 var presenter = new Heimdall.App.Games.HardwareDiagramPresenter(sharedCanvas);
                 var emptyPage = new KneeboardComposite("", "", new Dictionary<string, IReadOnlyList<KneeboardLabelVariant>>(),
                     new Dictionary<string, string>(), []);
                 presenter.Show(secondGraphic, emptyPage, new Heimdall.App.Games.HardwareDiagramInteractions(null));
                 if (presenter.Regions.Single().Outline.Child is not TextBlock { Text: "BTN_7 - Trigger" })
                     throw new InvalidOperationException("Shared game editor omitted the unassigned input hint.");
+                var hint = (TextBlock)presenter.Regions.Single().Outline.Child;
+                if (!ReferenceEquals(hint.Foreground, Brushes.Gold))
+                    throw new InvalidOperationException("Unassigned shared callout ignored its theme foreground.");
+                sharedCanvas.Resources["ControlForegroundBrush"] = Brushes.LimeGreen;
+                if (!ReferenceEquals(hint.Foreground, Brushes.LimeGreen))
+                    throw new InvalidOperationException("Unassigned shared callout did not follow a theme resource change.");
                 var assignedPage = emptyPage with
                 {
                     Labels = new Dictionary<string, IReadOnlyList<KneeboardLabelVariant>>
