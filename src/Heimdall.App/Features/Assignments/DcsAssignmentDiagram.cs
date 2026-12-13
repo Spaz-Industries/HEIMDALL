@@ -124,6 +124,8 @@ namespace Heimdall.App.Features.Assignments
                         FontSize = 11,
                         FontWeight = protectedInput ? FontWeights.Bold : FontWeights.Normal
                     };
+                    CalloutTextAppearance.Apply(text, protectedInput || assignment is not null,
+                        KneeboardStateColors.Resolve(layer, slot.ModifierChord, variantColor));
                     var border = new ContrastOutlineBorder
                     {
                         BorderBrush = ink,

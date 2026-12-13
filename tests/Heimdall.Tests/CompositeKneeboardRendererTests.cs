@@ -10,6 +10,28 @@ namespace Heimdall.Tests
     public sealed class CompositeKneeboardRendererTests
     {
         #region BEGIN Public
+        /// <summary>Rendered assigned callout lettering uses the same configurable opacity as interactive editors.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Assigned_callouts_use_shared_text_opacity(bool stacked)
+        {
+            var diagram = new UiLayerDiagram("Device", null, "device.svg", 300, 100, [], [])
+            {
+                Svg = "<svg xmlns='http://www.w3.org/2000/svg'><text id='lbl-one' x='150' y='50'" +
+                    (stacked ? " data-ipia-text-layout='stacked'" : "") + ">Old</text></svg>",
+                Controls = [new("one", "Trigger", "JOY_BTN7", 0, 0, 300, 100)]
+            };
+            var page = new KneeboardComposite("Device", "", new Dictionary<string, IReadOnlyList<KneeboardLabelVariant>>
+            {
+                ["one"] = [new("Assigned command", KneeboardStateColors.Base, AssignmentLayer.Module, "")]
+            }, new Dictionary<string, string>(), []);
+            var svg = XDocument.Parse(CompositeKneeboardRenderer.BuildDeviceSvg(diagram, page));
+            var label = Assert.Single(svg.Descendants(), x => x.Attribute("id")?.Value == "lbl-one");
+            Assert.Equal(KneeboardStateColors.TextOpacity, (double)label.Attribute("opacity")!);
+            Assert.Contains("Assigned", label.Value);
+        }
+
         /// <summary>Unassigned exported callouts stay blank even when their authored defaults contain useful editor hints.</summary>
         [Theory]
         [InlineData("JOY_BTN7", "Trigger")]

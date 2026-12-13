@@ -40,7 +40,7 @@ namespace Heimdall.App.Games
                         TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                         IsHitTestVisible = false
                     };
-                    hint.SetResourceReference(TextBlock.ForegroundProperty, "ControlForegroundBrush");
+                    CalloutTextAppearance.Apply(hint, assigned: false);
                     border.Child = hint;
                 }
                 Canvas.SetLeft(border, control.X); Canvas.SetTop(border, control.Y);

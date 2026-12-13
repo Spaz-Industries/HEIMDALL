@@ -8,7 +8,7 @@ namespace Heimdall.Application
         public const string BaseHighlightColor = KneeboardStateColors.Base;
 
         /// <summary>Muted lettering for inapplicable variants in the live Input Test image.</summary>
-        public const string InactiveLabelColor = "#78818e";
+        public const string InactiveLabelColor = KneeboardStateColors.Inactive;
 
         /// <summary>Emphasizes applicable variants of a single callout; retains legacy single-control behavior.</summary>
         public static KneeboardComposite Focus(KneeboardComposite page,

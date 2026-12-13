@@ -63,6 +63,9 @@ namespace Heimdall.App.Smoke
                     (((TextBlock)captions[0].Child).Foreground as SolidColorBrush)?.Color != blue)
                     throw new InvalidOperationException("Assignments Base retained theme gold instead of shared blue state ink.");
 
+                var assignedText = (TextBlock)captions[0].Child;
+                if (assignedText.Opacity != KneeboardStateColors.TextOpacity || assignedText.FontStyle != System.Windows.FontStyles.Normal)
+                    throw new InvalidOperationException("Assigned DCS text did not use the shared assigned appearance.");
                 foreach (var opacity in new[] { 1.0, .35, 0.0 })
                 {
                     view.Resources["ControlBackgroundBrush"] = new SolidColorBrush(Color.FromArgb((byte)(255 * opacity), 0, 0, 0));
@@ -90,6 +93,12 @@ namespace Heimdall.App.Smoke
                 var unassigned = diagram.Children.OfType<Canvas>().Single().Children.OfType<Border>().Single();
                 if (unassigned.Child is not TextBlock { Text: "BTN_7 - Trigger" })
                     throw new InvalidOperationException("Unassigned DCS callout lost its physical input and authored caption.");
+                var dcsHint = (TextBlock)unassigned.Child;
+                var muted = (Color)ColorConverter.ConvertFromString(KneeboardStateColors.Unassigned);
+                if ((dcsHint.Foreground as SolidColorBrush)?.Color != muted || dcsHint.Effect is not null ||
+                    dcsHint.Opacity != KneeboardStateColors.TextOpacity * KneeboardStateColors.UnassignedOpacity ||
+                    dcsHint.FontStyle != System.Windows.FontStyles.Italic)
+                    throw new InvalidOperationException("Unassigned DCS hint looks like an assigned command.");
                 ((ComboBox)view.FindName("InputPicker")!).SelectedValue = "JOY_BTN7";
                 ThemeControlSmoke.Pump(window);
                 if (((TextBox)view.FindName("LabelEditor")!).Text.Length != 0)
@@ -103,11 +112,12 @@ namespace Heimdall.App.Smoke
                 if (presenter.Regions.Single().Outline.Child is not TextBlock { Text: "BTN_7 - Trigger" })
                     throw new InvalidOperationException("Shared game editor omitted the unassigned input hint.");
                 var hint = (TextBlock)presenter.Regions.Single().Outline.Child;
-                if (!ReferenceEquals(hint.Foreground, Brushes.Gold))
-                    throw new InvalidOperationException("Unassigned shared callout ignored its theme foreground.");
+                if ((hint.Foreground as SolidColorBrush)?.Color != muted || hint.Opacity != dcsHint.Opacity ||
+                    hint.FontStyle != dcsHint.FontStyle)
+                    throw new InvalidOperationException("Shared editor and DCS unassigned hints use different appearance policies.");
                 sharedCanvas.Resources["ControlForegroundBrush"] = Brushes.LimeGreen;
-                if (!ReferenceEquals(hint.Foreground, Brushes.LimeGreen))
-                    throw new InvalidOperationException("Unassigned shared callout did not follow a theme resource change.");
+                if ((hint.Foreground as SolidColorBrush)?.Color != muted)
+                    throw new InvalidOperationException("A general UI color overrode the semantic unassigned hint color.");
                 var assignedPage = emptyPage with
                 {
                     Labels = new Dictionary<string, IReadOnlyList<KneeboardLabelVariant>>
