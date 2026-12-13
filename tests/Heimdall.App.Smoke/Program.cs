@@ -50,7 +50,7 @@ namespace Heimdall.App.Smoke
         #region BEGIN private helpers
         // The shared host from CreateHost; the dcs-shared group reads its theme dictionaries, as the single-process Main did.
         private static System.Windows.Application app = null!;
-        private static readonly string[] Groups = ["startup", "games", "squadrons", "dcs-shared"];
+        private static readonly string[] Groups = ["startup", "games", "squadrons", "dcs-shared", "kneeboard-text"];
         private static int RunGroup(string group)
         {
             WorkspaceLayoutStore.FilePath = Path.Combine(Path.GetTempPath(),
@@ -68,6 +68,7 @@ namespace Heimdall.App.Smoke
                 "device-add" => VerifyDeviceAdd,
                 "callout-labels" => AssignmentsLabelSmoke.Verify,
                 "kneeboard-text" => KneeboardTypographySmoke.Verify,
+                "generic-hardware" => GenericHardwareSmoke.Verify,
                 _ => throw new ArgumentException("Unknown smoke group: " + group, nameof(group))
             };
             // Every group owns the shared themed host; startup creates it after logging, as the single-process Main did.
@@ -121,7 +122,6 @@ namespace Heimdall.App.Smoke
         }
         private static void GamesGroup()
         {
-            KneeboardTypographySmoke.Verify();
             Console.WriteLine("Smoke: game selection and Elite profile authoring.");
             GameWorkspaceSmoke.Verify();
             SharedConsumerHostSmoke.Verify();
