@@ -69,6 +69,7 @@ namespace Heimdall.App.Smoke
                 "callout-labels" => AssignmentsLabelSmoke.Verify,
                 "kneeboard-text" => KneeboardTypographySmoke.Verify,
                 "generic-hardware" => GenericHardwareSmoke.Verify,
+                "training" => TrainingSmoke.Verify,
                 _ => throw new ArgumentException("Unknown smoke group: " + group, nameof(group))
             };
             // Every group owns the shared themed host; startup creates it after logging, as the single-process Main did.

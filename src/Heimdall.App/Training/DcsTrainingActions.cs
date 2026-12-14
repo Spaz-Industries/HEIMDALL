@@ -89,7 +89,7 @@ namespace Heimdall.App
                 case "discard": DiscardExample(); break;
                 case "reopen": await ReopenAsync(); break;
                 case "pages": await PagesAsync(); break;
-                case "kneeboard": Preview(); break;
+                case "kneeboard": await PreviewAsync(); break;
                 case "validate": await OutputAsync("ValidateModuleButton", "Validated "); break;
                 case "snapshot": await OutputAsync("ExportModuleSnapshotButton", "Exported module snapshot:"); break;
                 case "package": await OutputAsync("BuildButton", "Wrote "); break;
@@ -421,11 +421,14 @@ namespace Heimdall.App
             await SaveAsync();
             Require(_workspace!.Session.Saved!.Pages.Any(x => x.Kind == KneeboardPageKind.Summary), "Summary pages were not created.");
         }
-        private void Preview()
+        private async Task PreviewAsync()
         {
             var view = Navigate("Kneeboards");
+            // Mounting the cached feature queues Loaded; its preview is built by that notification.
+            await Dispatcher.Yield(DispatcherPriority.Loaded);
+            view.UpdateLayout();
             var source = Get<Image>(view, "KneeboardPreview").Source
-                ?? throw new InvalidDataException("Kneeboard preview failed.");
+                ?? throw new InvalidDataException("Kneeboard preview failed: " + Get<TextBlock>(view, "KneeboardCaption").Text);
             var box = Get<Viewbox>(view, "ZoomBox");
             var viewport = Descendants(view).OfType<ScrollViewer>().Single(x => ReferenceEquals(x.Content, box));
             var fit = Math.Min((viewport.ViewportWidth - 8) / source.Width, (viewport.ViewportHeight - 8) / source.Height);
