@@ -1,15 +1,26 @@
-# Kneeboard text settings
+# Readable illustrated Reference Sheets
 
-Open **Kneeboards > Text settings...** to preview the selected controller using the same renderer as exported PNGs. **Settings > Kneeboard text settings...** opens the same editor with a sample controller.
+Open **Reference Sheets > Text settings...** in a DCS workspace to preview the selected device. The controller picker offers real controllers and current draft labels from that workspace. **Settings > Kneeboard text settings...** uses the same workspace when opened from its editor. Outside a DCS workspace, the dialog explains that no controller is available; it never substitutes a generic sample.
 
-- **Preferred label size**: desired text size in pixels on the final 1200 x 1600 page (default 28).
-- **Minimum readable size**: lower limit before the function moves to a continuation page (default 22).
-- **Line spacing**: wrapped line-height multiplier (default 1.2).
+## Layout and readability
 
-Try 32 / 26 first if the defaults remain too small in your headset. Inspect the real exported PNG in DCS; window zoom changes only the displayed preview. Larger text can create more pages. Apply and save changes the active profile; Cancel leaves it unchanged. Preview defaults does not save until Apply.
+- Function text has one fixed size in pixels on the 1200 x 1600 exported sheet. The default is **32 px**, adjustable from **24 to 60 px**. Earlier settings below 24 px are displayed and rendered at 24 px.
+- Callout boxes grow and wrap at word boundaries. Text never shrinks to fit an authored box and assigned functions are never replaced with button-only labels.
+- Dense controllers produce additional **illustrated** sheets with the controller detail and connectors repeated beside the complete functions. Long individual functions continue across illustrated sheets without truncation.
+- **Separate base and shifted layers** optionally puts aircraft/UI scopes and modifier chords on independent illustrated sheets.
+- Paper and callouts are opaque white with dark function text. Shared base/shift colors remain on callout stripes and connectors. App wallpaper does not show through exported reference pages. Interactive editor colors stay unchanged.
+- Unassigned controls do not acquire invented functions. Native input keys and manufacturer captions are not changed by rendering.
 
-Labels wrap inside their callout and may shrink only as far as the chosen minimum, measured after artwork scaling. Functions that still do not fit appear in readable continuation tables, identified by physical input and controller caption. A short input reference appears on the drawing where it fits. Blank unassigned artwork callouts remain blank. Existing base, UI Layer and modifier colors retain their shared configuration.
+The layout, preview and export use the same `KneeboardTypography` configuration. Paper and ink are centralized in `KneeboardStateColors.ReferenceBackground` and `ReferenceText`. The old minimum-size property is retained only to read earlier settings and snapshots; illustrated layouts do not shrink text to it.
 
-One `KneeboardTypography` value drives controller artwork, generic controller tables and continuation pages. Interactive assignment diagrams keep their own display sizing. Page headings, summary tables and legend typography are outside this controller-label setting.
+## Preview at your viewing size
 
-The active data profile stores `kneeboard-typography.json`. DCS module exports pin the selected value into their portable snapshot under `config/kneeboard-typography.json`, so later package builds reproduce it without reading this computer's preferences. Changing preferences affects newly generated output; existing archives and exported snapshots retain their settings.
+Set **Viewing width** to approximately the screen width used by your DCS kneeboard. At 600 screen pixels wide, a 32 px label in a 1200 px export appears approximately 16 screen pixels high. The dialog reports this scale. Full export size is 1200 pixels wide. This checks screen-space readability; it does not emulate VR optics. Inspect the exported result in your headset before relying on it in flight.
+
+**Apply and save** stores the active profile settings. **Cancel** leaves them unchanged. Changing viewing width affects the preview only. Preview defaults requires Apply to save.
+
+## Rebuilding
+
+Reference Sheets regenerate from current workspace/draft data when opened, revisited, or changed, and when text settings are applied. **Rebuild sheet** explicitly regenerates the selected sheet. Its caption reports the rebuild time, source state, output path and function size.
+
+Exports regenerate from **saved assignments** using current typography. Save assignment edits before exporting. Existing exported PNGs, archives and installed DCS files do not update until you export and install them again. Portable module snapshots pin typography under `config/kneeboard-typography.json`; rebuilding an older snapshot uses its pinned preferences.

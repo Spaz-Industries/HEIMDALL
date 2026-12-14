@@ -5,11 +5,17 @@ namespace Heimdall.Application
 
     /// <summary>Controller-label sizes in pixels on the final 1200 by 1600 kneeboard, independent of artwork coordinates.</summary>
     /// <param name="PreferredSize">Desired final-page text size.</param>
-    /// <param name="MinimumSize">Smallest permitted final-page text size before using a continuation page.</param>
+    /// <param name="MinimumSize">Legacy preference retained for older snapshots; illustrated pages never shrink text.</param>
     /// <param name="LineSpacing">Line-height multiplier for wrapped text.</param>
-    public sealed record KneeboardTypography(double PreferredSize = 28, double MinimumSize = 22, double LineSpacing = 1.2)
+    /// <param name="SeparateLayers">Whether scope/modifier combinations receive independent illustrated sheets.</param>
+    public sealed record KneeboardTypography(double PreferredSize = 32, double MinimumSize = 22, double LineSpacing = 1.2, bool SeparateLayers = false)
     {
         #region BEGIN Public
+        /// <summary>Shared bold weight for functional reference text.</summary>
+        public const int LabelWeight = 700;
+        /// <summary>Effective readable size, migrating earlier undersized preferences without shrinking to a box.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public double LabelSize => Math.Max(24, PreferredSize);
         /// <summary>Single default for artwork labels and readable continuation tables.</summary>
         public static KneeboardTypography Default { get; } = new();
         /// <summary>Snapshot source key used to reproduce the selected typography without machine-local settings.</summary>

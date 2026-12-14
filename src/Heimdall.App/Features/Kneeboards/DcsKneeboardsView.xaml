@@ -18,6 +18,7 @@
             </Grid.RowDefinitions>
             <StackPanel Grid.Row="0" Margin="0,0,0,8">
                 <WrapPanel>
+                    <Button x:Name="RebuildReferenceSheet" Content="Rebuild sheet" Click="RebuildClicked" Padding="8,2" Margin="0,0,8,0"/>
                     <Button Content="Text settings..." Click="TypographyClicked" Padding="8,2" Margin="0,0,8,0"/>
                     <Button Style="{StaticResource ActionButton}" x:Name="FitDiagramButton" Content="Fit" Click="FitDiagramClicked" Padding="8,2" Margin="0,0,8,0"/>
                     <TextBlock Text="Zoom: " VerticalAlignment="Center" Margin="0,0,6,0"/>

@@ -135,4 +135,4 @@ CI requires restore, formatting, build, and tests. Every measured production ass
 
 See [coverage and CRAP gates](docs/development/quality-gates.md) for independent 80/80 output, the enforcing CRAP ceiling, and local verification commands.
 
-Controller labels can be tuned through **Kneeboards > Text settings...**; see [kneeboard typography](docs/kneeboard-typography.md) for final-page sizes, preview, and readable continuation pages.
+Controller labels can be tuned through **Reference Sheets > Text settings...**; see [kneeboard typography](docs/kneeboard-typography.md) for fixed-size functions, growing illustrated callouts, layer pages, realistic viewing-width preview, and explicit rebuilding.

@@ -17,7 +17,7 @@ namespace Heimdall.Tests
         {
             var workspace = Workspace();
             var first = DcsSnapshotDeviceKneeboardRenderer.Generate(workspace);
-            Assert.Equal(2, first.Count);
+            Assert.Single(first);
             var bytes = first["KNEEBOARD/TEST/01-DEVICE.png"];
             Assert.Equal(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, bytes.Take(8));
             Assert.Contains("KNEEBOARD/TEST/01-DEVICE.png", first.Keys);
@@ -31,7 +31,7 @@ namespace Heimdall.Tests
             Assert.Contains("Different saved callout",
                             CompositeKneeboardRenderer.BuildDeviceSvg(changed.Diagrams[0], changedPage),
                             StringComparison.Ordinal);
-            Assert.NotEqual(first["KNEEBOARD/TEST/01-DEVICE-002.png"], DcsSnapshotDeviceKneeboardRenderer.Generate(changed)["KNEEBOARD/TEST/01-DEVICE-002.png"]);
+            Assert.NotEqual(first["KNEEBOARD/TEST/01-DEVICE.png"], DcsSnapshotDeviceKneeboardRenderer.Generate(changed)["KNEEBOARD/TEST/01-DEVICE.png"]);
             var page = DcsKneeboardDraftProjection.CreateCombined(workspace, workspace.Diagrams[0], workspace.Assignments,
                                                                workspace.Labels);
             var svg = CompositeKneeboardRenderer.BuildPageSvg(workspace.Diagrams[0], page, "");

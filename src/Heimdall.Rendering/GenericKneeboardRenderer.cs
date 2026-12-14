@@ -19,13 +19,13 @@ namespace Heimdall.Rendering
         {
             GenericHardwareLayout.Validate(diagram);
             if (diagram.GenericCapabilities is null) throw new InvalidDataException("A generic layout is required.");
-            return BuildReadablePages(diagram, page, footer, inputKeys);
+            return KneeboardLayerPages.Split(page).SelectMany(layer => BuildReadablePages(diagram, layer, footer, inputKeys)).ToArray();
         }
         internal static IReadOnlyList<string> BuildReadablePages(UiLayerDiagram diagram, KneeboardComposite page, string footer, IReadOnlySet<string>? inputKeys = null)
         {
             var typography = page.Typography ?? KneeboardTypography.Default;
             typography.Validate();
-            var fontSize = (int)Math.Ceiling(typography.PreferredSize);
+            var fontSize = (int)Math.Ceiling(typography.LabelSize);
             var lineHeight = (int)Math.Ceiling(fontSize * typography.LineSpacing * 1.2);
             var capacity = Math.Max(2, 1340 / lineHeight);
             using var typeface = Typeface();
@@ -63,14 +63,18 @@ namespace Heimdall.Rendering
             {
                 var svg = new XElement(ns + "svg", new XAttribute("viewBox", "0 0 1200 1600"),
                     new XAttribute("width", 1200), new XAttribute("height", 1600),
-                    new XElement(ns + "rect", new XAttribute("width", 1200), new XAttribute("height", 1600), new XAttribute("fill", "#06101d")));
+                    new XElement(ns + "rect", new XAttribute("width", 1200), new XAttribute("height", 1600), new XAttribute("fill", KneeboardStateColors.ReferenceBackground)));
                 using var titleFont = new SKFont(typeface, 30);
                 var titleLines = Wrap(page.Title, titleFont, 1090);
                 Text(svg, titleLines[0], 54, 55, 30, "#ffffff", ns);
                 if (titleLines.Count > 1) Text(svg, titleLines[1], 54, 90, 30, "#ffffff", ns);
                 Text(svg, page.Kicker + " · " + (index + 1).ToString(CultureInfo.InvariantCulture) + " / " + count.ToString(CultureInfo.InvariantCulture), 54, 135, 22, "#ffc95c", ns);
                 foreach (var (line, offset) in paginated[index].Select((value, offset) => (value, offset)))
+                {
+                    svg.Add(new XElement(ns + "rect", new XAttribute("x", 36), new XAttribute("y", 175 + offset * lineHeight - fontSize),
+                        new XAttribute("width", 5), new XAttribute("height", fontSize), new XAttribute("fill", line.Color)));
                     Text(svg, line.Text, 54, 175 + offset * lineHeight, fontSize, line.Color, ns);
+                }
                 Text(svg, footer, 54, 1570, 18, "#94a3b8", ns);
                 result.Add(svg.ToString(SaveOptions.DisableFormatting));
             }
@@ -94,8 +98,15 @@ namespace Heimdall.Rendering
             foreach (var source in pages)
             {
                 using var surface = SKSurface.Create(new SKImageInfo(1200, 1600)) ?? throw new InvalidDataException("Could not allocate generic kneeboard.");
-                surface.Canvas.Clear(transparent ? SKColors.Transparent : SKColor.Parse("#06101d"));
-                foreach (var text in XDocument.Parse(source).Descendants().Where(x => x.Name.LocalName == "text"))
+                surface.Canvas.Clear(SKColor.Parse(KneeboardStateColors.ReferenceBackground));
+                var document = XDocument.Parse(source);
+                foreach (var rect in document.Descendants().Where(x => x.Name.LocalName == "rect"))
+                {
+                    using var fill = new SKPaint { Color = SKColor.Parse(rect.Attribute("fill")!.Value) };
+                    surface.Canvas.DrawRect((float?)rect.Attribute("x") ?? 0, (float?)rect.Attribute("y") ?? 0,
+                        (float)rect.Attribute("width")!, (float)rect.Attribute("height")!, fill);
+                }
+                foreach (var text in document.Descendants().Where(x => x.Name.LocalName == "text"))
                 {
                     using var font = new SKFont(typeface, float.Parse(text.Attribute("font-size")!.Value, CultureInfo.InvariantCulture));
                     using var paint = new SKPaint { Color = SKColor.Parse(text.Attribute("fill")!.Value), IsAntialias = true };
@@ -133,12 +144,12 @@ namespace Heimdall.Rendering
             }
             return pages;
         }
-        private static SKTypeface Typeface() => SKTypeface.FromStream(typeof(GenericKneeboardRenderer).Assembly
+        internal static SKTypeface Typeface() => SKTypeface.FromStream(typeof(GenericKneeboardRenderer).Assembly
             .GetManifestResourceStream("Heimdall.Rendering.Fonts.DejaVuSans-HEIMDALL.ttf")!) ?? throw new InvalidDataException("The pinned font is missing.");
         private static void Text(XElement svg, string value, int x, int y, int size, string color, XNamespace ns) =>
-            svg.Add(new XElement(ns + "text", new XAttribute("x", x), new XAttribute("y", y), new XAttribute("font-size", size),
-                new XAttribute("fill", color), value));
-        private static List<string> Wrap(string text, SKFont font, float width)
+            svg.Add(new XElement(ns + "text", new XAttribute("x", x), new XAttribute("y", y), new XAttribute("font-size", size), new XAttribute("font-weight", KneeboardTypography.LabelWeight),
+                new XAttribute("fill", KneeboardStateColors.ReferenceText), new XAttribute("data-state-color", color), value));
+        internal static List<string> Wrap(string text, SKFont font, float width)
         {
             var lines = new List<string>();
             var current = "";
@@ -147,8 +158,13 @@ namespace Heimdall.Rendering
                 var next = current + rune;
                 if (current.Length > 0 && font.MeasureText(next) > width)
                 {
-                    lines.Add(current);
-                    current = rune.ToString();
+                    var boundary = current.LastIndexOf(' ');
+                    if (boundary > 0)
+                    {
+                        lines.Add(current[..(boundary + 1)]);
+                        current = current[(boundary + 1)..] + rune;
+                    }
+                    else { lines.Add(current); current = rune.ToString(); }
                 }
                 else current = next;
             }

@@ -26,9 +26,11 @@ namespace Heimdall.Tests
             {
                 ["one"] = [new("A long controller function that must remain readable", KneeboardStateColors.Base, AssignmentLayer.Module, "")]
             }, new Dictionary<string, string>(), []) { Typography = new(28, 24, 1.2) };
-            var svg = XDocument.Parse(CompositeKneeboardRenderer.BuildDeviceSvg(diagram, page));
-            Assert.Contains(svg.Descendants(), x => x.Attribute("data-kneeboard-overflow")?.Value == "true");
-            Assert.Equal(2, DeviceKneeboardPages.Render(diagram, page).Count);
+            var sheets = ReadableKneeboardRenderer.BuildPages(diagram, page);
+            Assert.Single(sheets);
+            Assert.Contains("A long controller function that must remain readable", sheets[0], StringComparison.Ordinal);
+            Assert.DoesNotContain("data-kneeboard-overflow", sheets[0], StringComparison.Ordinal);
+            Assert.Single(DeviceKneeboardPages.Render(diagram, page));
         }
 
         /// <summary>Only successfully persisted preferences become effective.</summary>
@@ -81,10 +83,10 @@ namespace Heimdall.Tests
             {
                 ["one"] = [new("Trigger", KneeboardStateColors.Base, AssignmentLayer.Module, "")]
             }, new Dictionary<string, string>(), []) { Typography = new(28, 22, 1.2) };
-            var xml = XDocument.Parse(CompositeKneeboardRenderer.BuildDeviceSvg(diagram, page));
-            var span = Assert.Single(xml.Descendants(), x => x.Name.LocalName == "tspan");
-            Assert.Equal(56, (double)span.Attribute("font-size")!);
-            Assert.Equal(KneeboardStateColors.Base, span.Attribute("fill")!.Value);
+            var xml = XDocument.Parse(Assert.Single(ReadableKneeboardRenderer.BuildPages(diagram, page)));
+            var text = Assert.Single(xml.Descendants(), x => x.Attribute("data-function") is not null);
+            Assert.Equal(28, (double)text.Attribute("font-size")!);
+            Assert.Equal(KneeboardStateColors.ReferenceText, text.Attribute("fill")!.Value);
             Assert.Single(DeviceKneeboardPages.Render(diagram, page));
         }
 

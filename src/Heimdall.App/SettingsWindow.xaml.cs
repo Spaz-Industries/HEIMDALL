@@ -31,7 +31,7 @@ namespace Heimdall.App
         #endregion END Public
 
         #region BEGIN private helpers
-        private void KneeboardTextClicked(object sender, RoutedEventArgs e) => new KneeboardTypographyWindow { Owner = this }.ShowDialog();
+        private void KneeboardTextClicked(object sender, RoutedEventArgs e) => KneeboardTypographyPreferences.Show(this, (Owner as DcsModuleWorkspaceWindow)?.WorkspaceContext as Heimdall.Application.Interfaces.IDcsModuleWorkspaceContext);
 
         private void InstallOwnerLicenseClicked(object sender, RoutedEventArgs e)
         {

@@ -47,11 +47,11 @@ namespace Heimdall.App.Features.Kneeboards
             var workspace = _context?.Working ?? _context?.Saved;
             var selected = workspace?.Pages.OrderBy(x => x.Order).ElementAtOrDefault(Math.Max(0, KneeboardList.SelectedIndex));
             var diagram = selected?.Kind == KneeboardPageKind.Device ? workspace?.Diagrams.FirstOrDefault(x => DcsKneeboardPageLocator.PageKeyForProfile(workspace!, x.ProfileId) == selected.StableKey) : null;
-            var page = diagram is not null && workspace is not null
-                ? DcsKneeboardDraftProjection.CreateCombined(workspace, diagram, workspace.Assignments, workspace.Labels) : null;
-            new KneeboardTypographyWindow(diagram, page) { Owner = Window.GetWindow(this) }.ShowDialog();
+            KneeboardTypographyPreferences.Show(Window.GetWindow(this), _context, diagram?.ProfileId);
             RefreshPreview();
         }
+
+        private void RebuildClicked(object sender, RoutedEventArgs e) => RefreshPreview();
 
         private void FitDiagramClicked(object sender, RoutedEventArgs e) => _viewport.Fit();
 
@@ -65,14 +65,20 @@ namespace Heimdall.App.Features.Kneeboards
                 return;
             }
             var pages = _context.Working?.Pages ?? _context.Saved?.Pages ?? [];
-            KneeboardList.ItemsSource = pages.OrderBy(x => x.Order).Select(x => $"{x.Order:00}  ·  {x.Title}").ToArray();
-            if (KneeboardList.SelectedIndex < 0 && KneeboardList.Items.Count > 0)
-                KneeboardList.SelectedIndex = 0;
+            var selected = Math.Max(0, KneeboardList.SelectedIndex);
+            _updating = true;
+            try
+            {
+                KneeboardList.ItemsSource = pages.OrderBy(x => x.Order).Select(x => $"{x.Order:00}  -  {x.Title}").ToArray();
+                KneeboardList.SelectedIndex = Math.Min(selected, pages.Count - 1);
+            }
+            finally { _updating = false; }
             RefreshPreview();
         }
 
         private void PageSelected(object sender, SelectionChangedEventArgs e)
         {
+            if (_updating) return;
             if (GenericPageChoice is not null) GenericPageChoice.SelectedIndex = 0;
             RefreshPreview();
         }
@@ -84,6 +90,7 @@ namespace Heimdall.App.Features.Kneeboards
 
         private void RefreshPreview()
         {
+            if (!IsLoaded) return;
             if (KneeboardPreview is null || KneeboardCaption is null || GenericPageChoice is null) return;
             KneeboardPreview.Source = null;
             GenericPageChoice.IsEnabled = false;
@@ -152,7 +159,7 @@ namespace Heimdall.App.Features.Kneeboards
                 KneeboardPreview.Source = bitmap;
                 ZoomBox.Width = KneeboardPreview.Width = bitmap.Width;
                 ZoomBox.Height = KneeboardPreview.Height = bitmap.Height;
-                KneeboardCaption.Text = "Generated: " + path;
+                KneeboardCaption.Text = $"Rebuilt {DateTime.Now:T} from {(_context?.Working is not null ? "current workspace / draft" : "saved workspace")}: {path}. Label size {KneeboardTypographyPreferences.Current.LabelSize:0} px. Export uses saved assignments.";
             }
             catch (Exception ex)
             {

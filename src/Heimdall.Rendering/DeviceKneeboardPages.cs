@@ -18,16 +18,7 @@ namespace Heimdall.Rendering
             if (diagram.GenericCapabilities is not null && diagram.CustomMapping is null)
                 return GenericKneeboardRenderer.RenderPages(diagram, page, footer, transparent: transparent);
             if (diagram.CustomMapping is { } pin) UserMappingImageVerifier.Validate(pin);
-            var result = new List<byte[]> { CompositeKneeboardRenderer.Render(diagram, page, footer, transparent, artworkOpacity) };
-            var source = System.Xml.Linq.XDocument.Parse(CompositeKneeboardRenderer.BuildDeviceSvg(diagram, page));
-            var overflow = source.Descendants().Where(x => x.Attribute("data-kneeboard-overflow")?.Value == "true")
-                .Select(x => x.Attribute("id")!.Value[4..]).ToHashSet(StringComparer.Ordinal);
-            if (overflow.Count > 0)
-            {
-                var continuation = diagram with { Controls = diagram.Controls.Where(x => overflow.Contains(x.Control)).ToArray() };
-                result.AddRange(GenericKneeboardRenderer.Rasterize(
-                    GenericKneeboardRenderer.BuildReadablePages(continuation, page with { Kicker = page.Kicker + " / Continued controller functions" }, footer), transparent));
-            }
+            var result = ReadableKneeboardRenderer.Render(diagram, page).ToList();
             if (diagram.CustomMapping is { } revision)
             {
                 var missing = revision.Definition.Capabilities.DcsKeys.Except(revision.MappedInputs, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);

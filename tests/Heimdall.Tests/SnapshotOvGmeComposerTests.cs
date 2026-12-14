@@ -35,7 +35,6 @@ namespace Heimdall.Tests
                 root + "Config/Input/UiLayer/joystick/Stick.diff.lua",
                 root + "Config/Input/UiLayer/modifiers.lua",
                 root + "KNEEBOARD/TEST/00-OVERVIEW.png",
-                root + "KNEEBOARD/TEST/01-DEVICE-002.png",
                 root + "KNEEBOARD/TEST/01-DEVICE.png"
             }, zip.Entries.Where(x => x.Name.Length > 0).Select(x => x.FullName));
             Assert.Contains(DcsLuaParser.ParseProfile(Text(zip, root + "Config/Input/TEST/joystick/Stick.diff.lua"),
@@ -110,8 +109,8 @@ namespace Heimdall.Tests
             const string root = "DCS-TEST-Components-v1-OVGME/";
             Assert.NotEqual(Bytes(oldZip, root + "Config/Input/TEST/joystick/Stick.diff.lua"),
                             Bytes(newZip, root + "Config/Input/TEST/joystick/Stick.diff.lua"));
-            Assert.NotEqual(Bytes(oldZip, root + "KNEEBOARD/TEST/01-DEVICE-002.png"),
-                            Bytes(newZip, root + "KNEEBOARD/TEST/01-DEVICE-002.png"));
+            Assert.NotEqual(Bytes(oldZip, root + "KNEEBOARD/TEST/01-DEVICE.png"),
+                            Bytes(newZip, root + "KNEEBOARD/TEST/01-DEVICE.png"));
             Assert.Throws<InvalidDataException>(() => DcsSnapshotOvGmeComposer.Build(
                 workspace with { Sources = null }, "v1"));
             Assert.Throws<InvalidDataException>(() => DcsSnapshotOvGmeComposer.Build(

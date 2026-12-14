@@ -4,6 +4,10 @@ namespace Heimdall.Application
     public static class KneeboardStateColors
     {
         #region BEGIN Public
+        /// <summary>Opaque paper background for exported reference callouts.</summary>
+        public const string ReferenceBackground = "#ffffff";
+        /// <summary>High-contrast functional text on reference sheets; state colors remain on callout stripes.</summary>
+        public const string ReferenceText = "#111827";
         /// <summary>Blue identifies unmodified aircraft assignments independently of the UI skin.</summary>
         public const string Base = "#007ACC";
         /// <summary>Cyan identifies unmodified UI Layer assignments.</summary>
