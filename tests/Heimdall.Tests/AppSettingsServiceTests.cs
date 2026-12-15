@@ -48,7 +48,7 @@ namespace Heimdall.Tests
             Assert.Equal(AppearanceTheme.Dark, reloaded.Current.Theme);
             Assert.Equal(OccupiedDestinationBehavior.ReplaceInDraft, reloaded.Current.OccupiedDestinationBehavior);
             Assert.Equal(
-                "1", JsonDocument.Parse(File.ReadAllText(User)).RootElement.GetProperty("SchemaVersion").ToString());
+                "1", JsonElement.Parse(File.ReadAllText(User)).GetProperty("SchemaVersion").ToString());
         }
 
         /// <summary>Every built-in skin survives JSON restart and changing it preserves other preferences.</summary>

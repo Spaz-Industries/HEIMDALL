@@ -11,7 +11,7 @@ namespace Heimdall.App.Games.WarThunder
         public WarThunderAssignmentsView()
         {
             InitializeComponent();
-            WorkspaceLayout.SetKey(AssignmentWorkspace, "squadrons.assignments.split");
+            WorkspaceLayout.SetKey(AssignmentWorkspace, "war-thunder.assignments.split");
             ControllerReserveHeight = 240;
             Artwork.Loaded += (_, _) => UpdateControllerReservation();
             Artwork.Viewport.SizeChanged += (_, _) => UpdateControllerReservation();

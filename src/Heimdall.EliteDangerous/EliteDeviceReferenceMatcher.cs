@@ -1,4 +1,3 @@
-using System.Globalization;
 using Heimdall.Application;
 using Heimdall.Application.Interfaces;
 using Heimdall.Domain.MultiSim;
@@ -30,14 +29,8 @@ namespace Heimdall.EliteDangerous
             if (Aliases.TryGetValue(token, out var alias)) token = alias;
             return token.Length == 8 && token.All(Uri.IsHexDigit) ? token.ToUpperInvariant() : null;
         }
-        internal static string? ProductToken(DetectedDcsDevice observed)
-        {
-            if (!observed.ProductGuid.ToString("D").EndsWith("504944564944", StringComparison.OrdinalIgnoreCase)) return null;
-            var bytes = observed.ProductGuid.ToByteArray();
-            var vendor = bytes[0] | bytes[1] << 8;
-            var product = bytes[2] | bytes[3] << 8;
-            return vendor == 0 || product == 0 ? null : vendor.ToString("X4", CultureInfo.InvariantCulture) + product.ToString("X4", CultureInfo.InvariantCulture);
-        }
+        internal static string? ProductToken(DetectedDcsDevice observed) =>
+            DirectInputProductIdentity.FormatHex(observed.ProductGuid);
         #endregion END private helpers
     }
 }

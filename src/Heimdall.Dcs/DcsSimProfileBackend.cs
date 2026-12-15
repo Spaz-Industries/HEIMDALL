@@ -2,35 +2,28 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Heimdall.Application;
+using Heimdall.Application.Games;
 using Heimdall.Application.Interfaces;
-using Heimdall.Application.Validation;
 using Heimdall.Domain;
 using Heimdall.Domain.MultiSim;
 
 namespace Heimdall.Dcs
 {
     /// <summary>DCS compatibility adapter over existing parsers, renderers and verified workspace snapshots; never deploys output.</summary>
-    public sealed class DcsSimProfileBackend : ISimProfileBackend
+    public sealed class DcsSimProfileBackend : SimProfileBackendBase
     {
         private const string NativeKey = "dcs.v1";
-        private static readonly JsonSerializerOptions NativeOptions = new() { UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow };
         #region BEGIN Public
-        /// <summary>Gets the versioned declarative contract packaged from the adapter's validation JSON file.</summary>
-        public ProfileValidationDefinition ValidationDefinition => ProfileValidationDefinitions.BuiltIn(SimId);
-        /// <summary>Validates without mutation using common rules plus the existing native semantic boundary.</summary>
-        public ProfileValidationResult Validate(ProfileDocument profile, ProfileValidationDefinition definition, CancellationToken cancellationToken = default) =>
-            ProfileValidationEngine.Validate(this, profile, definition, null, cancellationToken);
-
         /// <summary>Gets the DCS backend identifier.</summary>
-        public string SimId => "dcs";
+        public override string SimId => "dcs";
         /// <summary>Gets native Press/chord/filter support; runtime button modes and deployment are excluded.</summary>
-        public SimBackendCapabilities Capabilities => new(1, [BindingMode.Press], true, true, false);
+        public override SimBackendCapabilities Capabilities => new(1, [BindingMode.Press], true, true, false);
         /// <summary>Imports captured Config/Input Lua sources, retaining unknown native fields verbatim.</summary>
         /// <param name="contextId">Explicit module folder ID.</param>
         /// <param name="sources">Captured relative paths and native text.</param>
         /// <param name="cancellationToken">Cancellation before returning the independent document.</param>
         /// <returns>A source-preserving portable profile.</returns>
-        public ProfileDocument Import(string contextId, IReadOnlyDictionary<string, string> sources, CancellationToken cancellationToken = default)
+        public override ProfileDocument Import(string contextId, IReadOnlyDictionary<string, string> sources, CancellationToken cancellationToken = default)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(contextId);
             ArgumentNullException.ThrowIfNull(sources);
@@ -152,7 +145,7 @@ namespace Heimdall.Dcs
         /// <param name="profile">Versioned portable profile.</param>
         /// <param name="cancellationToken">Cancellation before returning output.</param>
         /// <returns>A reviewable, atomic native export plan.</returns>
-        public SimProfileExportPlan Export(ProfileDocument profile, CancellationToken cancellationToken = default)
+        public override SimProfileExportPlan Export(ProfileDocument profile, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
@@ -210,12 +203,12 @@ namespace Heimdall.Dcs
         /// <summary>Reads the pinned DCS command catalog with explicit module and UI contexts.</summary>
         /// <param name="profile">Versioned profile owning the native catalog evidence.</param>
         /// <returns>Independent scoped commands.</returns>
-        public ICommandCatalog GetCatalog(ProfileDocument profile) => new DcsSimCommandCatalog(Read(profile).Commands);
+        public override ICommandCatalog GetCatalog(ProfileDocument profile) => new DcsSimCommandCatalog(Read(profile).Commands);
         /// <summary>Resolves only explicit nonempty DirectInput instance identities; ambiguous evidence blocks automatic adoption.</summary>
         /// <param name="identity">Captured instance identity.</param>
         /// <param name="connected">Observed attached devices.</param>
         /// <returns>Explicit resolution status and exact matches.</returns>
-        public SimDeviceResolution ResolveDevice(PhysicalDeviceIdentity identity, IReadOnlyList<PhysicalDeviceIdentity> connected)
+        public override SimDeviceResolution ResolveDevice(PhysicalDeviceIdentity identity, IReadOnlyList<PhysicalDeviceIdentity> connected)
         {
             ArgumentNullException.ThrowIfNull(identity);
             ArgumentNullException.ThrowIfNull(connected);
@@ -237,7 +230,7 @@ namespace Heimdall.Dcs
                 throw new InvalidDataException("Expected portable schema 1 and dcs backend version 1; migration or a different backend is required.");
             if (profile.NativeData is null || profile.NativeData.Count != 1 || !profile.NativeData.TryGetValue(NativeKey, out var extension) || extension.GetRawText().Length > 128 * 1024 * 1024)
                 throw new InvalidDataException("A bounded dcs.v1 JSON source envelope is required.");
-            var state = extension.Deserialize<DcsNativeProfileState>(NativeOptions) ?? throw new InvalidDataException("DCS source evidence is empty.");
+            var state = extension.Deserialize<DcsNativeProfileState>(StrictEvidenceOptions) ?? throw new InvalidDataException("DCS source evidence is empty.");
             ValidateMembership(profile, state);
             ValidateSourceEvidence(profile, state);
             ValidateDeviceIdentities(profile, state);

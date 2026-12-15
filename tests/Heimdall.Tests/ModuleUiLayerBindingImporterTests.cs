@@ -77,10 +77,10 @@ namespace Heimdall.Tests
             Assert.Null(DcsModuleUiLayerBindingImporter.ResolveCanonicalProfile(disabled, shared, profile));
             Assert.Empty(DcsModuleUiLayerBindingImporter.Import(
                 imported, shared, new DcsDeviceProfile(Guid.NewGuid(), "other-panel", null, "Other", "Other.diff.lua")));
-            var removedOverlay = JsonDocument.Parse("""
+            var removedOverlay = JsonElement.Parse("""
                {"assignments":[{"profileFile":"Panel {22222222-2222-2222-2222-222222222222}.diff.lua","section":"keyDiffs","key":"JOY_BTN1",
                 "reformers":[],"clear":true}],"removedModifiers":["SHIFT"]}
-               """).RootElement.Clone();
+               """);
             var removedMetadata = metadata.ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
             removedMetadata["config/ui-layer-overlay.json"] = removedOverlay;
             var removedImport = new DcsConsumerImportResult(configuration, [], [], [], [], removedMetadata,
@@ -112,9 +112,9 @@ namespace Heimdall.Tests
         private static Dictionary<string, JsonElement> ParseMetadata(string kneeboard, string? overlay)
         {
             var result = new Dictionary<string, JsonElement> { ["config/kneeboard.json"] =
-                                                                   JsonDocument.Parse(kneeboard).RootElement.Clone() };
+                                                                   JsonElement.Parse(kneeboard) };
             if (overlay is not null)
-                result["config/ui-layer-overlay.json"] = JsonDocument.Parse(overlay).RootElement.Clone();
+                result["config/ui-layer-overlay.json"] = JsonElement.Parse(overlay);
             return result;
         }
         #endregion END private helpers

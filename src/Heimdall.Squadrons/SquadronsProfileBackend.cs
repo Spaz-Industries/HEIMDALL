@@ -1,33 +1,25 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Heimdall.Application;
+using Heimdall.Application.Games;
 using Heimdall.Application.Interfaces;
-using Heimdall.Application.Validation;
 using Heimdall.Domain.MultiSim;
 
 namespace Heimdall.Squadrons
 {
     /// <summary>Provides lossless Squadrons import/export and explicit edits to existing captured joystick records.</summary>
-    public sealed class SquadronsProfileBackend : ISimProfileBackend, INativeRecordCreator, INativeAxisPairEditor, ISimCapturedDeviceLinks, INativeAssignmentTemplates, INativeControllerCreator, INativeControllerNames
+    public sealed class SquadronsProfileBackend : SimProfileBackendBase, INativeRecordCreator, INativeAxisPairEditor, ISimCapturedDeviceLinks, INativeAssignmentTemplates, INativeControllerCreator, INativeControllerNames
     {
-        private static readonly JsonSerializerOptions EvidenceOptions = new() { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
         #region BEGIN Public
-        /// <summary>Gets the versioned declarative contract packaged from the adapter's validation JSON file.</summary>
-        public ProfileValidationDefinition ValidationDefinition => ProfileValidationDefinitions.BuiltIn(SimId);
-        /// <summary>Validates without mutation using common rules plus the existing native semantic boundary.</summary>
-        public ProfileValidationResult Validate(ProfileDocument profile, ProfileValidationDefinition definition, CancellationToken cancellationToken = default) =>
-            ProfileValidationEngine.Validate(this, profile, definition, null, cancellationToken);
-
         /// <summary>Gets the supported native filename; this backend never reads active game folders.</summary>
         public const string FileName = "ProfileOptions_profile_synced";
         /// <summary>Gets the owning backend.</summary>
-        public string SimId => "star-wars-squadrons";
+        public override string SimId => "star-wars-squadrons";
         /// <summary>Maps the adapter's POV spelling to the shared enumerated physical key; axes and buttons retain their keys.</summary>
         public string PhysicalInputKey(string key) => SquadronsInputCodec.PhysicalKey(key);
         /// <summary>Declares initial semantics; unsupported chord/tuning edits are retained as native evidence only.</summary>
-        public SimBackendCapabilities Capabilities => new(1, [BindingMode.Press], false, false, false);
+        public override SimBackendCapabilities Capabilities => new(1, [BindingMode.Press], false, false, false);
         /// <summary>Imports one version-four or fresh empty-table settings file and retains its exact source.</summary>
-        public ProfileDocument Import(string contextId, IReadOnlyDictionary<string, string> sources, CancellationToken cancellationToken = default)
+        public override ProfileDocument Import(string contextId, IReadOnlyDictionary<string, string> sources, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested(); ArgumentException.ThrowIfNullOrWhiteSpace(contextId); ArgumentNullException.ThrowIfNull(sources);
             if (sources.Count != 1 || !sources.TryGetValue(FileName, out var text))
@@ -39,7 +31,7 @@ namespace Heimdall.Squadrons
             return profile;
         }
         /// <summary>Returns exact reviewed output or blocking diagnostics; arbitrary portable mutations cannot silently disappear.</summary>
-        public SimProfileExportPlan Export(ProfileDocument profile, CancellationToken cancellationToken = default)
+        public override SimProfileExportPlan Export(ProfileDocument profile, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
@@ -85,7 +77,7 @@ namespace Heimdall.Squadrons
         /// <summary>Gets all native records, including keyboard/mouse/gamepad, unassigned and unsupported encodings.</summary>
         public IReadOnlyList<SquadronsBindingRow> ReadBindings(ProfileDocument profile) => new SquadronsNativeDocument(Evidence(profile).Text).Bindings;
         /// <summary>Gets concepts scoped to this captured profile, with native context categories.</summary>
-        public ICommandCatalog GetCatalog(ProfileDocument profile)
+        public override ICommandCatalog GetCatalog(ProfileDocument profile)
         {
             var evidence = Evidence(profile);
             return new SquadronsCommandCatalog(evidence.ContextId, AssignmentDocument(evidence,
@@ -235,7 +227,7 @@ namespace Heimdall.Squadrons
             return Edited(evidence, written.Text);
         }
         /// <summary>Adds one explicitly named native slot without creating or moving any assignments.</summary>
-        public ProfileDocument AddNativeController(ProfileDocument profile, string nativeName)
+        public ProfileDocument AddNativeController(ProfileDocument profile, string nativeName, ControllerObservation? observation = null)
         {
             var evidence = Evidence(profile);
             return Edited(evidence, new SquadronsNativeDocument(evidence.Text).AddJoystickDevice(nativeName));
@@ -339,14 +331,6 @@ namespace Heimdall.Squadrons
                 throw new InvalidOperationException("Native slot permutation failed validation.");
             return Edited(evidence, updated.Text);
         }
-        /// <summary>Resolves explicit physical instance identity only; saved names, duplicates and ordinals never imply a connection.</summary>
-        public SimDeviceResolution ResolveDevice(PhysicalDeviceIdentity identity, IReadOnlyList<PhysicalDeviceIdentity> connected)
-        {
-            ArgumentNullException.ThrowIfNull(identity); ArgumentNullException.ThrowIfNull(connected);
-            if (string.IsNullOrWhiteSpace(identity.InstanceId)) return new("unresolved", []);
-            var matches = connected.Where(x => string.Equals(x.InstanceId, identity.InstanceId, StringComparison.OrdinalIgnoreCase)).ToArray();
-            return new(matches.Length switch { 0 => "disconnected", 1 => "resolved", _ => "ambiguous" }, matches);
-        }
         #endregion END Public
         #region BEGIN private helpers
         private static void ValidateAxisPair(SquadronsNativeDocument document,
@@ -421,12 +405,8 @@ namespace Heimdall.Squadrons
         }
         private SquadronsNativeEvidence Evidence(ProfileDocument profile)
         {
-            ArgumentNullException.ThrowIfNull(profile);
-            if (profile.BackendId != SimId || profile.SchemaVersion != 1 || profile.BackendVersion != 1
-                || profile.NativeData is null || profile.NativeData.Count != 1 || !profile.NativeData.TryGetValue("squadrons.v1", out var element))
-                throw new InvalidOperationException("Missing, foreign or unsupported Squadrons native evidence.");
-            var evidence = element.Deserialize<SquadronsNativeEvidence>(EvidenceOptions)
-                ?? throw new InvalidOperationException("Missing Squadrons source evidence.");
+            var evidence = ReadStrictEvidence<SquadronsNativeEvidence>(profile, SimId, "squadrons.v1",
+                "Missing, foreign or unsupported Squadrons native evidence.", "Missing Squadrons source evidence.");
             SquadronsTemplateArchive.Read(evidence.Templates);
             var baseline = Import(evidence.ContextId, new Dictionary<string, string> { [FileName] = evidence.Text });
             baseline.NativeData["squadrons.v1"] = JsonSerializer.SerializeToElement(evidence);

@@ -9,13 +9,13 @@ namespace Heimdall.WarThunder
         #region BEGIN Public
         internal static JsonElement Create(ProfileDocument profile)
         {
-            var inspection = WarThunderProfileBackend.Inspect(profile);
-            var bindings = WarThunderProfileBackend.ReadBindings(profile);
+            var native = WarThunderProfileBackend.ReadNative(profile);
+            var bindings = native.Bindings;
             return JsonSerializer.SerializeToElement(new
             {
-                controlsVersion = inspection.GetProperty("controlsVersion").GetInt32(),
-                opaqueSyntax = inspection.GetProperty("opaqueSyntax").GetBoolean(),
-                devices = WarThunderProfileBackend.ReadDevices(profile).Select(device => new
+                controlsVersion = 5,
+                opaqueSyntax = native.Document.HasOpaqueSyntax,
+                devices = native.Devices.Select(device => new
                 { id = device.Id, axesOffset = device.AxesOffset, axesCount = device.AxesCount, buttonsOffset = device.ButtonsOffset, buttonsCount = device.ButtonsCount }),
                 axisInputs = Inputs(bindings, "axisId"), buttonInputs = Inputs(bindings, "joyButton"),
                 commands = bindings.GroupBy(binding => binding.Section + "/" + binding.Command, StringComparer.Ordinal)
