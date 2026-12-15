@@ -12,6 +12,23 @@ namespace Heimdall.Infrastructure
         #region BEGIN Public
         /// <summary>Gets the highest schema revision this application can read and migrate.</summary>
         public const int CurrentVersion = 10;
+        /// <summary>Gets the canonical map of required SQLite tables to the schema version that introduced each table.</summary>
+        public static IReadOnlyDictionary<string, int> RequiredTables { get; } = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["modules"] = 1,
+            ["device_profiles"] = 2,
+            ["modifiers"] = 2,
+            ["bindings"] = 2,
+            ["editor_workspaces"] = 3,
+            ["app_preferences"] = 4,
+            ["shared_ui_layer_revisions"] = 5,
+            ["module_update_history"] = 6,
+            ["fly_now_deployment"] = 7,
+            ["hardware_definitions"] = 8,
+            ["hardware_inventory"] = 8,
+            ["hardware_observations"] = 8,
+            ["profile_setup"] = 9
+        };
         /// <summary>Applies pending SQLite migrations.</summary>
         /// <param name="ct">Cancellation token for the operation.</param>
         /// <returns>A task that completes when the operation finishes</returns>

@@ -2,7 +2,6 @@ using System.Text;
 using System.Xml.Linq;
 using SkiaSharp;
 using Svg.Skia;
-using Svg.Skia.TypefaceProviders;
 
 namespace Heimdall.Rendering
 {
@@ -35,29 +34,8 @@ namespace Heimdall.Rendering
         /// <param name="width">Output width in pixels.</param>
         /// <param name="height">Output height in pixels.</param>
         /// <returns>The rendered PNG.</returns>
-        public static byte[] RenderComplete(string source, double width, double height)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(source);
-            if (!double.IsFinite(width) || !double.IsFinite(height) || width <= 0 || height <= 0 || width > 4096 ||
-                height > 4096)
-                throw new ArgumentOutOfRangeException(nameof(width),
-                                                      "SVG canvas must have finite supported dimensions.");
-            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(source));
-            using var typeface = Typeface("DejaVuSans-HEIMDALL-Regular.ttf");
-            using var bold = Typeface("DejaVuSans-HEIMDALL.ttf");
-            using var svg = new SKSvg();
-            svg.Settings.TypefaceProviders!.Insert(0, typeface);
-            svg.Settings.TypefaceProviders.Insert(1, bold);
-            var picture = svg.Load(stream) ?? throw new InvalidDataException("Canonical SVG could not be rendered.");
-            using var surface =
-                SKSurface.Create(new SKImageInfo((int)Math.Ceiling(width), (int)Math.Ceiling(height))) ??
-                throw new InvalidDataException("Could not allocate SVG surface.");
-            surface.Canvas.Clear(SKColors.Transparent);
-            surface.Canvas.DrawPicture(picture);
-            using var image = surface.Snapshot();
-            using var png = image.Encode(SKEncodedImageFormat.Png, 100);
-            return png.ToArray();
-        }
+        public static byte[] RenderComplete(string source, double width, double height) =>
+            RenderCompleteScaled(source, width, height, 1);
         /// <summary>Rasterizes the authored device SVG at a larger pixel density before it is fitted on a kneeboard.</summary>
         /// <param name="source">Complete device SVG with staged labels.</param>
         /// <param name="width">Authored viewBox width.</param>
@@ -72,8 +50,8 @@ namespace Heimdall.Rendering
                 throw new ArgumentOutOfRangeException(nameof(scale),
                                                       "Scaled SVG canvas must have finite supported dimensions.");
             using var stream = new MemoryStream(Encoding.UTF8.GetBytes(source));
-            using var typeface = Typeface("DejaVuSans-HEIMDALL-Regular.ttf");
-            using var bold = Typeface("DejaVuSans-HEIMDALL.ttf");
+            using var typeface = PinnedFontCatalog.CreateSvgRegularProvider();
+            using var bold = PinnedFontCatalog.CreateSvgBoldProvider();
             using var svg = new SKSvg();
             svg.Settings.TypefaceProviders!.Insert(0, typeface);
             svg.Settings.TypefaceProviders.Insert(1, bold);
@@ -82,26 +60,12 @@ namespace Heimdall.Rendering
                                                                  (int)Math.Ceiling(height * scale))) ??
                                 throw new InvalidDataException("Could not allocate scaled SVG surface.");
             surface.Canvas.Clear(SKColors.Transparent);
-            surface.Canvas.Scale(scale, scale);
+            if (scale != 1) surface.Canvas.Scale(scale, scale);
             surface.Canvas.DrawPicture(picture);
             using var image = surface.Snapshot();
             using var png = image.Encode(SKEncodedImageFormat.Png, 100);
             return png.ToArray();
         }
         #endregion END Public
-        #region BEGIN private helpers
-        private static CustomTypefaceProvider Typeface(string file)
-        {
-            using var source = typeof(CanonicalSvgRenderer).Assembly
-                .GetManifestResourceStream("Heimdall.Rendering.Fonts." + file) ??
-                throw new InvalidDataException("The pinned font is missing.");
-            var provider = new CustomTypefaceProvider(source);
-            if (provider.Typeface is null) { provider.Dispose(); throw new InvalidDataException("The pinned font could not be loaded."); }
-            provider.FamilyAliases.Add("DejaVu Sans");
-            provider.FamilyAliases.Add("Arial");
-            provider.FamilyAliases.Add("sans-serif");
-            return provider;
-        }
-        #endregion END private helpers
     }
 }

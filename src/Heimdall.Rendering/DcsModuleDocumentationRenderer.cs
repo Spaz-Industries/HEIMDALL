@@ -107,7 +107,7 @@ namespace Heimdall.Rendering
                 text.Append("Revision: ").Append(shared.Revision).Append(" · Source commit: ").Append(Escape(shared.SourceCommit))
                     .Append(" · Content SHA-256: ").Append(Escape(shared.ContentSha256 ?? "Not recorded")).Append("\n\n");
             else if (workspace.Sources?.TryGetValue("config/ipia-default-choice.json", out var choice) == true &&
-                JsonDocument.Parse(choice).RootElement.GetProperty("choice").GetString() == "empty")
+                JsonElement.Parse(choice).GetProperty("choice").GetString() == "empty")
                 text.Append("Explicit empty default baseline: no inherited controller profiles, assignments or modifiers.\n\n");
             else text.Append("No separately captured shared default revision. Effective UI output is listed above.\n\n");
             text.Append("The baseline is provenance, not a second installed profile. Module overrides and removals are reflected in the effective UI tables above.\n\n");

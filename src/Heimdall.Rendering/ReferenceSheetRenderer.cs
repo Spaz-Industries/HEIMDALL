@@ -18,9 +18,7 @@ namespace Heimdall.Rendering
                 _ => throw new InvalidDataException("Choose A4 or Letter paper.")
             };
             if (options.Landscape) size = (size.Height, size.Width);
-            using var stream = typeof(ReferenceSheetRenderer).Assembly.GetManifestResourceStream("Heimdall.Rendering.Fonts.DejaVuSans-HEIMDALL-Regular.ttf")
-                ?? throw new InvalidDataException("The reference-sheet font is missing.");
-            using var typeface = SKTypeface.FromStream(stream) ?? throw new InvalidDataException("The reference-sheet font is invalid.");
+            var typeface = PinnedFontCatalog.Regular;
             using var font = new SKFont(typeface, 10);
             using var heading = new SKFont(typeface, 12);
             var headers = Wrap("Profile: " + content.Title + "\nController: " + content.Controller + "\nSection: " + content.Section, heading, size.Width - 72);
@@ -79,8 +77,8 @@ namespace Heimdall.Rendering
         }
         private static string[] Wrap(string value, SKFont font, float width)
         {
-            if (font.GetGlyphs(value.Replace("\n", "", StringComparison.Ordinal)).Any(x => x == 0))
-                throw new InvalidDataException("Reference text contains characters unsupported by the pinned font.");
+            PinnedFontCatalog.EnsureSupportedGlyphs(font, value.Replace("\n", "", StringComparison.Ordinal),
+                "Reference text contains characters unsupported by the pinned font.");
             var lines = new List<string>(); var current = "";
             foreach (var rune in value.EnumerateRunes())
             {

@@ -19,8 +19,7 @@ namespace Heimdall.Rendering
         {
             GenericHardwareLayout.Validate(diagram);
             if (diagram.GenericCapabilities is null) throw new InvalidDataException("A generic layout is required.");
-            using var typeface = Typeface();
-            using var font = new SKFont(typeface, 22);
+            using var font = new SKFont(PinnedFontCatalog.Bold, 22);
             var groups = new List<(string Text, string Color)[]>();
             var lines = new List<(string Text, string Color)>();
             foreach (var control in diagram.Controls.Where(x => inputKeys is null || inputKeys.Contains(x.InputKey)).OrderBy(x => x.X).ThenBy(x => x.Y))
@@ -55,7 +54,7 @@ namespace Heimdall.Rendering
                 var svg = new XElement(ns + "svg", new XAttribute("viewBox", "0 0 1200 1600"),
                     new XAttribute("width", 1200), new XAttribute("height", 1600),
                     new XElement(ns + "rect", new XAttribute("width", 1200), new XAttribute("height", 1600), new XAttribute("fill", "#06101d")));
-                using var titleFont = new SKFont(typeface, 30);
+                using var titleFont = new SKFont(PinnedFontCatalog.Bold, 30);
                 var titleLines = Wrap(page.Title, titleFont, 1090);
                 Text(svg, titleLines[0], 54, 55, 30, "#ffffff", ns);
                 if (titleLines.Count > 1) Text(svg, titleLines[1], 54, 90, 30, "#ffffff", ns);
@@ -76,7 +75,6 @@ namespace Heimdall.Rendering
         /// <returns>All ordered PNG pages without any filesystem reads.</returns>
         public static IReadOnlyList<byte[]> RenderPages(UiLayerDiagram diagram, KneeboardComposite page, string footer = "", IReadOnlySet<string>? inputKeys = null, bool transparent = false)
         {
-            using var typeface = Typeface();
             var result = new List<byte[]>();
             foreach (var source in BuildPages(diagram, page, footer, inputKeys))
             {
@@ -84,9 +82,9 @@ namespace Heimdall.Rendering
                 surface.Canvas.Clear(transparent ? SKColors.Transparent : SKColor.Parse("#06101d"));
                 foreach (var text in XDocument.Parse(source).Descendants().Where(x => x.Name.LocalName == "text"))
                 {
-                    using var font = new SKFont(typeface, float.Parse(text.Attribute("font-size")!.Value, CultureInfo.InvariantCulture));
+                    using var font = new SKFont(PinnedFontCatalog.Bold, float.Parse(text.Attribute("font-size")!.Value, CultureInfo.InvariantCulture));
                     using var paint = new SKPaint { Color = SKColor.Parse(text.Attribute("fill")!.Value), IsAntialias = true };
-                    if (font.GetGlyphs(text.Value).Any(x => x == 0)) throw new InvalidDataException("Generic text contains a glyph absent from the pinned font.");
+                    PinnedFontCatalog.EnsureSupportedGlyphs(font, text.Value, "Generic text contains a glyph absent from the pinned font.");
                     surface.Canvas.DrawText(text.Value, float.Parse(text.Attribute("x")!.Value, CultureInfo.InvariantCulture),
                         float.Parse(text.Attribute("y")!.Value, CultureInfo.InvariantCulture), SKTextAlign.Left, font, paint);
                 }
@@ -120,8 +118,6 @@ namespace Heimdall.Rendering
             }
             return pages;
         }
-        private static SKTypeface Typeface() => SKTypeface.FromStream(typeof(GenericKneeboardRenderer).Assembly
-            .GetManifestResourceStream("Heimdall.Rendering.Fonts.DejaVuSans-HEIMDALL.ttf")!) ?? throw new InvalidDataException("The pinned font is missing.");
         private static void Text(XElement svg, string value, int x, int y, int size, string color, XNamespace ns) =>
             svg.Add(new XElement(ns + "text", new XAttribute("x", x), new XAttribute("y", y), new XAttribute("font-size", size),
                 new XAttribute("fill", color), value));

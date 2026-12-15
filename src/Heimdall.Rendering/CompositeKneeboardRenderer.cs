@@ -115,7 +115,7 @@ namespace Heimdall.Rendering
                 if (element.Attribute("id")?.Value is { } id &&
                     (id.StartsWith("lbl-", StringComparison.Ordinal) || id.StartsWith("meta-", StringComparison.Ordinal)))
                     labels.TryAdd(id, element);
-            using var typeface = page.Labels.Count > 0 || page.CategoryLabels.Count > 0 ? LabelTypeface() : null;
+            var typeface = page.Labels.Count > 0 || page.CategoryLabels.Count > 0 ? PinnedFontCatalog.Bold : null;
             foreach (var control in diagram.Controls)
             {
                 if (labels.TryGetValue("lbl-" + control.Control, out var label) && label.Value.Length > 0)
@@ -349,26 +349,16 @@ namespace Heimdall.Rendering
             label.Attribute("data-ipia-text-layout") is not null &&
             float.TryParse(label.Attribute("font-size")?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var size) &&
             float.IsFinite(size) && size >= 8 && size <= 72 ? size : fallback;
-        private static SKTypeface LabelTypeface()
-        {
-            var source = typeof(CompositeKneeboardRenderer)
-                             .Assembly.GetManifestResourceStream("Heimdall.Rendering.Fonts.DejaVuSans-HEIMDALL.ttf") ??
-                         throw new InvalidDataException("The pinned kneeboard font is missing.");
-            return SKTypeface.FromStream(source) ??
-                   throw new InvalidDataException("The pinned kneeboard font is invalid.");
-        }
         private static void ValidateGlyphs(KneeboardComposite page, string footer)
         {
-            using var typeface = LabelTypeface();
-            using var font = new SKFont(typeface, 16);
+            using var font = new SKFont(PinnedFontCatalog.Bold, 16);
             var values = new[] { page.Title, page.Kicker, footer }
                          .Concat(page.Legend.Select(x => x.Label))
                          .Concat(page.Labels.Values.SelectMany(x => x.Select(y => y.Text)))
                          .Concat(page.CategoryLabels.Values);
             foreach (var value in values)
-                if (font.GetGlyphs(value).Any(x => x == 0))
-                    throw new InvalidDataException("Kneeboard text contains a glyph absent from the pinned font: " +
-                                                   value);
+                PinnedFontCatalog.EnsureSupportedGlyphs(font, value,
+                    "Kneeboard text contains a glyph absent from the pinned font: " + value);
         }
         private static string GraphicWithoutDynamicText(string svg)
         {
@@ -399,7 +389,6 @@ namespace Heimdall.Rendering
         }
         private static void PaintPageText(SKCanvas canvas, KneeboardComposite page, string footer)
         {
-            using var typeface = LabelTypeface();
             Write(page.Title, 54, 80, 44, SKColors.White);
             Write(page.Kicker, 56, 126, 20, SKColor.Parse("#ffc95c"));
             if (page.Legend.Count > 0)
@@ -412,10 +401,9 @@ namespace Heimdall.Rendering
                 Write(footer, 54, 1570, 18, SKColor.Parse("#8ea5bd"));
             void Write(string value, float x, float y, float size, SKColor color)
             {
-                using var font = new SKFont(typeface, size);
-                if (font.GetGlyphs(value).Any(x => x == 0))
-                    throw new InvalidDataException("Kneeboard text contains a glyph absent from the pinned font: " +
-                                                   value);
+                using var font = new SKFont(PinnedFontCatalog.Bold, size);
+                PinnedFontCatalog.EnsureSupportedGlyphs(font, value,
+                    "Kneeboard text contains a glyph absent from the pinned font: " + value);
                 using var paint = new SKPaint { IsAntialias = true, Color = color };
                 canvas.DrawText(value, x, y, SKTextAlign.Left, font, paint);
             }
@@ -423,7 +411,6 @@ namespace Heimdall.Rendering
         private static void PaintLabels(SKCanvas canvas, string svg, KneeboardComposite page)
         {
             var source = XDocument.Parse(svg);
-            using var typeface = LabelTypeface();
             foreach (var control in page.Labels.Keys)
             {
                 var label = source.Descendants().FirstOrDefault(x => x.Attribute("id")?.Value == "lbl-" + control);
@@ -464,10 +451,9 @@ namespace Heimdall.Rendering
 
                 void Draw(string value, float textX, float textY, float size, string color)
                 {
-                    using var font = new SKFont(typeface, size);
-                    if (font.GetGlyphs(value).Any(glyph => glyph == 0))
-                        throw new InvalidDataException("Kneeboard text contains a glyph absent from the pinned font: " +
-                                                       value);
+                    using var font = new SKFont(PinnedFontCatalog.Bold, size);
+                    PinnedFontCatalog.EnsureSupportedGlyphs(font, value,
+                        "Kneeboard text contains a glyph absent from the pinned font: " + value);
                     using var paint = new SKPaint
                     {
                         IsAntialias = true,
@@ -525,8 +511,7 @@ namespace Heimdall.Rendering
         }
         private static float LegendFontSize(string value)
         {
-            using var typeface = LabelTypeface();
-            using var font = new SKFont(typeface, 16);
+            using var font = new SKFont(PinnedFontCatalog.Bold, 16);
             var width = font.MeasureText(value);
             return width > 1040 ? 16 * 1040 / width : 16;
         }

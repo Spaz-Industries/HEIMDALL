@@ -54,11 +54,7 @@ namespace Heimdall.Rendering
 
         private static List<byte[]> Render(JsonElement summary, JsonElement items, int page, int total, bool transparent)
         {
-            using var stream = typeof(CompositeKneeboardRenderer).Assembly
-                .GetManifestResourceStream("Heimdall.Rendering.Fonts.DejaVuSans-HEIMDALL.ttf") ??
-                throw new InvalidDataException("The pinned kneeboard font is missing.");
-            using var typeface = SKTypeface.FromStream(stream) ??
-                                 throw new InvalidDataException("The pinned kneeboard font is invalid.");
+            var typeface = PinnedFontCatalog.Bold;
 
             var cards = items.EnumerateArray().Select(item => (
                 Key: item.GetProperty("key").GetString() ?? "",
@@ -172,7 +168,7 @@ namespace Heimdall.Rendering
                                   SKTextAlign alignment = SKTextAlign.Left, float maxWidth = 1040)
         {
             using var font = new SKFont(typeface, size);
-            if (value.Length == 0 || font.GetGlyphs(value).Any(glyph => glyph == 0) ||
+            if (value.Length == 0 || PinnedFontCatalog.HasUnsupportedGlyph(font, value) ||
                 font.MeasureText(value) > maxWidth)
                 throw new InvalidDataException("Summary text is empty, unsupported, or too wide: " + value);
             using var paint = new SKPaint { IsAntialias = true, Color = SKColor.Parse(color) };

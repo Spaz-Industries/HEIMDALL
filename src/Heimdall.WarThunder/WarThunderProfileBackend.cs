@@ -1,31 +1,23 @@
 using System.Globalization;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Heimdall.Application;
+using Heimdall.Application.Games;
 using Heimdall.Application.Interfaces;
-using Heimdall.Application.Validation;
 using Heimdall.Domain.MultiSim;
 
 namespace Heimdall.WarThunder
 {
     /// <summary>Imports portable native-backed controls, validates native edits and exports exact reviewed text without deployment.</summary>
-    public sealed class WarThunderProfileBackend : ISimProfileBackend, ISimCapturedDeviceLinkValidator, ISimControllerRemoval, INativeControllerCreator
+    public sealed class WarThunderProfileBackend : SimProfileBackendBase, ISimCapturedDeviceLinkValidator, ISimControllerRemoval, INativeControllerCreator
     {
         private const string EvidenceKey = "war-thunder.v1";
-        private static readonly JsonSerializerOptions EvidenceOptions = new() { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
         #region BEGIN Public
-        /// <summary>Gets the versioned declarative contract packaged from the adapter's validation JSON file.</summary>
-        public ProfileValidationDefinition ValidationDefinition => ProfileValidationDefinitions.BuiltIn(SimId);
-        /// <summary>Validates without mutation using common rules plus the existing native semantic boundary.</summary>
-        public ProfileValidationResult Validate(ProfileDocument profile, ProfileValidationDefinition definition, CancellationToken cancellationToken = default) =>
-            ProfileValidationEngine.Validate(this, profile, definition, () => WarThunderValidationSnapshot.Create(profile), cancellationToken);
-
         /// <summary>Gets the owning adapter identifier.</summary>
-        public string SimId => "war-thunder";
+        public override string SimId => "war-thunder";
         /// <summary>Native activation codes remain opaque; portable modes, chord interpretation and portable tuning are not claimed.</summary>
-        public SimBackendCapabilities Capabilities => new(1, [], false, false, false);
+        public override SimBackendCapabilities Capabilities => new(1, [], false, false, false);
         /// <summary>Imports one explicitly supplied controls-v5 export under its original safe filename.</summary>
-        public ProfileDocument Import(string contextId, IReadOnlyDictionary<string, string> sources, CancellationToken cancellationToken = default)
+        public override ProfileDocument Import(string contextId, IReadOnlyDictionary<string, string> sources, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
             ArgumentException.ThrowIfNullOrWhiteSpace(contextId); ArgumentNullException.ThrowIfNull(sources);
@@ -37,7 +29,7 @@ namespace Heimdall.WarThunder
             return profile;
         }
         /// <summary>Produces exact native text plus conversion warnings, or no output when the portable envelope was changed outside the adapter.</summary>
-        public SimProfileExportPlan Export(ProfileDocument profile, CancellationToken cancellationToken = default)
+        public override SimProfileExportPlan Export(ProfileDocument profile, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
@@ -50,12 +42,8 @@ namespace Heimdall.WarThunder
             catch (Exception error) when (error is ArgumentException or InvalidOperationException or InvalidDataException or JsonException or FormatException)
             { return new(new Dictionary<string, string>(), [new("war-thunder.export.blocked", error.Message, true)]); }
         }
-        /// <summary>Requires physical object evidence for a new War Thunder mapping.</summary>
-        public ProfileDocument AddNativeController(ProfileDocument profile, string nativeName) =>
-            throw new InvalidOperationException("Rescan and select a connected controller before adding its native mapping.");
-
-        /// <summary>Appends one mapping using the existing driver layout translator.</summary>
-        public ProfileDocument AddNativeController(ProfileDocument profile, string nativeName, ControllerObservation? observation)
+        /// <summary>Appends one mapping using the existing driver layout translator and required physical observation evidence.</summary>
+        public ProfileDocument AddNativeController(ProfileDocument profile, string nativeName, ControllerObservation? observation = null)
         {
             var evidence = Evidence(profile);
             var native = new WarThunderNativeProfile(evidence.Text);
@@ -63,18 +51,10 @@ namespace Heimdall.WarThunder
         }
 
         /// <summary>Gets all captured commands, retaining original catalog evidence through clear operations.</summary>
-        public ICommandCatalog GetCatalog(ProfileDocument profile)
+        public override ICommandCatalog GetCatalog(ProfileDocument profile)
         {
             var evidence = Evidence(profile);
             return new WarThunderCommandCatalog(evidence.ContextId, new(evidence.Text), new(evidence.CatalogText));
-        }
-        /// <summary>Resolves only explicit Windows instance evidence; saved product IDs, offsets and ordinal names never select a physical unit.</summary>
-        public SimDeviceResolution ResolveDevice(PhysicalDeviceIdentity identity, IReadOnlyList<PhysicalDeviceIdentity> connected)
-        {
-            ArgumentNullException.ThrowIfNull(identity); ArgumentNullException.ThrowIfNull(connected);
-            if (string.IsNullOrWhiteSpace(identity.InstanceId)) return new("unresolved", []);
-            var matches = connected.Where(candidate => string.Equals(candidate.InstanceId, identity.InstanceId, StringComparison.OrdinalIgnoreCase)).ToArray();
-            return new(matches.Length switch { 0 => "disconnected", 1 => "resolved", _ => "ambiguous" }, matches);
         }
         /// <summary>Validates a saved range before an explicit workspace-only physical association.</summary>
         public void ValidateCapturedDeviceLink(ProfileDocument profile, string logicalDeviceId)
@@ -196,6 +176,10 @@ namespace Heimdall.WarThunder
         }
         #endregion END Public
         #region BEGIN private helpers
+        /// <inheritdoc/>
+        protected override Func<JsonElement>? CreateValidationSnapshot(ProfileDocument profile) =>
+            () => WarThunderValidationSnapshot.Create(profile);
+        internal static WarThunderNativeProfile ReadNative(ProfileDocument profile) => new(Evidence(profile).Text);
         private static WarThunderBinding Binding(WarThunderNativeProfile native, string recordId)
         {
             var binding = native.Bindings.SingleOrDefault(candidate => candidate.Id == recordId)
@@ -226,11 +210,8 @@ namespace Heimdall.WarThunder
         }
         private static WarThunderNativeEvidence Evidence(ProfileDocument profile)
         {
-            ArgumentNullException.ThrowIfNull(profile);
-            if (profile.SchemaVersion != 1 || profile.BackendId != "war-thunder" || profile.BackendVersion != 1
-                || profile.NativeData is null || profile.NativeData.Count != 1 || !profile.NativeData.TryGetValue(EvidenceKey, out var data))
-                throw new InvalidOperationException("Unsupported or foreign War Thunder profile envelope.");
-            var evidence = data.Deserialize<WarThunderNativeEvidence>(EvidenceOptions) ?? throw new InvalidOperationException("Native capture is missing.");
+            var evidence = ReadStrictEvidence<WarThunderNativeEvidence>(profile, "war-thunder", EvidenceKey,
+                "Unsupported or foreign War Thunder profile envelope.", "Native capture is missing.");
             ArgumentException.ThrowIfNullOrWhiteSpace(evidence.ContextId); ValidateFileName(evidence.FileName);
             var expected = Create(evidence);
             if (JsonSerializer.Serialize(profile) != JsonSerializer.Serialize(expected))

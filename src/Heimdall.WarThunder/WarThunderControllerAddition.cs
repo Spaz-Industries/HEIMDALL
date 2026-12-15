@@ -15,9 +15,8 @@ namespace Heimdall.WarThunder
             if (observation is not { Device.Connected: true, Error: null, Capabilities: { } capabilities }
                 || !capabilities.ReportedInputs.HasNativeDetails)
                 throw new InvalidOperationException("Rescan the connected controller to capture its native input layout.");
-            var product = observation.Device.ProductGuid;
-            if (!product.ToString("D").EndsWith("504944564944", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("The connected controller has no verified DirectInput VID/PID identity.");
+            var devId = DirectInputProductIdentity.FormatHex(observation.Device.ProductGuid, ":")
+                ?? throw new InvalidOperationException("The connected controller has no verified DirectInput VID/PID identity.");
             var catalog = capabilities.ReportedInputs;
             var layout = WarThunderInputLayout.Create(catalog);
             if (!layout.AxesComplete || !layout.ButtonsComplete || layout.Axes.Count + layout.Buttons.Count == 0)
@@ -31,12 +30,6 @@ namespace Heimdall.WarThunder
             var buttonsOffset = NextOffset(native, CommandType.Button);
             _ = checked(axesOffset + layout.Axes.Count);
             _ = checked(buttonsOffset + layout.Buttons.Count);
-            var bytes = product.ToByteArray();
-            var vendor = bytes[0] | bytes[1] << 8;
-            var model = bytes[2] | bytes[3] << 8;
-            if (vendor == 0 || model == 0)
-                throw new InvalidOperationException("The connected controller must report nonzero vendor and product IDs.");
-            var devId = vendor.ToString("X4", CultureInfo.InvariantCulture) + ":" + model.ToString("X4", CultureInfo.InvariantCulture);
             var escaped = name.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
             var text = native.Document.SerializeUnchanged();
             var newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";

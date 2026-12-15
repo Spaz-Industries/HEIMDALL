@@ -1,34 +1,23 @@
 using System.Text.Json;
 using Heimdall.Application;
+using Heimdall.Application.Games;
 using Heimdall.Application.Interfaces;
-using Heimdall.Application.Validation;
 using Heimdall.Domain.MultiSim;
 
 namespace Heimdall.EliteDangerous
 {
     /// <summary>Translates captured Elite bindings without reading or deploying active game files.</summary>
-    public sealed class EliteDangerousProfileBackend : ISimProfileBackend, ISimDeviceEditor, ISimGameExport
+    public sealed class EliteDangerousProfileBackend : SimProfileBackendBase, ISimDeviceEditor, ISimGameExport
     {
-        private static readonly JsonSerializerOptions EvidenceOptions = new()
-        {
-            UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow
-        };
-
         #region BEGIN Public
-        /// <summary>Gets the versioned declarative contract packaged from the adapter's validation JSON file.</summary>
-        public ProfileValidationDefinition ValidationDefinition => ProfileValidationDefinitions.BuiltIn(SimId);
-        /// <summary>Validates without mutation using common rules plus the existing native semantic boundary.</summary>
-        public ProfileValidationResult Validate(ProfileDocument profile, ProfileValidationDefinition definition, CancellationToken cancellationToken = default) =>
-            ProfileValidationEngine.Validate(this, profile, definition, null, cancellationToken);
-
         /// <summary>Gets the backend identifier.</summary>
-        public string SimId => "elite-dangerous";
+        public override string SimId => "elite-dangerous";
 
         /// <summary>Gets supported native semantics; command toggles remain separate metadata.</summary>
-        public SimBackendCapabilities Capabilities => new(1, [BindingMode.Press, BindingMode.Hold], true, true, false);
+        public override SimBackendCapabilities Capabilities => new(1, [BindingMode.Press, BindingMode.Hold], true, true, false);
 
         /// <summary>Imports one captured 4.x preset and optional preset selector files.</summary>
-        public ProfileDocument Import(string contextId, IReadOnlyDictionary<string, string> sources,
+        public override ProfileDocument Import(string contextId, IReadOnlyDictionary<string, string> sources,
             CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -43,7 +32,7 @@ namespace Heimdall.EliteDangerous
         }
 
         /// <summary>Creates an atomic output plan; unsupported edits return no files.</summary>
-        public SimProfileExportPlan Export(ProfileDocument profile, CancellationToken cancellationToken = default)
+        public override SimProfileExportPlan Export(ProfileDocument profile, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
@@ -79,24 +68,12 @@ namespace Heimdall.EliteDangerous
         }
 
         /// <summary>Returns an independent catalog derived from the captured preset, including unassigned commands.</summary>
-        public ICommandCatalog GetCatalog(ProfileDocument profile)
+        public override ICommandCatalog GetCatalog(ProfileDocument profile)
         {
             var evidence = ReadEvidence(profile);
             return new EliteCommandCatalog(evidence.ContextId, EliteNativeDocument.Read(evidence.Sources));
         }
 
-        /// <summary>Resolves only explicit instance evidence, never a product token or an ordinal.</summary>
-        public SimDeviceResolution ResolveDevice(PhysicalDeviceIdentity identity, IReadOnlyList<PhysicalDeviceIdentity> connected)
-        {
-            ArgumentNullException.ThrowIfNull(identity);
-            ArgumentNullException.ThrowIfNull(connected);
-            if (string.IsNullOrWhiteSpace(identity.InstanceId))
-            {
-                return new("unresolved", []);
-            }
-            var matches = connected.Where(x => string.Equals(x.InstanceId, identity.InstanceId, StringComparison.OrdinalIgnoreCase)).ToArray();
-            return new(matches.Length switch { 0 => "disconnected", 1 => "resolved", _ => "ambiguous" }, matches);
-        }
         /// <summary>Adds one canonical unindexed HID product reference without changing captured devices or native source evidence.</summary>
         public ProfileDocument AddDevice(ProfileDocument profile, DetectedDcsDevice observed)
         {
@@ -129,16 +106,8 @@ namespace Heimdall.EliteDangerous
         }
         private static EliteNativeEvidence ReadEvidence(ProfileDocument profile)
         {
-            ArgumentNullException.ThrowIfNull(profile);
-            if (profile.SchemaVersion != 1 || profile.BackendId != "elite-dangerous" || profile.BackendVersion != 1)
-            {
-                throw new InvalidOperationException("Unsupported Elite profile schema or backend version.");
-            }
-            if (profile.NativeData is null || profile.NativeData.Count != 1 || !profile.NativeData.TryGetValue("ed.v1", out var data))
-            {
-                throw new InvalidOperationException("Missing Elite native evidence.");
-            }
-            var evidence = data.Deserialize<EliteNativeEvidence>(EvidenceOptions) ?? throw new InvalidOperationException("Empty Elite native evidence.");
+            var evidence = ReadStrictEvidence<EliteNativeEvidence>(profile, "elite-dangerous", "ed.v1",
+                "Missing or unsupported Elite native evidence.", "Empty Elite native evidence.");
             if (string.IsNullOrWhiteSpace(evidence.ContextId) || evidence.ContextId != profile.ContextId)
             {
                 throw new InvalidOperationException("Elite context does not match captured evidence.");

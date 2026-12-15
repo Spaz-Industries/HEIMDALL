@@ -6,11 +6,8 @@ namespace Heimdall.Application.Interfaces
     public interface INativeControllerCreator
     {
         #region BEGIN Public
-        /// <summary>Adds one named controller in an unused native slot while retaining all existing assignments.</summary>
-        ProfileDocument AddNativeController(ProfileDocument profile, string nativeName);
-        /// <summary>Adds a controller using current physical identity and optional native object evidence.</summary>
-        ProfileDocument AddNativeController(ProfileDocument profile, string nativeName, ControllerObservation? observation) =>
-            AddNativeController(profile, nativeName);
+        /// <summary>Adds one named controller in an unused native slot using optional physical observation evidence while retaining existing assignments.</summary>
+        ProfileDocument AddNativeController(ProfileDocument profile, string nativeName, ControllerObservation? observation = null);
         #endregion END Public
     }
 }

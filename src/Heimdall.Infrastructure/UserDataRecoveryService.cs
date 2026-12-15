@@ -13,21 +13,6 @@ namespace Heimdall.Infrastructure
         private const string ManifestName = "ipia-backup.json";
         private const string ReviewName = "deployment-review.json";
         private const long MaximumBytes = 2L * 1024 * 1024 * 1024;
-        private static readonly Dictionary<string, int> RequiredTables = new(StringComparer.Ordinal)
-        {
-            ["modules"] = 1,
-            ["device_profiles"] = 2,
-            ["modifiers"] = 2,
-            ["bindings"] = 2,
-            ["editor_workspaces"] = 3,
-            ["app_preferences"] = 4,
-            ["shared_ui_layer_revisions"] = 5,
-            ["module_update_history"] = 6,
-            ["fly_now_deployment"] = 7,
-            ["hardware_definitions"] = 8,
-            ["hardware_inventory"] = 8,
-            ["hardware_observations"] = 8
-        };
         private readonly string _version;
         private readonly Action<string>? _checkpoint;
         /// <summary>Creates recovery operations for one exclusively owned user-data profile.</summary>
@@ -258,7 +243,7 @@ namespace Heimdall.Infrastructure
             command.CommandText = "SELECT count(*) FROM schema_migrations";
             if (Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture) != version)
                 throw new InvalidDataException("Database migration history is incomplete.");
-            foreach (var (table, introduced) in RequiredTables)
+            foreach (var (table, introduced) in SqliteMigrationRunner.RequiredTables)
             {
                 if (introduced > version) continue;
                 command.CommandText = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=$name";
