@@ -185,7 +185,10 @@ namespace Heimdall.Tests
                 Assert.Equal("Left", document.RootElement.GetProperty("pages")[0].GetProperty("categoryLabels").GetProperty("left").GetString());
             }
             Assert.Equal("stick", DcsKneeboardPageLocator.PageKeyForProfile(updated, original.Configuration.Profiles[0].Id));
-            Assert.Equal("KNEEBOARD/TEST/stick.png", Assert.Single(DcsSnapshotDeviceKneeboardRenderer.Generate(updated)).Key);
+            var devicePages = DcsSnapshotDeviceKneeboardRenderer.Generate(updated);
+            Assert.Equal(2, devicePages.Count);
+            Assert.Equal("KNEEBOARD/TEST/stick.png", devicePages.Keys.First());
+            Assert.Contains("KNEEBOARD/TEST/stick_002.png", devicePages.Keys);
             var summary = new DcsModuleKneeboardPageSettings(KneeboardPageKind.Summary, null, "overview", "OVERVIEW", "CONTROLS", 0,
                 [new("STICK", "Flight controls", "red"), new("AXIS", "Pitch and roll", "blue")]);
             updated = DcsModuleKneeboardPageEditor.Set(updated, null, summary);
@@ -219,8 +222,8 @@ namespace Heimdall.Tests
                 Assert.Equal(2, reopened.ModuleCommands.Count);
                 Assert.Equal(Assert.Single(DcsSnapshotSummaryKneeboardRenderer.Generate(updated)).Value,
                     Assert.Single(DcsSnapshotSummaryKneeboardRenderer.Generate(reopened)).Value);
-                Assert.Equal(Assert.Single(DcsSnapshotDeviceKneeboardRenderer.Generate(updated)).Value,
-                    Assert.Single(DcsSnapshotDeviceKneeboardRenderer.Generate(reopened)).Value);
+                var reopenedPages = DcsSnapshotDeviceKneeboardRenderer.Generate(reopened);
+                Assert.All(DcsSnapshotDeviceKneeboardRenderer.Generate(updated), entry => Assert.Equal(entry.Value, reopenedPages[entry.Key]));
                 var removed = DcsModuleKneeboardPageEditor.Remove(reopened, reopened.Pages.Single(x => x.Kind == KneeboardPageKind.Summary));
                 Assert.Single(removed.Pages);
                 Assert.Empty(DcsSnapshotSummaryKneeboardRenderer.Generate(removed));

@@ -39,9 +39,20 @@ namespace Heimdall.Tests
                 var page = DcsKneeboardDraftProjection.CreateCombined(projection, projection.Diagrams[0], projection.Assignments, projection.Labels);
                 Assert.Contains("New", CompositeKneeboardRenderer.BuildDeviceSvg(projection.Diagrams[0], page));
                 var pngs = DcsSharedUiLayerKneeboardRenderer.Generate(projection);
-                using var png = SKBitmap.Decode(Assert.Single(pngs).Value);
-                Assert.Equal(1200, png.Width);
-                Assert.Equal(1600, png.Height);
+                Assert.Equal(2, pngs.Count);
+                Assert.All(pngs.Values, bytes =>
+                {
+                    using var png = SKBitmap.Decode(bytes);
+                    Assert.Equal(1200, png.Width);
+                    Assert.Equal(1600, png.Height);
+                });
+                var main = pngs.Keys.First();
+                Assert.Throws<InvalidDataException>(() => DcsSharedUiLayerOutputArchive.Build(portable,
+                    new Dictionary<string, byte[]> { [DcsKneeboardPageLocator.OutputPath(main, 1)] = pngs[main] }));
+                Assert.Throws<InvalidDataException>(() => DcsSharedUiLayerOutputArchive.Build(portable,
+                    new Dictionary<string, byte[]> { [main] = pngs[main], [DcsKneeboardPageLocator.OutputPath(main, 2)] = pngs[main] }));
+                Assert.Throws<InvalidDataException>(() => DcsSharedUiLayerOutputArchive.Build(portable,
+                    new Dictionary<string, byte[]> { [main] = pngs[main], ["KNEEBOARD/unknown.png"] = pngs[main] }));
                 var archive = DcsSharedUiLayerOutputArchive.Build(portable, pngs);
                 var reopened = DcsSharedUiLayerOutputArchive.Read(archive);
                 Assert.Equal(archive, DcsSharedUiLayerOutputArchive.Build(reopened,

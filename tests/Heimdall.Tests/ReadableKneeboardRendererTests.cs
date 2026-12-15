@@ -71,8 +71,14 @@ namespace Heimdall.Tests
             var page = new KneeboardComposite("F-8E Crusader / PTO2", "Actual bundled controller", labels, new Dictionary<string, string>(), []) { Typography = new(32, 22, 1.2) };
             var sourcesSvg = ReadableKneeboardRenderer.BuildPages(diagram, page);
             var rendered = DeviceKneeboardPages.Render(diagram, page);
-            Assert.Equal(sourcesSvg.Count, rendered.Count);
+            Assert.Equal(1 + sourcesSvg.Count, rendered.Count);
             Assert.True(rendered.Count > 1);
+            Assert.Equal(CompositeKneeboardRenderer.Render(diagram, page, ""), rendered[0]);
+            Assert.All(sourcesSvg, source =>
+            {
+                var artwork = Assert.Single(XDocument.Parse(source).Root!.Elements(), x => x.Name.LocalName == "svg");
+                Assert.Equal(FormattableString.Invariant($"0 0 {diagram.Width} {diagram.Height}"), artwork.Attribute("viewBox")!.Value);
+            });
             foreach (var control in diagram.Controls)
                 Assert.Contains(sourcesSvg.Select(XDocument.Parse).SelectMany(x => x.Descendants()), x => x.Attribute("data-callout")?.Value == control.Control);
             if (Environment.GetEnvironmentVariable("HEIMDALL_READABILITY_OUTPUT") is { Length: > 0 } folder)
@@ -129,6 +135,49 @@ namespace Heimdall.Tests
             var text = string.Concat(document.Descendants().Where(x => x.Name.LocalName == "text").Select(x => x.Value));
             Assert.Contains("Stick BTN_5 (Hold)", text, StringComparison.Ordinal);
             Assert.Contains("Shifted function", text, StringComparison.Ordinal);
+        }
+        /// <summary>The original complete sheet remains the primary preview and exported page.</summary>
+        [Fact]
+        public void Original_authored_sheet_is_first_and_readable_functions_are_supplementary()
+        {
+            var (diagram, page) = Fixture(2, new(32, 22, 1.2));
+            var pages = DeviceKneeboardPages.Render(diagram, page, "Draft", true, 0.7);
+            Assert.Equal(CompositeKneeboardRenderer.Render(diagram, page, "Draft", true, 0.7), pages[0]);
+            Assert.Equal(1 + ReadableKneeboardRenderer.BuildPages(diagram, page).Count, pages.Count);
+        }
+        /// <summary>Every supplemental page retains the full authored canvas and identical original primitives.</summary>
+        [Fact]
+        public void Supplemental_artwork_is_complete_and_never_zoomed_to_the_current_inputs()
+        {
+            var (diagram, page) = Fixture(41, new(60, 22, 1.2));
+            diagram = diagram with { Svg = "<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='800' viewBox='0 0 1000 800'><rect width='1000' height='800' fill='#123456'/><rect x='0' y='0' width='100' height='12' fill='red'/><line x1='0' y1='0' x2='1000' y2='800' stroke='blue' stroke-dasharray='4 2'/><circle cx='990' cy='790' r='9' fill='yellow'/><text id='lbl-c0' x='0' y='10'>Old</text></svg>" };
+            var pages = ReadableKneeboardRenderer.BuildPages(diagram, page);
+            Assert.True(pages.Count > 1);
+            var expectedSvg = XElement.Parse(CompositeKneeboardRenderer.BuildDeviceSvg(diagram, page));
+            expectedSvg.SetAttributeValue("width", 600); expectedSvg.SetAttributeValue("height", 480);
+            var expected = CanonicalSvgRenderer.RenderComplete(expectedSvg.ToString(), 600, 480);
+            Assert.All(pages, source =>
+            {
+                var root = XDocument.Parse(source).Root!;
+                var artwork = Assert.Single(root.Elements(), x => x.Name.LocalName == "svg");
+                Assert.Equal("0 0 1000 800", artwork.Attribute("viewBox")!.Value);
+                Assert.Equal(1.25, (double)artwork.Attribute("width")! / (double)artwork.Attribute("height")!);
+                var image = Assert.Single(artwork.Elements());
+                var bytes = Convert.FromBase64String(image.Attribute("href")!.Value.Split(',')[1]);
+                Assert.Equal(expected, bytes);
+                using var bitmap = SkiaSharp.SKBitmap.Decode(bytes);
+                Assert.Equal(SkiaSharp.SKColors.Yellow, bitmap.GetPixel(594, 474));
+            });
+        }
+        /// <summary>Consumers sorting filenames see the unchanged original before its function supplements.</summary>
+        [Fact]
+        public void Original_filename_sorts_before_supplemental_pages()
+        {
+            var paths = Enumerable.Range(0, 12).Select(index => DcsKneeboardPageLocator.OutputPath("KNEEBOARD/Device.png", index)).ToArray();
+            Assert.Equal("KNEEBOARD/Device.png", paths[0]);
+            Assert.Equal("KNEEBOARD/Device_002.png", paths[1]);
+            Assert.Equal(paths, paths.Order(StringComparer.Ordinal));
+            Assert.Throws<ArgumentOutOfRangeException>(() => DcsKneeboardPageLocator.OutputPath("Device.png", -1));
         }
         #endregion END Public
         #region BEGIN private helpers

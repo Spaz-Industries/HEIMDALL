@@ -31,13 +31,13 @@ namespace Heimdall.App
             SetResourceReference(BackgroundProperty, "WindowBackgroundBrush"); SetResourceReference(ForegroundProperty, "PrimaryTextBrush");
             var root = new DockPanel { Margin = new Thickness(16) };
             var controls = new StackPanel(); DockPanel.SetDock(controls, Dock.Top);
-            controls.Children.Add(new TextBlock { Text = "Full functions stay beside the controller. Larger text grows callouts and adds illustrated pages; text never shrinks to fit.", TextWrapping = TextWrapping.Wrap });
+            controls.Children.Add(new TextBlock { Text = "The first sheet preserves your original drawing. Text settings resize the larger functions on supplemental sheets; every sheet keeps the complete drawing.", TextWrapping = TextWrapping.Wrap });
             controls.Children.Add(new TextBlock { Text = "Controller from current workspace" });
             _controller.ItemsSource = _controllers.Select(x => x.Diagram.Title).ToArray();
             _controller.IsEnabled = _controllers.Count > 0;
             _controller.SelectedIndex = _controllers.Count == 0 ? -1 : Math.Max(0, _controllers.ToList().FindIndex(x => x.Diagram.ProfileId == selected));
             controls.Children.Add(_controller);
-            AddSlider(controls, "Function text size (export pixels)", _size);
+            AddSlider(controls, "Supplemental function text size (export pixels)", _size);
             AddSlider(controls, "Line spacing", _spacing);
             controls.Children.Add(_layers);
             AddSlider(controls, "Viewing width (screen pixels; 1200 = full export size)", _width);
@@ -79,7 +79,7 @@ namespace Heimdall.App
         private void ResizePreview()
         {
             foreach (var image in _images.Children.OfType<Image>()) image.Width = _width.Value / VisualTreeHelper.GetDpi(this).DpiScaleX;
-            _viewingStatus.Text = string.Create(CultureInfo.InvariantCulture, $"Preview width {_width.Value:0} screen px; function text appears at about {_size.Value * _width.Value / 1200:0.#} screen px. Match the width you use in DCS; headset optics are not simulated.");
+            _viewingStatus.Text = string.Create(CultureInfo.InvariantCulture, $"Preview width {_width.Value:0} screen px; supplemental function text appears at about {_size.Value * _width.Value / 1200:0.#} screen px. Match the width you use in DCS; headset optics are not simulated.");
         }
         private void Redraw()
         {

@@ -18,8 +18,7 @@ namespace Heimdall.Rendering
                     with { Kicker = "SHARED DEFAULT UI LAYER", Typography = KneeboardTypography.FromWorkspace(projection) };
                 var pages = DeviceKneeboardPages.Render(diagram, page);
                 for (var i = 0; i < pages.Count; i++)
-                    result.Add("KNEEBOARD/UiLayer/" + diagram.ProfileId.ToString("N") +
-                        (i == 0 ? "" : "-" + (i + 1).ToString("D3", System.Globalization.CultureInfo.InvariantCulture)) + ".png", pages[i]);
+                    result.Add(DcsKneeboardPageLocator.OutputPath("KNEEBOARD/UiLayer/" + diagram.ProfileId.ToString("N") + ".png", i), pages[i]);
             }
             return result;
         }

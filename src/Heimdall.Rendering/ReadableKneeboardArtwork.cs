@@ -5,36 +5,21 @@ using SkiaSharp;
 
 namespace Heimdall.Rendering
 {
-    /// <summary>Preserves controller illustration and input anchors while removing obsolete fixed callout furniture.</summary>
+    /// <summary>Preserves the full authored controller canvas and its existing callouts and input anchors.</summary>
     internal static class ReadableKneeboardArtwork
     {
-        internal static (string Image, SKRect Crop) Prepare(UiLayerDiagram diagram)
+        internal static (string Image, SKRect Bounds) Prepare(UiLayerDiagram diagram, KneeboardComposite page)
         {
-            var root = XDocument.Parse(diagram.Svg).Root!;
-            if (diagram.DrawingUnlinked) root.RemoveNodes();
-            var images = root.Descendants().Where(x => x.Name.LocalName == "image").ToArray();
-            var crop = SKRect.Create(0, 0, (float)diagram.Width, (float)diagram.Height);
-            if (images.Length > 0 && diagram.CustomMapping is null)
-            {
-                var boxes = images.Select(x => SKRect.Create(Number(x, "x"), Number(x, "y"), Number(x, "width"), Number(x, "height"))).Where(x => x.Width > 0 && x.Height > 0).ToArray();
-                if (boxes.Length > 0) crop = new(boxes.Min(x => x.Left), boxes.Min(x => x.Top), boxes.Max(x => x.Right), boxes.Max(x => x.Bottom));
-            }
-            foreach (var node in root.Descendants().ToArray())
-            {
-                var name = node.Name.LocalName;
-                var id = node.Attribute("id")?.Value ?? "";
-                if (name == "text" && (id.StartsWith("lbl-", StringComparison.Ordinal) || id.StartsWith("meta-", StringComparison.Ordinal))) node.Remove();
-                else if ((name == "line" && ((images.Length > 0 && diagram.CustomMapping is null) || diagram.Controls.Any(c => Near(node, "x1", "y1", c) || Near(node, "x2", "y2", c)))) || node.Attribute("stroke-dasharray") is not null) node.Remove();
-                else if (name == "rect" && (diagram.Controls.Any(c => Math.Abs(Number(node, "x") - c.X) < 1 && Math.Abs(Number(node, "y") - c.Y) < 1) ||
-                    (Number(node, "width") >= diagram.Width && Number(node, "height") >= diagram.Height))) node.Remove();
-            }
-            var scale = Math.Min(600 / crop.Width, 2048 / crop.Height);
-            var width = Math.Max(1, crop.Width * scale);
-            var height = Math.Max(1, crop.Height * scale);
-            root.SetAttributeValue("viewBox", string.Create(CultureInfo.InvariantCulture, $"{crop.Left} {crop.Top} {crop.Width} {crop.Height}"));
-            root.SetAttributeValue("width", width.ToString(CultureInfo.InvariantCulture)); root.SetAttributeValue("height", height.ToString(CultureInfo.InvariantCulture));
+            var bounds = SKRect.Create(0, 0, (float)diagram.Width, (float)diagram.Height);
+            var scale = Math.Min(600 / diagram.Width, 2048 / diagram.Height);
+            var width = Math.Max(1, diagram.Width * scale);
+            var height = Math.Max(1, diagram.Height * scale);
+            var root = XElement.Parse(CompositeKneeboardRenderer.BuildDeviceSvg(diagram, page));
+            root.SetAttributeValue("viewBox", string.Create(CultureInfo.InvariantCulture, $"0 0 {diagram.Width} {diagram.Height}"));
+            root.SetAttributeValue("width", width.ToString(CultureInfo.InvariantCulture));
+            root.SetAttributeValue("height", height.ToString(CultureInfo.InvariantCulture));
             var bytes = CanonicalSvgRenderer.RenderComplete(root.ToString(), width, height);
-            return (Convert.ToBase64String(bytes), crop);
+            return (Convert.ToBase64String(bytes), bounds);
         }
         internal static IReadOnlyDictionary<string, SKPoint> Anchors(UiLayerDiagram diagram)
         {

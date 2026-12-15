@@ -18,9 +18,15 @@ namespace Heimdall.Dcs
         {
             var immutable = DcsSharedUiLayerOutputSerializer.Serialize(snapshot);
             snapshot = DcsSharedUiLayerOutputSerializer.Deserialize(immutable);
-            var expected = snapshot.Diagrams.Values.Select(x => "KNEEBOARD/UiLayer/" + x.ProfileId.ToString("N") + ".png").Order(StringComparer.Ordinal);
+            var expected = snapshot.Diagrams.Values.SelectMany(diagram =>
+            {
+                var path = "KNEEBOARD/UiLayer/" + diagram.ProfileId.ToString("N") + ".png";
+                var prefix = path[..^4] + "_";
+                var count = 1 + kneeboards.Keys.Count(key => key.StartsWith(prefix, StringComparison.Ordinal));
+                return Enumerable.Range(0, count).Select(index => DcsKneeboardPageLocator.OutputPath(path, index));
+            }).Order(StringComparer.Ordinal);
             if (!expected.SequenceEqual(kneeboards.Keys.Order(StringComparer.Ordinal), StringComparer.Ordinal))
-                throw new InvalidDataException("Expected one rendered PNG per pinned joystick graphic.");
+                throw new InvalidDataException("Expected an original PNG and consecutive supplemental pages for each pinned joystick graphic.");
             var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
             foreach (var pair in DcsSharedUiLayerOutputSerializer.GenerateLua(snapshot)) files.Add(pair.Key, Encoding.UTF8.GetBytes(pair.Value));
             foreach (var pair in kneeboards) files.Add(pair.Key, pair.Value);

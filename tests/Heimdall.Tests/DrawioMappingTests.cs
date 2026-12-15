@@ -212,7 +212,7 @@ namespace Heimdall.Tests
                 var snapshot = DcsModuleSnapshotWorkflow.Freeze(saved, "1.0");
                 var package = DcsModuleSnapshotWorkflow.Build(snapshot);
                 var generated = DcsSnapshotDeviceKneeboardRenderer.Generate(saved);
-                Assert.Contains(generated.Keys, x => x.EndsWith("-002.png", StringComparison.Ordinal));
+                Assert.Contains(generated.Keys, x => x.EndsWith("_002.png", StringComparison.Ordinal));
                 var target = Path.Combine(root, "portable"); Directory.CreateDirectory(target);
                 await new SqliteMigrationRunner(Connection(target)).MigrateAsync();
                 var targetRepository = new DcsSqliteEditorWorkspaceRepository(Connection(target));

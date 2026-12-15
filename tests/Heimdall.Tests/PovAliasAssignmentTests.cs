@@ -23,7 +23,9 @@ namespace Heimdall.Tests
             var page = DcsKneeboardDraftProjection.CreateCombined(workspace, workspace.Diagrams[0], workspace.Assignments, workspace.Labels);
             Assert.Equal(4, page.Labels.Count);
             Assert.Contains(page.Labels["D"], x => x.Text == "TRIM Button - NOSE UP");
-            var png = Assert.Single(DcsSnapshotDeviceKneeboardRenderer.Generate(workspace)).Value;
+            var pages = DcsSnapshotDeviceKneeboardRenderer.Generate(workspace);
+            Assert.Equal(2, pages.Count);
+            var png = pages["KNEEBOARD/F-16C_50/AVA.png"];
             Assert.Equal(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, png.Take(8));
             var parsed = DcsLuaParser.ParseProfile(DcsModuleLuaProfileRenderer.Render(workspace, workspace.Diagrams[0].ProfileId), workspace.Diagrams[0].ProfileId);
             Assert.Equal(workspace.Configuration.Bindings.Count, parsed.Count);
@@ -82,7 +84,7 @@ namespace Heimdall.Tests
             var page = DcsKneeboardDraftProjection.CreateCombined(saved, saved.Diagrams[0], saved.Assignments, saved.Labels);
             Assert.Equal("Saved POV label", Assert.Single(page.Labels["D"]).Text);
             Assert.Equal("Saved POV label", DcsKneeboardDraftProjection.Create(saved, saved.Diagrams[0], saved.Assignments, saved.Labels)[0].Captions["D"]);
-            Assert.Single(DcsSnapshotDeviceKneeboardRenderer.Generate(saved));
+            Assert.Equal(2, DcsSnapshotDeviceKneeboardRenderer.Generate(saved).Count);
         }
 
         /// <summary>Saved alias conflicts remain blocked; authoritative saved edits resolve imported conflicts.</summary>

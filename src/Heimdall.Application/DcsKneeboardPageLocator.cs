@@ -47,6 +47,13 @@ namespace Heimdall.Application
             }
             return null;
         }
+        /// <summary>Names continuation PNGs after the unchanged original filename in ordinal display order.</summary>
+        public static string OutputPath(string firstPagePath, int index)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(index);
+            return index == 0 ? firstPagePath : firstPagePath[..^4] + "_" +
+                (index + 1).ToString("D3", System.Globalization.CultureInfo.InvariantCulture) + ".png";
+        }
         #endregion END Public
     }
 }

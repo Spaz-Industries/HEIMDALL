@@ -102,7 +102,7 @@ namespace Heimdall.App.Smoke
                 ((ListBox)WorkspaceUi.Find(editor, "KneeboardList")!).SelectedIndex = 0;
                 Pump(editor, () => pages.Items.Count > 1);
                 pages.SelectedIndex = 1;
-                if (!((TextBlock)WorkspaceUi.Find(editor, "KneeboardCaption")!).Text.Contains("-002.png", StringComparison.Ordinal) ||
+                if (!((TextBlock)WorkspaceUi.Find(editor, "KneeboardCaption")!).Text.Contains("_002.png", StringComparison.Ordinal) ||
                     ((Image)WorkspaceUi.Find(editor, "KneeboardPreview")!).Source is null)
                     throw new InvalidOperationException("Saved generic pagination did not select the packaged second page.");
                 editor.Close();

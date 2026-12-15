@@ -4,11 +4,12 @@ Open **Reference Sheets > Text settings...** in a DCS workspace to preview the s
 
 ## Layout and readability
 
-- Function text has one fixed size in pixels on the 1200 x 1600 exported sheet. The default is **32 px**, adjustable from **24 to 60 px**. Earlier settings below 24 px are displayed and rendered at 24 px.
-- Callout boxes grow and wrap at word boundaries. Text never shrinks to fit an authored box and assigned functions are never replaced with button-only labels.
-- Dense controllers produce additional **illustrated** sheets with the controller detail and connectors repeated beside the complete functions. Long individual functions continue across illustrated sheets without truncation.
+- Supplemental function text has one fixed size in pixels on the 1200 x 1600 exported sheet. The default is **32 px**, adjustable from **24 to 60 px**. Earlier settings below 24 px are displayed and rendered at 24 px.
+- The first sheet retains the complete original controller drawing, authored callout layout, connectors, proportions and background. It uses the existing renderer. Its filename remains unchanged; supplemental files use `_002`, `_003`, etc., so ordinal filename order keeps the original first. No controller image is replaced or cropped.
+- On supplemental sheets, callout boxes grow and wrap at word boundaries. Text never shrinks to fit an authored box and assigned functions are never replaced with button-only labels.
+- Supplemental function sheets repeat the **complete** selected drawing at a constant scale, including its authored callouts and connectors. They never crop to an image or zoom to the current inputs. Long functions continue without truncation. Typography settings apply to these larger supplemental functions; the original overview retains its authored layout.
 - **Separate base and shifted layers** optionally puts aircraft/UI scopes and modifier chords on independent illustrated sheets.
-- Paper and callouts are opaque white with dark function text. Shared base/shift colors remain on callout stripes and connectors. App wallpaper does not show through exported reference pages. Interactive editor colors stay unchanged.
+- Supplemental paper and callouts are opaque white with dark function text. Shared base/shift colors remain on callout stripes and connectors. The original overview retains its existing background/opacity behavior. Interactive editor colors stay unchanged.
 - Unassigned controls do not acquire invented functions. Native input keys and manufacturer captions are not changed by rendering.
 
 The layout, preview and export use the same `KneeboardTypography` configuration. Paper and ink are centralized in `KneeboardStateColors.ReferenceBackground` and `ReferenceText`. The old minimum-size property is retained only to read earlier settings and snapshots; illustrated layouts do not shrink text to it.

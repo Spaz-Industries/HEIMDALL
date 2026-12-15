@@ -71,8 +71,8 @@ namespace Heimdall.Rendering
                     DcsKneeboardDraftProjection.CreateCombined(workspace, diagram, workspace.Assignments, workspace.Labels)).Count;
                 for (var index = 0; index < count; index++)
                 {
-                    var suffix = index == 0 ? "" : "-" + (index + 1).ToString("D3", System.Globalization.CultureInfo.InvariantCulture);
-                    yield return [$"KNEEBOARD/{workspace.Configuration.Module.DcsId}/{page.StableKey}{suffix}.png", page.Title, page.Kind.ToString()];
+                    var path = $"KNEEBOARD/{workspace.Configuration.Module.DcsId}/{page.StableKey}.png";
+                    yield return [diagram is null ? path : DcsKneeboardPageLocator.OutputPath(path, index), page.Title, page.Kind.ToString()];
                 }
             }
         }

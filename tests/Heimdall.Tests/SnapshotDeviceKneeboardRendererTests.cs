@@ -17,7 +17,7 @@ namespace Heimdall.Tests
         {
             var workspace = Workspace();
             var first = DcsSnapshotDeviceKneeboardRenderer.Generate(workspace);
-            Assert.Single(first);
+            Assert.Equal(2, first.Count);
             var bytes = first["KNEEBOARD/TEST/01-DEVICE.png"];
             Assert.Equal(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, bytes.Take(8));
             Assert.Contains("KNEEBOARD/TEST/01-DEVICE.png", first.Keys);
@@ -52,8 +52,7 @@ namespace Heimdall.Tests
             var exported = DcsSnapshotDeviceKneeboardRenderer.Generate(workspace);
             Assert.Equal(preview.Count, exported.Count);
             for (var i = 0; i < preview.Count; i++)
-                Assert.Equal(preview[i], exported["KNEEBOARD/TEST/01-DEVICE" +
-                    (i == 0 ? "" : "-" + (i + 1).ToString("D3", System.Globalization.CultureInfo.InvariantCulture)) + ".png"]);
+                Assert.Equal(preview[i], exported[DcsKneeboardPageLocator.OutputPath("KNEEBOARD/TEST/01-DEVICE.png", i)]);
         }
 
         /// <summary>Missing pinned manifest, page mapping, or graphic prevents a partial package.</summary>

@@ -106,7 +106,7 @@ namespace Heimdall.Tests
                 Assert.NotEmpty(continuations);
                 Assert.All(continuations, path =>
                 {
-                    Assert.Contains(originalPaths, original => path.StartsWith(original[..^4] + "-", StringComparison.Ordinal));
+                    Assert.Contains(originalPaths, original => path.StartsWith(original[..^4] + "_", StringComparison.Ordinal));
                     using var image = SKBitmap.Decode(rendered[path]);
                     Assert.Equal(1200, image.Width);
                     Assert.Equal(1600, image.Height);

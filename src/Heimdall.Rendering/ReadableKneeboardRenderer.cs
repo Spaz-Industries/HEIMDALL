@@ -26,7 +26,7 @@ namespace Heimdall.Rendering
         {
             var typography = page.Typography ?? KneeboardTypography.Default; typography.Validate();
             diagram = DeviceArtworkProjection.Create(diagram);
-            var artwork = ReadableKneeboardArtwork.Prepare(diagram);
+            var artwork = ReadableKneeboardArtwork.Prepare(diagram, page);
             var anchors = ReadableKneeboardArtwork.Anchors(diagram);
             using var typeface = GenericKneeboardRenderer.Typeface();
             using var font = new SKFont(typeface, (float)typography.LabelSize);
@@ -66,11 +66,11 @@ namespace Heimdall.Rendering
                         if (y + item.Height > 1515 && y > 190) break;
                         var x = bank == 0 ? 24d : 866d;
                         svg.Add(Callout(item.Control, item.Variant, item.Lines, item.Header, x, y, item.Height, typography.LabelSize, spacing, bank));
-                        var fit = Math.Min(500 / artwork.Crop.Width, 1080 / artwork.Crop.Height);
-                        var left = 350 + (500 - artwork.Crop.Width * fit) / 2;
-                        var top = 300 + (1080 - artwork.Crop.Height * fit) / 2;
-                        var ax = Math.Clamp(left + (item.Anchor.X - artwork.Crop.Left) * fit, 350, 850);
-                        var ay = Math.Clamp(top + (item.Anchor.Y - artwork.Crop.Top) * fit, 300, 1380);
+                        var fit = Math.Min(500 / artwork.Bounds.Width, 1080 / artwork.Bounds.Height);
+                        var left = 350 + (500 - artwork.Bounds.Width * fit) / 2;
+                        var top = 300 + (1080 - artwork.Bounds.Height * fit) / 2;
+                        var ax = Math.Clamp(left + (item.Anchor.X - artwork.Bounds.Left) * fit, 350, 850);
+                        var ay = Math.Clamp(top + (item.Anchor.Y - artwork.Bounds.Top) * fit, 300, 1380);
                         svg.Add(new XElement(Ns + "line", new XAttribute("x1", bank == 0 ? 334 : 866), new XAttribute("y1", F(y + item.Height / 2)),
                             new XAttribute("data-anchor-x", F(item.Anchor.X)), new XAttribute("data-anchor-y", F(item.Anchor.Y)),
                             new XAttribute("x2", F(ax)), new XAttribute("y2", F(ay)), new XAttribute("stroke", KneeboardStateColors.Resolve(item.Variant.Scope, item.Variant.ModifierChord, item.Variant.Color)), new XAttribute("stroke-width", 2)));
@@ -83,7 +83,7 @@ namespace Heimdall.Rendering
                 sheets.Add(svg);
             } while (indices[0] < banks[0].Count || indices[1] < banks[1].Count);
             foreach (var (svg, index) in sheets.Select((svg, index) => (svg, index)))
-                svg.Add(Text($"{index + 1} / {sheets.Count} - Full controller functions", 36, 1565, 20));
+                svg.Add(Text($"{index + 1} / {sheets.Count} - Supplemental functions - complete drawing", 36, 1565, 20));
             return sheets.Select(x => x.ToString(SaveOptions.DisableFormatting)).ToArray();
         }
         private static XElement Start(UiLayerDiagram diagram, KneeboardComposite page, int index)
@@ -94,23 +94,15 @@ namespace Heimdall.Rendering
             var title = GenericKneeboardRenderer.Wrap(page.Title, font, 1120);
             root.Add(Text(title[0], 36, 55, 30));
             if (title.Count > 1) root.Add(Text(title[1], 36, 93, 30));
-            root.Add(Text(diagram.Title + " - " + page.Kicker + " - sheet " + index, 36, 140, 20));
+            root.Add(Text(diagram.Title + " - " + page.Kicker + " - function sheet " + index, 36, 140, 20));
             return root;
         }
-        private static void Illustrate(XElement svg, (string Image, SKRect Crop) artwork)
+        private static void Illustrate(XElement svg, (string Image, SKRect Bounds) artwork)
         {
             var nodes = svg.Descendants().Where(x => x.Attribute("data-anchor-x") is not null).ToArray();
-            var points = nodes.Select(x => new SKPoint(Math.Clamp(float.Parse(x.Attribute("data-anchor-x")!.Value, CultureInfo.InvariantCulture), artwork.Crop.Left, artwork.Crop.Right),
-                Math.Clamp(float.Parse(x.Attribute("data-anchor-y")!.Value, CultureInfo.InvariantCulture), artwork.Crop.Top, artwork.Crop.Bottom))).ToArray();
-            var crop = artwork.Crop;
-            if (points.Length > 0)
-            {
-                var width = Math.Min(crop.Width, Math.Max(crop.Width * 0.65f, points.Max(x => x.X) - points.Min(x => x.X) + 80));
-                var height = Math.Min(crop.Height, Math.Max(crop.Height * 0.5f, points.Max(x => x.Y) - points.Min(x => x.Y) + 80));
-                var left = Math.Clamp((points.Min(x => x.X) + points.Max(x => x.X) - width) / 2, crop.Left, crop.Right - width);
-                var top = Math.Clamp((points.Min(x => x.Y) + points.Max(x => x.Y) - height) / 2, crop.Top, crop.Bottom - height);
-                crop = SKRect.Create(left, top, width, height);
-            }
+            var points = nodes.Select(x => new SKPoint(Math.Clamp(float.Parse(x.Attribute("data-anchor-x")!.Value, CultureInfo.InvariantCulture), artwork.Bounds.Left, artwork.Bounds.Right),
+                Math.Clamp(float.Parse(x.Attribute("data-anchor-y")!.Value, CultureInfo.InvariantCulture), artwork.Bounds.Top, artwork.Bounds.Bottom))).ToArray();
+            var crop = artwork.Bounds;
             var fit = Math.Min(500 / crop.Width, 1080 / crop.Height);
             var targetX = 350 + (500 - crop.Width * fit) / 2;
             var targetY = 300 + (1080 - crop.Height * fit) / 2;
@@ -118,8 +110,8 @@ namespace Heimdall.Rendering
                 new XAttribute("width", F(crop.Width * fit)), new XAttribute("height", F(crop.Height * fit)),
                 new XAttribute("viewBox", $"{F(crop.Left)} {F(crop.Top)} {F(crop.Width)} {F(crop.Height)}"),
                 new XElement(Ns + "image", new XAttribute("href", "data:image/png;base64," + artwork.Image),
-                    new XAttribute("x", F(artwork.Crop.Left)), new XAttribute("y", F(artwork.Crop.Top)),
-                    new XAttribute("width", F(artwork.Crop.Width)), new XAttribute("height", F(artwork.Crop.Height)))));
+                    new XAttribute("x", F(artwork.Bounds.Left)), new XAttribute("y", F(artwork.Bounds.Top)),
+                    new XAttribute("width", F(artwork.Bounds.Width)), new XAttribute("height", F(artwork.Bounds.Height)))));
             for (var i = 0; i < nodes.Length; i++)
             {
                 var line = nodes[i].Name.LocalName == "line";
