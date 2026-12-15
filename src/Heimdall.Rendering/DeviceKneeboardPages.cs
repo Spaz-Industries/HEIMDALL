@@ -18,8 +18,7 @@ namespace Heimdall.Rendering
             if (diagram.GenericCapabilities is not null && diagram.CustomMapping is null)
                 return GenericKneeboardRenderer.RenderPages(diagram, page, footer, transparent: transparent);
             if (diagram.CustomMapping is { } pin) UserMappingImageVerifier.Validate(pin);
-            var result = new List<byte[]> { CompositeKneeboardRenderer.Render(diagram, page, footer, transparent, artworkOpacity) };
-            result.AddRange(ReadableKneeboardRenderer.Render(diagram, page));
+            var result = ReadableKneeboardRenderer.Render(diagram, page).ToList();
             if (diagram.CustomMapping is { } revision)
             {
                 var missing = revision.Definition.Capabilities.DcsKeys.Except(revision.MappedInputs, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);

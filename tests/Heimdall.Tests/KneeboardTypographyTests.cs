@@ -30,7 +30,7 @@ namespace Heimdall.Tests
             Assert.Single(sheets);
             Assert.Contains("A long controller function that must remain readable", sheets[0], StringComparison.Ordinal);
             Assert.DoesNotContain("data-kneeboard-overflow", sheets[0], StringComparison.Ordinal);
-            Assert.Equal(2, DeviceKneeboardPages.Render(diagram, page).Count);
+            Assert.Single(DeviceKneeboardPages.Render(diagram, page));
         }
 
         /// <summary>Only successfully persisted preferences become effective.</summary>
@@ -87,7 +87,7 @@ namespace Heimdall.Tests
             var text = Assert.Single(xml.Descendants(), x => x.Attribute("data-function") is not null);
             Assert.Equal(28, (double)text.Attribute("font-size")!);
             Assert.Equal(KneeboardStateColors.ReferenceText, text.Attribute("fill")!.Value);
-            Assert.Equal(2, DeviceKneeboardPages.Render(diagram, page).Count);
+            Assert.Single(DeviceKneeboardPages.Render(diagram, page));
         }
 
         /// <summary>Bad stored JSON falls back without silently overwriting the damaged file.</summary>

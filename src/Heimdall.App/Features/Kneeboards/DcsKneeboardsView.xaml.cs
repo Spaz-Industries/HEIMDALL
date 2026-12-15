@@ -159,7 +159,7 @@ namespace Heimdall.App.Features.Kneeboards
                 KneeboardPreview.Source = bitmap;
                 ZoomBox.Width = KneeboardPreview.Width = bitmap.Width;
                 ZoomBox.Height = KneeboardPreview.Height = bitmap.Height;
-                KneeboardCaption.Text = $"Rebuilt {DateTime.Now:T} from {(_context?.Working is not null ? "current workspace / draft" : "saved workspace")}: {path}. Function text setting {KneeboardTypographyPreferences.Current.LabelSize:0} px (supplemental sheets for drawings). Export uses saved assignments.";
+                KneeboardCaption.Text = $"Rebuilt {DateTime.Now:T} from {(_context?.Working is not null ? "current workspace / draft" : "saved workspace")}: {path}. Function text setting {KneeboardTypographyPreferences.Current.LabelSize:0} px. Export uses saved assignments.";
             }
             catch (Exception ex)
             {

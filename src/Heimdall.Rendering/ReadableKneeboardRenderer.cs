@@ -26,7 +26,7 @@ namespace Heimdall.Rendering
         {
             var typography = page.Typography ?? KneeboardTypography.Default; typography.Validate();
             diagram = DeviceArtworkProjection.Create(diagram);
-            var artwork = ReadableKneeboardArtwork.Prepare(diagram, page);
+            var artwork = ReadableKneeboardArtwork.Prepare(diagram);
             var anchors = ReadableKneeboardArtwork.Anchors(diagram);
             using var typeface = GenericKneeboardRenderer.Typeface();
             using var font = new SKFont(typeface, (float)typography.LabelSize);
@@ -83,7 +83,7 @@ namespace Heimdall.Rendering
                 sheets.Add(svg);
             } while (indices[0] < banks[0].Count || indices[1] < banks[1].Count);
             foreach (var (svg, index) in sheets.Select((svg, index) => (svg, index)))
-                svg.Add(Text($"{index + 1} / {sheets.Count} - Supplemental functions - complete drawing", 36, 1565, 20));
+                svg.Add(Text($"{index + 1} / {sheets.Count} - Controller functions - complete artwork", 36, 1565, 20));
             return sheets.Select(x => x.ToString(SaveOptions.DisableFormatting)).ToArray();
         }
         private static XElement Start(UiLayerDiagram diagram, KneeboardComposite page, int index)

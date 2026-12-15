@@ -35,8 +35,7 @@ namespace Heimdall.Tests
                 root + "Config/Input/UiLayer/joystick/Stick.diff.lua",
                 root + "Config/Input/UiLayer/modifiers.lua",
                 root + "KNEEBOARD/TEST/00-OVERVIEW.png",
-                root + "KNEEBOARD/TEST/01-DEVICE.png",
-                root + "KNEEBOARD/TEST/01-DEVICE_002.png"
+                root + "KNEEBOARD/TEST/01-DEVICE.png"
             }, zip.Entries.Where(x => x.Name.Length > 0).Select(x => x.FullName));
             Assert.Contains(DcsLuaParser.ParseProfile(Text(zip, root + "Config/Input/TEST/joystick/Stick.diff.lua"),
                                                        ProfileId), x => x.CommandId == "M");

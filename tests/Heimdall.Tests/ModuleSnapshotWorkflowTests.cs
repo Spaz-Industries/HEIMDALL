@@ -194,7 +194,7 @@ namespace Heimdall.Tests
                 using var stream = new MemoryStream(first.Bytes);
                 using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
                 Assert.DoesNotContain(zip.Entries, x => x.FullName.Contains(".db", StringComparison.Ordinal) || x.FullName.Contains("ipia-", StringComparison.Ordinal));
-                Assert.Equal(5, zip.Entries.Count(x => x.FullName.EndsWith(".png", StringComparison.Ordinal)));
+                Assert.Equal(3, zip.Entries.Count(x => x.FullName.EndsWith(".png", StringComparison.Ordinal)));
                 var axisProfile = reopened.Configuration.Profiles.Single(x => x.DeviceId == "moza-ab9");
                 var axisPath = "DCS-ROUNDTRIP-Components-2.3.4-OVGME/Config/Input/ROUNDTRIP/joystick/" + axisProfile.SourceName;
                 var axis = DcsLuaParser.ParseProfile(Text(zip, axisPath), axisProfile.Id).Single(x => x.CommandId == "a2001cdnil");

@@ -5,16 +5,19 @@ using SkiaSharp;
 
 namespace Heimdall.Rendering
 {
-    /// <summary>Preserves the full authored controller canvas and its existing callouts and input anchors.</summary>
+    /// <summary>Preserves the complete controller artwork while replacing authored callouts with one readable label layout.</summary>
     internal static class ReadableKneeboardArtwork
     {
-        internal static (string Image, SKRect Bounds) Prepare(UiLayerDiagram diagram, KneeboardComposite page)
+        internal static (string Image, SKRect Bounds) Prepare(UiLayerDiagram diagram)
         {
             var bounds = SKRect.Create(0, 0, (float)diagram.Width, (float)diagram.Height);
             var scale = Math.Min(600 / diagram.Width, 2048 / diagram.Height);
             var width = Math.Max(1, diagram.Width * scale);
             var height = Math.Max(1, diagram.Height * scale);
-            var root = XElement.Parse(CompositeKneeboardRenderer.BuildDeviceSvg(diagram, page));
+            var root = XElement.Parse(diagram.Svg);
+            if (diagram.DrawingUnlinked) root.RemoveNodes();
+            var embeddedArtwork = root.Descendants().Any(node => node.Name.LocalName == "image");
+            foreach (var node in root.Descendants().Where(node => IsCallout(node, diagram.Controls, embeddedArtwork)).ToArray()) node.Remove();
             root.SetAttributeValue("viewBox", string.Create(CultureInfo.InvariantCulture, $"0 0 {diagram.Width} {diagram.Height}"));
             root.SetAttributeValue("width", width.ToString(CultureInfo.InvariantCulture));
             root.SetAttributeValue("height", height.ToString(CultureInfo.InvariantCulture));
@@ -23,8 +26,31 @@ namespace Heimdall.Rendering
         }
         internal static IReadOnlyDictionary<string, SKPoint> Anchors(UiLayerDiagram diagram)
         {
-            var lines = XDocument.Parse(diagram.Svg).Descendants().Where(x => x.Name.LocalName == "line").ToArray();
+            var lines = XDocument.Parse(diagram.Svg).Descendants().Where(x => x.Name.LocalName is "line" or "polyline")
+                .Select(Endpoints).OfType<XElement>().ToArray();
             return diagram.Controls.ToDictionary(x => x.Control, x => Anchor(lines, x), StringComparer.Ordinal);
+        }
+        private static bool IsCallout(XElement node, IReadOnlyList<HardwareGraphicControl> controls, bool embeddedArtwork)
+        {
+            var name = node.Name.LocalName;
+            var id = node.Attribute("id")?.Value ?? "";
+            if (name == "text") return id.StartsWith("lbl-", StringComparison.Ordinal) || id.StartsWith("meta-", StringComparison.Ordinal);
+            if (name == "rect") return controls.Any(control => SameBox(node, control));
+            if (embeddedArtwork && node.Attribute("stroke-dasharray") is not null && (name is "line" or "polyline")) return true;
+            if (name is not ("line" or "polyline")) return false;
+            var endpoints = Endpoints(node);
+            return endpoints is not null && controls.Any(control => Near(endpoints, "x1", "y1", control) || Near(endpoints, "x2", "y2", control));
+        }
+        private static bool SameBox(XElement node, HardwareGraphicControl control) =>
+            Math.Abs(Number(node, "x") - control.X) + Math.Abs(Number(node, "y") - control.Y) +
+            Math.Abs(Number(node, "width") - control.Width) + Math.Abs(Number(node, "height") - control.Height) < 1;
+        private static XElement? Endpoints(XElement node)
+        {
+            if (node.Name.LocalName == "line") return node;
+            var points = (node.Attribute("points")?.Value ?? "").Split([' ', ',', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+            if (points.Length < 4) return null;
+            return new XElement("line", new XAttribute("x1", points[0]), new XAttribute("y1", points[1]),
+                new XAttribute("x2", points[^2]), new XAttribute("y2", points[^1]));
         }
         private static SKPoint Anchor(XElement[] lines, HardwareGraphicControl control)
         {

@@ -71,13 +71,15 @@ namespace Heimdall.Tests
             var page = new KneeboardComposite("F-8E Crusader / PTO2", "Actual bundled controller", labels, new Dictionary<string, string>(), []) { Typography = new(32, 22, 1.2) };
             var sourcesSvg = ReadableKneeboardRenderer.BuildPages(diagram, page);
             var rendered = DeviceKneeboardPages.Render(diagram, page);
-            Assert.Equal(1 + sourcesSvg.Count, rendered.Count);
+            Assert.Equal(sourcesSvg.Count, rendered.Count);
             Assert.True(rendered.Count > 1);
-            Assert.Equal(CompositeKneeboardRenderer.Render(diagram, page, ""), rendered[0]);
             Assert.All(sourcesSvg, source =>
             {
                 var artwork = Assert.Single(XDocument.Parse(source).Root!.Elements(), x => x.Name.LocalName == "svg");
                 Assert.Equal(FormattableString.Invariant($"0 0 {diagram.Width} {diagram.Height}"), artwork.Attribute("viewBox")!.Value);
+                var embedded = Assert.Single(artwork.Elements());
+                using var bitmap = SkiaSharp.SKBitmap.Decode(Convert.FromBase64String(embedded.Attribute("href")!.Value.Split(',')[1]));
+                Assert.Equal(SkiaSharp.SKColor.Parse("#0f172a"), bitmap.GetPixel(200, 365));
             });
             foreach (var control in diagram.Controls)
                 Assert.Contains(sourcesSvg.Select(XDocument.Parse).SelectMany(x => x.Descendants()), x => x.Attribute("data-callout")?.Value == control.Control);
@@ -136,25 +138,24 @@ namespace Heimdall.Tests
             Assert.Contains("Stick BTN_5 (Hold)", text, StringComparison.Ordinal);
             Assert.Contains("Shifted function", text, StringComparison.Ordinal);
         }
-        /// <summary>The original complete sheet remains the primary preview and exported page.</summary>
+        /// <summary>A controller that fits one readable sheet does not also emit a legacy overview.</summary>
         [Fact]
-        public void Original_authored_sheet_is_first_and_readable_functions_are_supplementary()
+        public void One_readable_layout_is_emitted_without_an_extra_legacy_page()
         {
             var (diagram, page) = Fixture(2, new(32, 22, 1.2));
-            var pages = DeviceKneeboardPages.Render(diagram, page, "Draft", true, 0.7);
-            Assert.Equal(CompositeKneeboardRenderer.Render(diagram, page, "Draft", true, 0.7), pages[0]);
-            Assert.Equal(1 + ReadableKneeboardRenderer.BuildPages(diagram, page).Count, pages.Count);
+            var bytes = Assert.Single(DeviceKneeboardPages.Render(diagram, page));
+            using var bitmap = SkiaSharp.SKBitmap.Decode(bytes);
+            Assert.Equal(SkiaSharp.SKColors.White, bitmap.GetPixel(0, 0));
         }
-        /// <summary>Every supplemental page retains the full authored canvas and identical original primitives.</summary>
+        /// <summary>Every page retains the complete controller artwork without obsolete callouts behind the new ones.</summary>
         [Fact]
-        public void Supplemental_artwork_is_complete_and_never_zoomed_to_the_current_inputs()
+        public void Artwork_is_complete_without_legacy_callouts_or_input_zoom()
         {
             var (diagram, page) = Fixture(41, new(60, 22, 1.2));
             diagram = diagram with { Svg = "<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='800' viewBox='0 0 1000 800'><rect width='1000' height='800' fill='#123456'/><rect x='0' y='0' width='100' height='12' fill='red'/><line x1='0' y1='0' x2='1000' y2='800' stroke='blue' stroke-dasharray='4 2'/><circle cx='990' cy='790' r='9' fill='yellow'/><text id='lbl-c0' x='0' y='10'>Old</text></svg>" };
             var pages = ReadableKneeboardRenderer.BuildPages(diagram, page);
             Assert.True(pages.Count > 1);
-            var expectedSvg = XElement.Parse(CompositeKneeboardRenderer.BuildDeviceSvg(diagram, page));
-            expectedSvg.SetAttributeValue("width", 600); expectedSvg.SetAttributeValue("height", 480);
+            var expectedSvg = XElement.Parse("<svg xmlns='http://www.w3.org/2000/svg' width='600' height='480' viewBox='0 0 1000 800'><rect width='1000' height='800' fill='#123456'/><circle cx='990' cy='790' r='9' fill='yellow'/></svg>");
             var expected = CanonicalSvgRenderer.RenderComplete(expectedSvg.ToString(), 600, 480);
             Assert.All(pages, source =>
             {
@@ -167,6 +168,7 @@ namespace Heimdall.Tests
                 Assert.Equal(expected, bytes);
                 using var bitmap = SkiaSharp.SKBitmap.Decode(bytes);
                 Assert.Equal(SkiaSharp.SKColors.Yellow, bitmap.GetPixel(594, 474));
+                Assert.Equal(SkiaSharp.SKColor.Parse("#123456"), bitmap.GetPixel(5, 5));
             });
         }
         /// <summary>Consumers sorting filenames see the unchanged original before its function supplements.</summary>
@@ -178,6 +180,22 @@ namespace Heimdall.Tests
             Assert.Equal("KNEEBOARD/Device_002.png", paths[1]);
             Assert.Equal(paths, paths.Order(StringComparer.Ordinal));
             Assert.Throws<ArgumentOutOfRangeException>(() => DcsKneeboardPageLocator.OutputPath("Device.png", -1));
+        }
+        /// <summary>Both polyline directions retain the physical anchor when legacy connectors are replaced.</summary>
+        [Theory]
+        [InlineData("500,400 250,200 50,12")]
+        [InlineData("50,12 250,200 500,400")]
+        public void Polyline_connectors_keep_the_physical_input_endpoint(string points)
+        {
+            var (diagram, page) = Fixture(1, new(32, 22, 1.2));
+            diagram = diagram with { Svg = "<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='800'><polyline points='' /><polyline points='" + points + "' stroke='blue'/></svg>" };
+            var root = XDocument.Parse(Assert.Single(ReadableKneeboardRenderer.BuildPages(diagram, page)));
+            var connector = Assert.Single(root.Descendants(), x => x.Name.LocalName == "line" && x.Attribute("data-anchor-x") is not null);
+            Assert.Equal("500", connector.Attribute("data-anchor-x")!.Value);
+            Assert.Equal("400", connector.Attribute("data-anchor-y")!.Value);
+            var image = Assert.Single(root.Descendants(), x => x.Name.LocalName == "image");
+            using var bitmap = SkiaSharp.SKBitmap.Decode(Convert.FromBase64String(image.Attribute("href")!.Value.Split(',')[1]));
+            Assert.Equal(0, bitmap.GetPixel(150, 120).Alpha);
         }
         #endregion END Public
         #region BEGIN private helpers

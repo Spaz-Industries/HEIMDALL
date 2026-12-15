@@ -39,7 +39,7 @@ namespace Heimdall.Tests
                 var page = DcsKneeboardDraftProjection.CreateCombined(projection, projection.Diagrams[0], projection.Assignments, projection.Labels);
                 Assert.Contains("New", CompositeKneeboardRenderer.BuildDeviceSvg(projection.Diagrams[0], page));
                 var pngs = DcsSharedUiLayerKneeboardRenderer.Generate(projection);
-                Assert.Equal(2, pngs.Count);
+                Assert.Single(pngs);
                 Assert.All(pngs.Values, bytes =>
                 {
                     using var png = SKBitmap.Decode(bytes);
@@ -47,6 +47,8 @@ namespace Heimdall.Tests
                     Assert.Equal(1600, png.Height);
                 });
                 var main = pngs.Keys.First();
+                Assert.NotEmpty(DcsSharedUiLayerOutputArchive.Build(portable,
+                    new Dictionary<string, byte[]> { [main] = pngs[main], [DcsKneeboardPageLocator.OutputPath(main, 1)] = pngs[main] }));
                 Assert.Throws<InvalidDataException>(() => DcsSharedUiLayerOutputArchive.Build(portable,
                     new Dictionary<string, byte[]> { [DcsKneeboardPageLocator.OutputPath(main, 1)] = pngs[main] }));
                 Assert.Throws<InvalidDataException>(() => DcsSharedUiLayerOutputArchive.Build(portable,

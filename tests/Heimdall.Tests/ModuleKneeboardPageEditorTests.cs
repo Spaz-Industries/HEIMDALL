@@ -186,9 +186,8 @@ namespace Heimdall.Tests
             }
             Assert.Equal("stick", DcsKneeboardPageLocator.PageKeyForProfile(updated, original.Configuration.Profiles[0].Id));
             var devicePages = DcsSnapshotDeviceKneeboardRenderer.Generate(updated);
-            Assert.Equal(2, devicePages.Count);
+            Assert.Single(devicePages);
             Assert.Equal("KNEEBOARD/TEST/stick.png", devicePages.Keys.First());
-            Assert.Contains("KNEEBOARD/TEST/stick_002.png", devicePages.Keys);
             var summary = new DcsModuleKneeboardPageSettings(KneeboardPageKind.Summary, null, "overview", "OVERVIEW", "CONTROLS", 0,
                 [new("STICK", "Flight controls", "red"), new("AXIS", "Pitch and roll", "blue")]);
             updated = DcsModuleKneeboardPageEditor.Set(updated, null, summary);
