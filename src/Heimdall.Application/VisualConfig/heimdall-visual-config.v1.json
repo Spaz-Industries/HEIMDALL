@@ -1,0 +1,108 @@
+{
+  "SchemaVersion": 1,
+  "Callouts": {
+    "Base": "#007ACC",
+    "UiBase": "#0891b2",
+    "UnusedModifier": "#94a3b8",
+    "Unassigned": "#78818e",
+    "Inactive": "#78818e",
+    "TextOpacity": 1.0,
+    "UnassignedOpacity": 0.55,
+    "ModuleShifts": [
+      "#dc2626",
+      "#ea580c",
+      "#c026d3",
+      "#16a34a",
+      "#9333ea"
+    ],
+    "UiShifts": [
+      "#7c3aed",
+      "#be185d",
+      "#0f766e"
+    ]
+  },
+  "Typography": {
+    "BoldFontResource": "Heimdall.Rendering.Fonts.DejaVuSans-HEIMDALL.ttf",
+    "RegularFontResource": "Heimdall.Rendering.Fonts.DejaVuSans-HEIMDALL-Regular.ttf",
+    "SvgFamilyAliases": [
+      "DejaVu Sans",
+      "Arial",
+      "sans-serif"
+    ],
+    "KneeboardTitleSize": 44,
+    "KneeboardKickerSize": 20,
+    "KneeboardFooterSize": 18,
+    "KneeboardLegendHeadingSize": 14,
+    "KneeboardLegendItemSize": 16,
+    "GenericTitleSize": 30,
+    "GenericBodySize": 22,
+    "CalloutMinSize": 8,
+    "CalloutMaxSize": 72,
+    "CalloutFallbackSize": 16,
+    "ReferenceHeadingSize": 12,
+    "ReferenceBodySize": 10
+  },
+  "Kneeboard": {
+    "CanvasWidth": 1200,
+    "CanvasHeight": 1600,
+    "BackgroundColor": "#06101d",
+    "TitleColor": "#ffffff",
+    "KickerColor": "#ffc95c",
+    "FooterColor": "#8ea5bd",
+    "GenericFooterColor": "#94a3b8",
+    "LegendBackgroundColor": "#0b1726",
+    "LegendBorderColor": "#334155",
+    "LegendHeadingColor": "#94a3b8",
+    "LegendItemColor": "#e2e8f0",
+    "LegendX": 54,
+    "LegendY": 1350,
+    "LegendWidth": 1092,
+    "LegendRowHeight": 28,
+    "LegendCornerRadius": 8,
+    "SummaryAccents": {
+      "cyan": {
+        "Fill": "#15314e",
+        "Stroke": "#46d8ff"
+      },
+      "gold": {
+        "Fill": "#3e2d12",
+        "Stroke": "#ffc95c"
+      },
+      "red": {
+        "Fill": "#38131c",
+        "Stroke": "#ff6b76"
+      },
+      "default": {
+        "Fill": "#102033",
+        "Stroke": "#334155"
+      }
+    }
+  },
+  "ReferenceSheet": {
+    "Margin": 36,
+    "HeaderLineHeight": 16,
+    "RowLineHeight": 14,
+    "MaxPages": 64,
+    "LeftColumnRatio": 0.44,
+    "RightColumnRatio": 0.56,
+    "Papers": {
+      "A4": {
+        "Width": 595.28,
+        "Height": 841.89
+      },
+      "Letter": {
+        "Width": 612,
+        "Height": 792
+      }
+    }
+  },
+  "UiAppearance": {
+    "DefaultTheme": "NavyAmber",
+    "FreeEditionTheme": "NavyAmber",
+    "MaxPhotoOpacity": 0.3,
+    "MinimumContrastRatio": 4.5,
+    "DefaultControlOpacity": 1.0,
+    "DefaultPanelOpacity": 0.35,
+    "DefaultArtworkOpacity": 1.0
+  }
+}
