@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Xml.Linq;
 using Heimdall.Application;
+using Heimdall.Application.VisualConfig;
 using SkiaSharp;
 
 namespace Heimdall.Rendering
@@ -15,11 +16,15 @@ namespace Heimdall.Rendering
         /// <param name="footer">Optional preview attribution.</param>
         /// <param name="inputKeys">Optional subset for custom-mapping continuation pages.</param>
         /// <returns>Ordered 1200 by 1600 image-free page sources.</returns>
-        public static IReadOnlyList<string> BuildPages(UiLayerDiagram diagram, KneeboardComposite page, string footer = "", IReadOnlySet<string>? inputKeys = null)
+        public static IReadOnlyList<string> BuildPages(UiLayerDiagram diagram, KneeboardComposite page, string footer = "", IReadOnlySet<string>? inputKeys = null, HeimdallVisualConfig? visualConfig = null)
         {
             GenericHardwareLayout.Validate(diagram);
             if (diagram.GenericCapabilities is null) throw new InvalidDataException("A generic layout is required.");
-            using var font = new SKFont(PinnedFontCatalog.Bold, 22);
+            var config = visualConfig ?? HeimdallVisualConfigLoader.LoadBuiltIn();
+            var kb = config.Kneeboard;
+            var typo = config.Typography;
+            var typeface = PinnedFontCatalog.BoldFor(typo);
+            using var font = new SKFont(typeface, typo.GenericBodySize);
             var groups = new List<(string Text, string Color)[]>();
             var lines = new List<(string Text, string Color)>();
             foreach (var control in diagram.Controls.Where(x => inputKeys is null || inputKeys.Contains(x.InputKey)).OrderBy(x => x.X).ThenBy(x => x.Y))
@@ -51,17 +56,17 @@ namespace Heimdall.Rendering
             XNamespace ns = "http://www.w3.org/2000/svg";
             for (var index = 0; index < count; index++)
             {
-                var svg = new XElement(ns + "svg", new XAttribute("viewBox", "0 0 1200 1600"),
-                    new XAttribute("width", 1200), new XAttribute("height", 1600),
-                    new XElement(ns + "rect", new XAttribute("width", 1200), new XAttribute("height", 1600), new XAttribute("fill", "#06101d")));
-                using var titleFont = new SKFont(PinnedFontCatalog.Bold, 30);
+                var svg = new XElement(ns + "svg", new XAttribute("viewBox", $"0 0 {kb.CanvasWidth} {kb.CanvasHeight}"),
+                    new XAttribute("width", kb.CanvasWidth), new XAttribute("height", kb.CanvasHeight),
+                    new XElement(ns + "rect", new XAttribute("width", kb.CanvasWidth), new XAttribute("height", kb.CanvasHeight), new XAttribute("fill", kb.BackgroundColor)));
+                using var titleFont = new SKFont(typeface, typo.GenericTitleSize);
                 var titleLines = Wrap(page.Title, titleFont, 1090);
-                Text(svg, titleLines[0], 54, 55, 30, "#ffffff", ns);
-                if (titleLines.Count > 1) Text(svg, titleLines[1], 54, 90, 30, "#ffffff", ns);
-                Text(svg, page.Kicker + " · " + (index + 1).ToString(CultureInfo.InvariantCulture) + " / " + count.ToString(CultureInfo.InvariantCulture), 54, 135, 22, "#ffc95c", ns);
+                Text(svg, titleLines[0], 54, 55, (int)typo.GenericTitleSize, kb.TitleColor, ns);
+                if (titleLines.Count > 1) Text(svg, titleLines[1], 54, 90, (int)typo.GenericTitleSize, kb.TitleColor, ns);
+                Text(svg, page.Kicker + " · " + (index + 1).ToString(CultureInfo.InvariantCulture) + " / " + count.ToString(CultureInfo.InvariantCulture), 54, 135, (int)typo.GenericBodySize, kb.KickerColor, ns);
                 foreach (var (line, offset) in paginated[index].Select((value, offset) => (value, offset)))
-                    Text(svg, line.Text, 54, 175 + offset * 32, 22, line.Color, ns);
-                Text(svg, footer, 54, 1570, 18, "#94a3b8", ns);
+                    Text(svg, line.Text, 54, 175 + offset * 32, (int)typo.GenericBodySize, line.Color, ns);
+                Text(svg, footer, 54, 1570, (int)typo.KneeboardFooterSize, kb.GenericFooterColor, ns);
                 result.Add(svg.ToString(SaveOptions.DisableFormatting));
             }
             return result;
@@ -73,16 +78,19 @@ namespace Heimdall.Rendering
         /// <param name="footer">Optional preview attribution.</param>
         /// <param name="inputKeys">Optional subset for custom-mapping continuation pages.</param>
         /// <returns>All ordered PNG pages without any filesystem reads.</returns>
-        public static IReadOnlyList<byte[]> RenderPages(UiLayerDiagram diagram, KneeboardComposite page, string footer = "", IReadOnlySet<string>? inputKeys = null, bool transparent = false)
+        public static IReadOnlyList<byte[]> RenderPages(UiLayerDiagram diagram, KneeboardComposite page, string footer = "", IReadOnlySet<string>? inputKeys = null, bool transparent = false, HeimdallVisualConfig? visualConfig = null)
         {
+            var config = visualConfig ?? HeimdallVisualConfigLoader.LoadBuiltIn();
+            var kb = config.Kneeboard;
+            var typeface = PinnedFontCatalog.BoldFor(config.Typography);
             var result = new List<byte[]>();
-            foreach (var source in BuildPages(diagram, page, footer, inputKeys))
+            foreach (var source in BuildPages(diagram, page, footer, inputKeys, config))
             {
-                using var surface = SKSurface.Create(new SKImageInfo(1200, 1600)) ?? throw new InvalidDataException("Could not allocate generic kneeboard.");
-                surface.Canvas.Clear(transparent ? SKColors.Transparent : SKColor.Parse("#06101d"));
+                using var surface = SKSurface.Create(new SKImageInfo(kb.CanvasWidth, kb.CanvasHeight)) ?? throw new InvalidDataException("Could not allocate generic kneeboard.");
+                surface.Canvas.Clear(transparent ? SKColors.Transparent : SKColor.Parse(kb.BackgroundColor));
                 foreach (var text in XDocument.Parse(source).Descendants().Where(x => x.Name.LocalName == "text"))
                 {
-                    using var font = new SKFont(PinnedFontCatalog.Bold, float.Parse(text.Attribute("font-size")!.Value, CultureInfo.InvariantCulture));
+                    using var font = new SKFont(typeface, float.Parse(text.Attribute("font-size")!.Value, CultureInfo.InvariantCulture));
                     using var paint = new SKPaint { Color = SKColor.Parse(text.Attribute("fill")!.Value), IsAntialias = true };
                     PinnedFontCatalog.EnsureSupportedGlyphs(font, text.Value, "Generic text contains a glyph absent from the pinned font.");
                     surface.Canvas.DrawText(text.Value, float.Parse(text.Attribute("x")!.Value, CultureInfo.InvariantCulture),

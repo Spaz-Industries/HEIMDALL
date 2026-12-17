@@ -72,9 +72,25 @@
         "Fill": "#38131c",
         "Stroke": "#ff6b76"
       },
+      "blue": {
+        "Fill": "#142b52",
+        "Stroke": "#579dff"
+      },
+      "orange": {
+        "Fill": "#412511",
+        "Stroke": "#ff9d45"
+      },
+      "purple": {
+        "Fill": "#301b46",
+        "Stroke": "#bd7cff"
+      },
+      "green": {
+        "Fill": "#153526",
+        "Stroke": "#5fda91"
+      },
       "default": {
-        "Fill": "#102033",
-        "Stroke": "#334155"
+        "Fill": "#15314e",
+        "Stroke": "#46d8ff"
       }
     }
   },

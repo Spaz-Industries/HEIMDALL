@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Heimdall.Application;
+using Heimdall.Application.VisualConfig;
 using Heimdall.Domain;
 using SkiaSharp;
 
@@ -10,9 +11,10 @@ namespace Heimdall.Rendering
     {
         #region BEGIN Public
         /// <summary>Generates every overview PNG from the pinned workspace rather than imported images.</summary>
-        public static IReadOnlyDictionary<string, byte[]> Generate(DcsEditorWorkspaceSnapshot workspace, bool transparent = false)
+        public static IReadOnlyDictionary<string, byte[]> Generate(DcsEditorWorkspaceSnapshot workspace, bool transparent = false, HeimdallVisualConfig? visualConfig = null)
         {
             ArgumentNullException.ThrowIfNull(workspace);
+            var config = visualConfig ?? HeimdallVisualConfigLoader.LoadBuiltIn();
             if (workspace.Sources?.TryGetValue("config/kneeboard.json", out var source) != true || source is null)
                 throw new InvalidDataException("A pinned authored kneeboard manifest is required.");
             using var document = JsonDocument.Parse(source);
@@ -34,7 +36,7 @@ namespace Heimdall.Rendering
                     items.GetArrayLength() is < 1 or > 14)
                     throw new InvalidDataException("The summary requires one to fourteen authored device cards.");
                 var index = Array.FindIndex(ordered, x => x.Kind == KneeboardPageKind.Summary && x.StableKey == key);
-                var rendered = Render(summary, items, index + 1, ordered.Length, transparent);
+                var rendered = Render(summary, items, index + 1, ordered.Length, transparent, config);
                 for (var part = 0; part < rendered.Count; part++)
                 {
                     var suffix = part == 0 ? "" : $"-{part + 1:D3}";
@@ -52,9 +54,9 @@ namespace Heimdall.Rendering
         // kneeboard pages, so even a single very long description cannot be clipped.
 
 
-        private static List<byte[]> Render(JsonElement summary, JsonElement items, int page, int total, bool transparent)
+        private static List<byte[]> Render(JsonElement summary, JsonElement items, int page, int total, bool transparent, HeimdallVisualConfig config)
         {
-            var typeface = PinnedFontCatalog.Bold;
+            var typeface = PinnedFontCatalog.BoldFor(config.Typography);
 
             var cards = items.EnumerateArray().Select(item => (
                 Key: item.GetProperty("key").GetString() ?? "",
@@ -62,7 +64,7 @@ namespace Heimdall.Rendering
                 Lines: Wrap(item.GetProperty("text").GetString() ?? "", typeface))).ToArray();
             var pages = LayoutCards(cards);
             return pages.Select((slices, part) =>
-                RenderPage(summary, typeface, slices, page, total, part, pages.Count, transparent)).ToList();
+                RenderPage(summary, typeface, slices, page, total, part, pages.Count, transparent, config.Kneeboard)).ToList();
         }
 
         private static List<List<(string Key, string Accent, string[] Lines, int X, int Y, int Height)>> LayoutCards(
@@ -117,9 +119,9 @@ namespace Heimdall.Rendering
         private static byte[] RenderPage(
             JsonElement summary, SKTypeface typeface,
             List<(string Key, string Accent, string[] Lines, int X, int Y, int Height)> slices,
-            int page, int total, int part, int pageCount, bool transparent)
+            int page, int total, int part, int pageCount, bool transparent, KneeboardVisualConfig kb)
         {
-            using var surface = SKSurface.Create(new SKImageInfo(1200, 1600)) ??
+            using var surface = SKSurface.Create(new SKImageInfo(kb.CanvasWidth, kb.CanvasHeight)) ??
                                 throw new InvalidDataException("Could not allocate kneeboard surface.");
             var canvas = surface.Canvas;
             canvas.Clear(transparent ? SKColors.Transparent : SKColor.Parse("#07111d"));
@@ -128,7 +130,7 @@ namespace Heimdall.Rendering
             Write(canvas, typeface, summary.GetProperty("title").GetString() ?? "", 96, 118, 38, "#f4f8fb");
             Write(canvas, typeface, summary.GetProperty("kicker").GetString() ?? "", 96, 154, 18, "#63d7ff");
             foreach (var slice in slices)
-                DrawCard(canvas, typeface, slice);
+                DrawCard(canvas, typeface, slice, kb);
             Write(canvas, typeface, "DCS-Common shared kneeboard renderer", 96, 1520, 18, "#88a3ba");
             var footer = pageCount == 1 ? $"{page} / {total}" : $"{page} / {total} (part {part + 1} / {pageCount})";
             Write(canvas, typeface, footer, 1104, 1520, 18, "#88a3ba", SKTextAlign.Right);
@@ -138,11 +140,11 @@ namespace Heimdall.Rendering
         }
 
         private static void DrawCard(SKCanvas canvas, SKTypeface typeface,
-            (string Key, string Accent, string[] Lines, int X, int Y, int Height) slice)
+            (string Key, string Accent, string[] Lines, int X, int Y, int Height) slice, KneeboardVisualConfig kb)
         {
             const int lineHeight = 28;
             var (x, topY, height) = (slice.X, slice.Y, slice.Height);
-            var (fill, stroke) = Accent(slice.Accent);
+            var (fill, stroke) = Accent(slice.Accent, kb);
             DrawBox(canvas, new SKRect(x, topY, x + 420, topY + height), 16, fill, stroke, 2);
             DrawBox(canvas, new SKRect(x + 16, topY + 14, x + 102, topY + height - 14),
                 12, "#07111d", stroke, 2);
@@ -174,17 +176,13 @@ namespace Heimdall.Rendering
             using var paint = new SKPaint { IsAntialias = true, Color = SKColor.Parse(color) };
             canvas.DrawText(value, x, textY, alignment, font, paint);
         }
-        private static (string Fill, string Stroke) Accent(string? name) => name switch
+        private static (string Fill, string Stroke) Accent(string? name, KneeboardVisualConfig kb)
         {
-            "cyan" => ("#15314e", "#46d8ff"),
-            "gold" => ("#3e2d12", "#ffc95c"),
-            "red" => ("#38131c", "#ff6b76"),
-            "blue" => ("#142b52", "#579dff"),
-            "orange" => ("#412511", "#ff9d45"),
-            "purple" => ("#301b46", "#bd7cff"),
-            "green" => ("#153526", "#5fda91"),
-            _ => ("#15314e", "#46d8ff")
-        };
+            var style = name is not null && kb.SummaryAccents.TryGetValue(name, out var found)
+                ? found
+                : kb.SummaryAccents["default"];
+            return (style.Fill, style.Stroke);
+        }
 
         private static string[] Wrap(string value, SKTypeface typeface)
         {
