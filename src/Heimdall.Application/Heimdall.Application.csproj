@@ -3,5 +3,6 @@
     <ProjectReference Include="../Heimdall.Domain/Heimdall.Domain.csproj"/>
     <EmbeddedResource Include="../../data/validation/*.json" LogicalName="Heimdall.Validation.%(Filename)%(Extension)" />
     <EmbeddedResource Include="HardwareDefaults/*.json" />
+    <EmbeddedResource Include="VisualConfig/*.json" />
   </ItemGroup>
 </Project>
