@@ -30,6 +30,26 @@ namespace Heimdall.Application.Games
         public string? Revision { get => _revision; set { if (State.Recovery.Length != 0) throw new InvalidOperationException(State.Recovery); _revision = value; RefreshNativeState(); } }
         /// <summary>Gets the context-owned engine exposed temporarily to native browser/editor adapters.</summary>
         public GameAssignmentSelection NativeSelection => SelectionEngine;
+        /// <summary>Gets the context-owned assignment selection engine.</summary>
+        public GameAssignmentSelection Selection => SelectionEngine;
+        /// <summary>Gets or sets whether a view refresh pass is currently suppressing user-change handlers.</summary>
+        public bool Refreshing { get; set; } = true;
+        /// <summary>Gets whether this workspace context has been disposed.</summary>
+        public bool Disposed => IsDisposed;
+        /// <summary>Gets whether an exclusive workspace operation is currently running.</summary>
+        public bool Busy => State.Operation is not null;
+        /// <summary>Gets whether live input testing is the active workspace activity.</summary>
+        public bool Testing => State.Activity == WorkspaceActivityKind.Test;
+        /// <summary>Gets whether controller identification is the active workspace activity.</summary>
+        public bool Identifying => State.Activity == WorkspaceActivityKind.Identify;
+        /// <summary>Gets whether hardware/input scanning is the active workspace activity.</summary>
+        public bool Scanning => State.Activity == WorkspaceActivityKind.Scan;
+        /// <summary>Gets the trimmed edited profile name from authoritative workspace state.</summary>
+        public string EditedName => State.EditedName.Trim();
+        /// <summary>Gets the authoritative assignment context projection.</summary>
+        public WorkspaceAssignmentContext AssignmentContext => Context;
+        /// <summary>Recomputes native workspace state through the shared notification owner.</summary>
+        public void NotifyChanged() => RefreshNativeState();
         /// <summary>Gets shared profile chrome from the authoritative context state.</summary>
         public GameWorkspaceChromeState Chrome => new(State.Open, State.Dirty,
             State.Dirty && State.Capabilities.Save.Enabled, State.Dirty && State.Capabilities.Discard.Enabled,

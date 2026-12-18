@@ -3,24 +3,20 @@ using Heimdall.Application.Games;
 using Heimdall.Application.Interfaces;
 using Heimdall.Domain.MultiSim;
 using Heimdall.EliteDangerous;
-using System.Windows.Threading;
 
 namespace Heimdall.App.Games.Elite
 {
     /// <summary>Provides ED session facts and typed artwork projections to the inherited workspace context.</summary>
     internal sealed class EliteWorkspaceContext(GameWorkspaceServices services, IReadOnlyList<WorkspaceHardware> hardware,
-        IWorkspaceScheduler? scheduler = null, IEliteWorkspaceServices? elite = null) : GameProfileWorkspaceContextBase(scheduler ?? new DispatcherWorkspaceScheduler(Dispatcher.CurrentDispatcher)),
+        IWorkspaceScheduler? scheduler = null, IEliteWorkspaceServices? elite = null) : GameProfileAppWorkspaceContextBase(services, scheduler),
         IEliteWorkspaceContext<EliteDangerousProfileBackend, EliteAssignmentRow>
     {
         #region BEGIN Public
-        internal GameWorkspaceServices Services => services;
         /// <inheritdoc/>
         public EliteDangerousProfileBackend Backend => Elite.Backend;
         /// <summary>Gets ED-only native services owned at the ED edge.</summary>
         internal IEliteWorkspaceServices Elite { get; } = elite ?? new EliteWorkspaceServices();
         internal IReadOnlyList<WorkspaceHardware> Hardware => hardware;
-        internal GameAssignmentSelection Selection => NativeSelection;
-        internal bool Refreshing { get; set; } = true;
         internal IReadOnlyList<SimCommand> Commands { get; set; } = [];
         /// <inheritdoc/>
         public IReadOnlyList<EliteAssignmentRow> Rows { get; set; } = [];
@@ -31,12 +27,6 @@ namespace Heimdall.App.Games.Elite
         internal SimCommand? Command => Commands.FirstOrDefault(command => command.Id == State.Selection.CommandId);
         internal string Section { get; set; } = "All";
         internal int Feature { get; set; }
-        internal string EditedName => State.EditedName.Trim();
-        internal bool Busy => State.Operation is not null;
-        internal bool Testing => State.Activity == WorkspaceActivityKind.Test;
-        internal bool Identifying => State.Activity == WorkspaceActivityKind.Identify;
-        internal WorkspaceAssignmentContext AssignmentContext => Context;
-        internal void NotifyChanged() => RefreshNativeState();
         /// <summary>Gets the drawing for one controller of the open document. The reviewed drawing list is fixed for this
         /// context, so the projection is re-read only when the native document or controller changes.</summary>
         internal WorkspaceHardware? CurrentDrawing(string deviceId) =>
@@ -68,9 +58,9 @@ namespace Heimdall.App.Games.Elite
             return workspace.Hardware.TryGetValue(id, out var pin) ? pin.Device.Name + " · " + token + suffix : token + suffix;
         }
         #endregion END Public
-        protected override bool SelectionReadOnly => services.Inventory is not null && State.Selection.ControllerId is { } id &&
+        protected override bool SelectionReadOnly => State.Selection.ControllerId is { } id &&
             CurrentDrawing(id)?.DeviceId.StartsWith("elite-system-", StringComparison.Ordinal) != true &&
-            !GameInputReadiness.Ready(Session?.HardwarePin(id), services.CurrentDevices);
+            IsSelectedControllerUnavailable;
         protected override NativeWorkspaceFacts ReadNativeFacts() => ProfileFacts(ProfileCapabilities(EditionAccess.Policy.HasPremium, true));
     }
 }
