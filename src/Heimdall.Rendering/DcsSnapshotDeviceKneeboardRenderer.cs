@@ -36,7 +36,7 @@ namespace Heimdall.Rendering
                     throw new InvalidDataException("Duplicate assignment slot for " + profile.SourceName);
                 ValidateAssignments(workspace, diagram, assigned);
                 var combined = DcsKneeboardDraftProjection.CreateCombined(workspace, diagram, assigned, workspace.Labels);
-                var rendered = DeviceKneeboardPages.Render(diagram, combined, visualConfig: visualConfig);
+                var rendered = DeviceKneeboardPages.Render(diagram, combined, visualConfig: visualConfig, deviceId: profile.DeviceId, moduleId: configuration.Module.DcsId);
                 for (var index = 0; index < rendered.Count; index++)
                 {
                     var suffix = index == 0 ? "" : "-" + (index + 1).ToString("D3", System.Globalization.CultureInfo.InvariantCulture);

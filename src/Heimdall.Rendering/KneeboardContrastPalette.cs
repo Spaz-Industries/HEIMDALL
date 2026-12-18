@@ -1,8 +1,9 @@
 using Heimdall.Application;
+using Heimdall.Application.VisualConfig;
 
 namespace Heimdall.Rendering
 {
-    /// <summary>Brightens low-contrast dark-cockpit callout and legend inks for VR and dark-theme kneeboards.</summary>
+    /// <summary>Applies dark-cockpit contrast brightening and per-control color overrides to kneeboard composites.</summary>
     internal static class KneeboardContrastPalette
     {
         private static readonly Dictionary<string, string> DarkCockpitMap = new(StringComparer.OrdinalIgnoreCase)
@@ -22,16 +23,47 @@ namespace Heimdall.Rendering
         internal static string Map(string color, bool darkCockpitContrast) =>
             darkCockpitContrast && DarkCockpitMap.TryGetValue(color, out var bright) ? bright : color;
 
-        internal static KneeboardComposite Apply(KneeboardComposite page, bool darkCockpitContrast)
+        internal static KneeboardComposite ApplyScoped(
+            KneeboardComposite page,
+            UiLayerDiagram diagram,
+            HeimdallVisualConfig config,
+            string? deviceId = null,
+            string? moduleId = null)
         {
-            if (!darkCockpitContrast) return page;
+            var effectiveDevice = deviceId ?? diagram.Device;
+            var defaultContrast = config.Kneeboard.DarkCockpitContrast;
+            var inputKeys = diagram.Controls
+                .GroupBy(c => c.Control, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.First().InputKey, StringComparer.Ordinal);
+
             var labels = page.Labels.ToDictionary(
                 pair => pair.Key,
-                pair => (IReadOnlyList<KneeboardLabelVariant>)pair.Value
-                    .Select(variant => variant with { Color = Map(variant.Color, true) }).ToArray(),
+                pair => ApplyControlVariants(pair.Key, pair.Value, inputKeys, config, effectiveDevice, moduleId, defaultContrast),
                 StringComparer.Ordinal);
-            var legend = page.Legend.Select(entry => entry with { Color = Map(entry.Color, true) }).ToArray();
+            var legend = defaultContrast
+                ? page.Legend.Select(entry => entry with { Color = Map(entry.Color, true) }).ToArray()
+                : page.Legend;
             return page with { Labels = labels, Legend = legend };
+        }
+
+        private static IReadOnlyList<KneeboardLabelVariant> ApplyControlVariants(
+            string controlId,
+            IReadOnlyList<KneeboardLabelVariant> variants,
+            Dictionary<string, string> inputKeys,
+            HeimdallVisualConfig config,
+            string? deviceId,
+            string? moduleId,
+            bool defaultContrast)
+        {
+            inputKeys.TryGetValue(controlId, out var inputKey);
+            var controlOverride = KneeboardReadabilityResolver.ResolveControl(config, controlId, inputKey, deviceId, moduleId);
+            var contrast = controlOverride.DarkCockpitContrast ?? defaultContrast;
+            if (controlOverride.Color is null && !contrast)
+                return variants;
+            return variants.Select(variant => variant with
+            {
+                Color = controlOverride.Color ?? Map(variant.Color, contrast)
+            }).ToArray();
         }
     }
 }

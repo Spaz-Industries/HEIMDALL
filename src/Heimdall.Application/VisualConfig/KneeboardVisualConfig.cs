@@ -23,5 +23,8 @@ namespace Heimdall.Application.VisualConfig
         float SplitLandscapeAspectRatio = 1.15f,
         float SplitTopBottomOverlap = 0.04f,
         float SplitLeftRightOverlap = 0.22f,
-        bool DarkCockpitContrast = false);
+        bool DarkCockpitContrast = false,
+        IReadOnlyDictionary<string, KneeboardReadabilityOverride>? DeviceOverrides = null,
+        IReadOnlyDictionary<string, ModuleKneeboardOverride>? ModuleOverrides = null,
+        IReadOnlyDictionary<string, ControlReadabilityOverride>? ControlOverrides = null);
 }
