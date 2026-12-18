@@ -4,23 +4,22 @@ namespace Heimdall.Application.VisualConfig
     public static class KneeboardReadabilityResolver
     {
         #region BEGIN Public
-        /// <summary>Resolves effective kneeboard layout and contrast settings in order: global &lt; device &lt; module &lt; module+device.</summary>
+        /// <summary>Resolves effective kneeboard layout and contrast settings in order: global &lt; module &lt; device &lt; module+device.</summary>
         public static HeimdallVisualConfig ResolveKneeboard(HeimdallVisualConfig config, string? deviceId = null, string? moduleId = null)
         {
             ArgumentNullException.ThrowIfNull(config);
             var kb = config.Kneeboard;
+            var hasModule = TryGet(kb.ModuleOverrides, moduleId, out var moduleOverride);
+            if (hasModule)
+                kb = ApplyModule(kb, moduleOverride);
             if (TryGet(kb.DeviceOverrides, deviceId, out var deviceOverride))
                 kb = ApplyDevice(kb, deviceOverride);
-            if (TryGet(kb.ModuleOverrides, moduleId, out var moduleOverride))
-            {
-                kb = ApplyModule(kb, moduleOverride);
-                if (TryGet(moduleOverride.Devices, deviceId, out var moduleDeviceOverride))
-                    kb = ApplyDevice(kb, moduleDeviceOverride);
-            }
+            if (hasModule && TryGet(moduleOverride.Devices, deviceId, out var moduleDeviceOverride))
+                kb = ApplyDevice(kb, moduleDeviceOverride);
             return ReferenceEquals(kb, config.Kneeboard) ? config : config with { Kneeboard = kb };
         }
 
-        /// <summary>Resolves effective per-control overrides in order: global &lt; device &lt; module &lt; module+device (controlId beats inputKey at each level).</summary>
+        /// <summary>Resolves effective per-control overrides in order: global &lt; module &lt; device &lt; module+device (controlId beats inputKey at each level).</summary>
         public static ControlReadabilityOverride ResolveControl(
             HeimdallVisualConfig config,
             string? controlId,
@@ -32,14 +31,13 @@ namespace Heimdall.Application.VisualConfig
             var kb = config.Kneeboard;
             var resolved = new ControlReadabilityOverride();
             resolved = MergeLayer(resolved, kb.ControlOverrides, controlId, inputKey);
+            var hasModule = TryGet(kb.ModuleOverrides, moduleId, out var moduleOverride);
+            if (hasModule)
+                resolved = MergeLayer(resolved, moduleOverride.Controls, controlId, inputKey);
             if (TryGet(kb.DeviceOverrides, deviceId, out var deviceOverride))
                 resolved = MergeLayer(resolved, deviceOverride.Controls, controlId, inputKey);
-            if (TryGet(kb.ModuleOverrides, moduleId, out var moduleOverride))
-            {
-                resolved = MergeLayer(resolved, moduleOverride.Controls, controlId, inputKey);
-                if (TryGet(moduleOverride.Devices, deviceId, out var moduleDeviceOverride))
-                    resolved = MergeLayer(resolved, moduleDeviceOverride.Controls, controlId, inputKey);
-            }
+            if (hasModule && TryGet(moduleOverride.Devices, deviceId, out var moduleDeviceOverride))
+                resolved = MergeLayer(resolved, moduleDeviceOverride.Controls, controlId, inputKey);
             return resolved;
         }
         #endregion END Public

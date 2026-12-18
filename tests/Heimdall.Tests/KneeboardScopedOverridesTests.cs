@@ -9,9 +9,9 @@ namespace Heimdall.Tests
     public sealed class KneeboardScopedOverridesTests
     {
         #region BEGIN Public
-        /// <summary>Kneeboard resolution cascades deterministically: global &lt; device &lt; module &lt; module+device.</summary>
+        /// <summary>Kneeboard resolution cascades deterministically: global &lt; module &lt; device &lt; module+device.</summary>
         [Fact]
-        public void ResolveKneeboard_cascades_global_device_module_and_module_device_overrides()
+        public void ResolveKneeboard_cascades_global_module_device_and_module_device_overrides()
         {
             var config = HeimdallVisualConfigLoader.ParseAndApplyOverride(HeimdallVisualConfigLoader.LoadBuiltIn(), """
                 {
@@ -22,12 +22,17 @@ namespace Heimdall.Tests
                       "viper-tqs": {
                         "SplitMode": "TopBottom",
                         "DarkCockpitContrast": true
+                      },
+                      "tm-tpr": {
+                        "SplitMode": "Single",
+                        "DarkCockpitContrast": false
                       }
                     },
                     "ModuleOverrides": {
                       "FA-18C_hornet": {
                         "SplitMode": "AutoSplit",
                         "SplitLeftRightOverlap": 0.30,
+                        "DarkCockpitContrast": true,
                         "Devices": {
                           "viper-tqs": {
                             "SplitMode": "Single",
@@ -50,19 +55,26 @@ namespace Heimdall.Tests
             Assert.Equal("TopBottom", tqsGlobal.Kneeboard.SplitMode);
             Assert.True(tqsGlobal.Kneeboard.DarkCockpitContrast);
 
-            // Module override for another device inherits module SplitMode + overlap
+            // Module override for another device without a device override inherits module SplitMode + overlap
             var hornetOther = KneeboardReadabilityResolver.ResolveKneeboard(config, deviceId: "winctrl-pto2", moduleId: "fa-18c_hornet");
             Assert.Equal("AutoSplit", hornetOther.Kneeboard.SplitMode);
             Assert.Equal(0.30f, hornetOther.Kneeboard.SplitLeftRightOverlap);
+            Assert.True(hornetOther.Kneeboard.DarkCockpitContrast);
 
-            // Most specific module+device override wins over both device and module
+            // Global device override beats module default (e.g. tm-tpr stays Single even in an AutoSplit module)
+            var hornetTpr = KneeboardReadabilityResolver.ResolveKneeboard(config, deviceId: "tm-tpr", moduleId: "FA-18C_hornet");
+            Assert.Equal("Single", hornetTpr.Kneeboard.SplitMode);
+            Assert.False(hornetTpr.Kneeboard.DarkCockpitContrast);
+            Assert.Equal(0.30f, hornetTpr.Kneeboard.SplitLeftRightOverlap);
+
+            // Most specific module+device override wins over both module and global device
             var hornetTqs = KneeboardReadabilityResolver.ResolveKneeboard(config, deviceId: "viper-tqs", moduleId: "FA-18C_hornet");
             Assert.Equal("Single", hornetTqs.Kneeboard.SplitMode);
             Assert.False(hornetTqs.Kneeboard.DarkCockpitContrast);
             Assert.Equal(0.30f, hornetTqs.Kneeboard.SplitLeftRightOverlap);
         }
 
-        /// <summary>Control resolution cascades global &lt; device &lt; module &lt; module+device with controlId taking precedence over inputKey.</summary>
+        /// <summary>Control resolution cascades global &lt; module &lt; device &lt; module+device with controlId taking precedence over inputKey.</summary>
         [Fact]
         public void ResolveControl_cascades_all_four_scopes_and_prefers_controlId_over_inputKey()
         {

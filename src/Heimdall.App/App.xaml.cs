@@ -64,7 +64,10 @@ namespace Heimdall.App
             var userFolder = releaseSmoke ? Path.GetFullPath(e.Args[1]) : profile.DataDirectory;
             EditionAccess.Load();
             var visualConfigStore = new FileVisualConfigStore(userFolder);
-            var visualConfigProvider = new HeimdallVisualConfigProvider(visualConfigStore.Load());
+            var visualConfigProvider = new HeimdallVisualConfigProvider();
+            _ = visualConfigStore.Load();
+            if (visualConfigStore.LastError is null && visualConfigStore.ReadOverrideJson() is { } savedVisualOverride)
+                visualConfigProvider.ApplyOverrideJson(savedVisualOverride);
             HeimdallVisualConfigLoader.SetActiveProvider(visualConfigProvider);
             AppearanceManager.Configure(new FileAppearanceStore(userFolder), visualConfigProvider, visualConfigStore);
             var recovery = new UserDataRecoveryService(userFolder, ApplicationVersion.Label);

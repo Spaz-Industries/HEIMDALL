@@ -94,24 +94,26 @@ namespace Heimdall.App.Features.Kneeboards
                     var diagram = workspace.Diagrams.Single(x =>
                         DcsKneeboardPageLocator.PageKeyForProfile(workspace, x.ProfileId) == page.StableKey);
                     var combined = DcsKneeboardDraftProjection.CreateCombined(workspace, diagram, workspace.Assignments, workspace.Labels);
-                    if (diagram.GenericCapabilities is null && diagram.CustomMapping is null)
-                        bytes = CompositeKneeboardRenderer.Render(diagram, combined, "", AppearanceManager.HasBackground(this), AppearanceManager.ArtworkOpacityFor(this));
-                    else
+                    var deviceId = workspace.Configuration.Profiles.FirstOrDefault(x => x.Id == diagram.ProfileId)?.DeviceId ?? diagram.Device;
+                    var generated = DeviceKneeboardPages.Render(
+                        diagram, combined,
+                        transparent: AppearanceManager.HasBackground(this),
+                        artworkOpacity: AppearanceManager.ArtworkOpacityFor(this),
+                        visualConfig: AppearanceManager.VisualConfig,
+                        deviceId: deviceId,
+                        moduleId: workspace.Configuration.Module.DcsId);
+                    var choices = Enumerable.Range(1, generated.Count).Select(x => "Page " + x).ToArray();
+                    if (!(GenericPageChoice.ItemsSource as string[] ?? []).SequenceEqual(choices, StringComparer.Ordinal))
                     {
-                        var generated = DeviceKneeboardPages.Render(diagram, combined, transparent: AppearanceManager.HasBackground(this), artworkOpacity: AppearanceManager.ArtworkOpacityFor(this));
-                        var choices = Enumerable.Range(1, generated.Count).Select(x => "Page " + x).ToArray();
-                        if (!(GenericPageChoice.ItemsSource as string[] ?? []).SequenceEqual(choices, StringComparer.Ordinal))
-                        {
-                            _updating = true;
-                            GenericPageChoice.ItemsSource = choices;
-                            GenericPageChoice.SelectedIndex = 0;
-                            _updating = false;
-                        }
-                        GenericPageChoice.IsEnabled = generated.Count > 1;
-                        var selected = Math.Max(0, GenericPageChoice.SelectedIndex);
-                        bytes = generated[selected];
-                        path = path[..^4] + (selected == 0 ? "" : "-" + (selected + 1).ToString("D3", CultureInfo.InvariantCulture)) + ".png";
+                        _updating = true;
+                        GenericPageChoice.ItemsSource = choices;
+                        GenericPageChoice.SelectedIndex = 0;
+                        _updating = false;
                     }
+                    GenericPageChoice.IsEnabled = generated.Count > 1;
+                    var selected = Math.Clamp(GenericPageChoice.SelectedIndex, 0, generated.Count - 1);
+                    bytes = generated[selected];
+                    path = path[..^4] + (selected == 0 ? "" : "-" + (selected + 1).ToString("D3", CultureInfo.InvariantCulture)) + ".png";
                 }
                 else if (page.Kind == KneeboardPageKind.Summary)
                 {

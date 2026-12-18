@@ -153,11 +153,12 @@ namespace Heimdall.App
         {
             double? previousOpacity = null;
             bool? previousBackground = null;
+            HeimdallVisualConfig? previousVisualConfig = null;
             void Refresh()
             {
-                var opacity = ArtworkOpacityFor(surface); var background = HasBackground(surface);
-                if (previousOpacity == opacity && previousBackground == background) return;
-                previousOpacity = opacity; previousBackground = background; redraw();
+                var opacity = ArtworkOpacityFor(surface); var background = HasBackground(surface); var visualConfig = VisualConfig;
+                if (previousOpacity == opacity && previousBackground == background && ReferenceEquals(previousVisualConfig, visualConfig)) return;
+                previousOpacity = opacity; previousBackground = background; previousVisualConfig = visualConfig; redraw();
             }
             EventHandler handler = (_, _) => Refresh();
             surface.Loaded += (_, _) => { Changed -= handler; Changed += handler; previousOpacity = null; Refresh(); };

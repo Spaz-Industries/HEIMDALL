@@ -13,7 +13,7 @@
     <StackPanel Grid.Row="0" Margin="0,0,0,14">
       <TextBlock FontSize="20" FontWeight="SemiBold" Text="Kneeboard Readability Overrides"/>
       <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"
-                 Text="Cascade precedence: Global → Device → Module → Module + Device → Control. Blank fields inherit from the parent level."/>
+                 Text="Cascade precedence: Global → Module → Device → Module + Device → Control. Blank fields inherit from the parent level."/>
     </StackPanel>
 
     <Grid Grid.Row="1">
