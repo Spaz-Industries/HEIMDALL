@@ -43,7 +43,7 @@ namespace Heimdall.App.Smoke
                 if (oldCommand.CanExecute(null))
                     throw new InvalidOperationException("The inactive feature command was not detached.");
                 AssertActions(bar, "New page", "Add missing device pages", "Generate Summary",
-                    "Stage page", "Preview draft", "Remove page", "Save to database", "Discard draft");
+                    "Stage page", "Preview draft", "Remove page", "Module kneeboard readability…", "Save to database", "Discard draft");
                 Click(bar, "New page");
                 var pages = (UserControl)((ContentControl)window.FindName("FeatureContent")!).Content;
                 if (((TextBox)pages.FindName("PageFile")!).Text != "overview")
