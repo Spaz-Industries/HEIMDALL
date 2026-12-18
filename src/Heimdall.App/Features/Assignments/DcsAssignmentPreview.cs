@@ -35,11 +35,15 @@ namespace Heimdall.App.Features.Assignments
                     WindowStartupLocation = WindowStartupLocation.CenterOwner,
                     Content = new ScrollViewer { Content = pages }
                 };
+                var working = state.Context.Working;
+                var deviceId = working.Configuration.Profiles.FirstOrDefault(x => x.Id == diagram.ProfileId)?.DeviceId ?? diagram.Device;
+                var moduleId = working.Configuration.Module.DcsId;
                 void Redraw()
                 {
                     pages.Children.Clear();
                     var images = DeviceKneeboardPages.Render(diagram, page, "HEIMDALL · current draft preview",
-                        AppearanceManager.HasBackground(view), AppearanceManager.ArtworkOpacityFor(view));
+                        AppearanceManager.HasBackground(view), AppearanceManager.ArtworkOpacityFor(view),
+                        AppearanceManager.VisualConfig, deviceId, moduleId);
                     foreach (var png in images)
                     {
                         using var stream = new MemoryStream(png);

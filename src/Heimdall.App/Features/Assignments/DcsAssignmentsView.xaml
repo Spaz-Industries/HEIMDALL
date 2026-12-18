@@ -51,6 +51,8 @@
                     <TextBox x:Name="GenericControlName" Style="{StaticResource AppTextBox}"/>
                 </DockPanel>
                 <TextBlock x:Name="InspectorDetails" TextWrapping="Wrap" Margin="0,4,0,0" Opacity="0.8"/>
+                <Button Content="Kneeboard readability for this control…" Click="ControlKneeboardReadabilityClicked"
+                        HorizontalAlignment="Left" Margin="0,8,0,0" Style="{StaticResource ActionButton}"/>
       </StackPanel></ScrollViewer>
      </Expander>
                 <pres:ActionBar IsFeatureActions="True" Visibility="Collapsed" Margin="0,8,0,0">

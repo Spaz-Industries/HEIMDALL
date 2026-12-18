@@ -1,0 +1,108 @@
+<Window x:Class="Heimdall.App.KneeboardReadabilityOverridesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Kneeboard readability overrides" Width="760" Height="560" MinWidth="680" MinHeight="500"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource PrimaryTextBrush}">
+  <Grid Margin="20">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <StackPanel Grid.Row="0" Margin="0,0,0,14">
+      <TextBlock FontSize="20" FontWeight="SemiBold" Text="Kneeboard Readability Overrides"/>
+      <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"
+                 Text="Cascade precedence: Global → Module → Device → Module + Device → Control. Blank fields inherit from the parent level."/>
+    </StackPanel>
+
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="300"/>
+        <ColumnDefinition Width="16"/>
+        <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
+
+      <DockPanel Grid.Column="0">
+        <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" Text="Active overrides" Margin="0,0,0,6"/>
+        <Button DockPanel.Dock="Bottom" x:Name="RemoveButton" Content="Remove selected" Click="RemoveClicked"
+                HorizontalAlignment="Left" Padding="12,4" Margin="0,8,0,0" IsEnabled="False"
+                AutomationProperties.Name="Remove selected kneeboard override"/>
+        <ListBox x:Name="OverrideList" DisplayMemberPath="Display" SelectionChanged="OverrideSelected"
+                 Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                 Foreground="{DynamicResource PrimaryTextBrush}"
+                 AutomationProperties.Name="Active kneeboard overrides"/>
+      </DockPanel>
+
+      <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+          <TextBlock FontWeight="SemiBold" Text="Override scope"/>
+          <ComboBox Style="{StaticResource AppComboBox}" x:Name="ScopeChoice" Margin="0,4,0,10"
+                    SelectionChanged="ScopeChanged" AutomationProperties.Name="Override scope">
+            <ComboBoxItem Content="Global Device" Tag="Device"/>
+            <ComboBoxItem Content="Module" Tag="Module"/>
+            <ComboBoxItem Content="Module + Device" Tag="ModuleDevice"/>
+            <ComboBoxItem Content="Specific Control (Global / Device / Module)" Tag="Control"/>
+          </ComboBox>
+
+          <TextBlock x:Name="ModuleLabel" FontWeight="SemiBold" Text="Module ID (e.g. FA-18C_hornet, F-14, A-4E-C)"/>
+          <TextBox x:Name="ModuleBox" Margin="0,4,0,10" Padding="6,4" AutomationProperties.Name="Module ID"/>
+
+          <TextBlock x:Name="DeviceLabel" FontWeight="SemiBold" Text="Device ID (e.g. viper-tqs, tm-mfd, winctrl-pto2)"/>
+          <TextBox x:Name="DeviceBox" Margin="0,4,0,10" Padding="6,4" AutomationProperties.Name="Device ID"/>
+
+          <StackPanel x:Name="KneeboardFieldsPanel">
+            <TextBlock FontWeight="SemiBold" Text="Split layout"/>
+            <ComboBox Style="{StaticResource AppComboBox}" x:Name="SplitChoice" Margin="0,4,0,10"
+                      AutomationProperties.Name="Scoped split layout">
+              <ComboBoxItem Content="Inherit" Tag=""/>
+              <ComboBoxItem Content="Single page" Tag="Single"/>
+              <ComboBoxItem Content="Auto-split (~2x zoom)" Tag="AutoSplit"/>
+              <ComboBoxItem Content="Top / Bottom split" Tag="TopBottom"/>
+              <ComboBoxItem Content="Left / Right split" Tag="LeftRight"/>
+            </ComboBox>
+          </StackPanel>
+
+          <StackPanel x:Name="ControlFieldsPanel" Visibility="Collapsed">
+            <TextBlock FontWeight="SemiBold" Text="Control ID or DCS input key (e.g. btn1, JOY_BTN27)"/>
+            <TextBox x:Name="ControlKeyBox" Margin="0,4,0,10" Padding="6,4" AutomationProperties.Name="Control ID or input key"/>
+            <Grid Margin="0,0,0,10">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <StackPanel Grid.Column="0">
+                <TextBlock FontWeight="SemiBold" Text="Font size (6–72, optional)"/>
+                <TextBox x:Name="FontSizeBox" Margin="0,4,0,0" Padding="6,4" AutomationProperties.Name="Control font size"/>
+              </StackPanel>
+              <StackPanel Grid.Column="2">
+                <TextBlock FontWeight="SemiBold" Text="Min font size (6–72, optional)"/>
+                <TextBox x:Name="MinFontSizeBox" Margin="0,4,0,0" Padding="6,4" AutomationProperties.Name="Control minimum font size"/>
+              </StackPanel>
+            </Grid>
+            <TextBlock FontWeight="SemiBold" Text="Explicit text color (#RRGGBB, optional)"/>
+            <TextBox x:Name="ColorBox" Margin="0,4,0,10" Padding="6,4" AutomationProperties.Name="Control color"/>
+          </StackPanel>
+
+          <TextBlock FontWeight="SemiBold" Text="High-contrast dark cockpit ink"/>
+          <ComboBox Style="{StaticResource AppComboBox}" x:Name="ContrastChoice" Margin="0,4,0,14"
+                    AutomationProperties.Name="Scoped dark cockpit contrast">
+            <ComboBoxItem Content="Inherit" Tag=""/>
+            <ComboBoxItem Content="On (brighter dark-cockpit ink)" Tag="true"/>
+            <ComboBoxItem Content="Off (standard ink)" Tag="false"/>
+          </ComboBox>
+
+          <StackPanel Orientation="Horizontal">
+            <Button Content="Save override" Click="SaveClicked" Padding="14,5" Margin="0,0,10,0"
+                    AutomationProperties.Name="Save kneeboard override"/>
+            <Button Content="Close" Click="CloseClicked" Padding="14,5" IsCancel="True"/>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+
+    <TextBlock Grid.Row="2" x:Name="StatusText" Margin="0,12,0,0" TextWrapping="Wrap"
+               Foreground="{DynamicResource SecondaryTextBrush}" AutomationProperties.LiveSetting="Polite"/>
+  </Grid>
+</Window>

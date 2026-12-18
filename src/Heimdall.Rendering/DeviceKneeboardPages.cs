@@ -1,4 +1,5 @@
 using Heimdall.Application;
+using Heimdall.Application.VisualConfig;
 
 namespace Heimdall.Rendering
 {
@@ -11,21 +12,21 @@ namespace Heimdall.Rendering
         /// <param name="page">Current combined labels and modifier legend.</param>
         /// <param name="footer">Optional draft attribution.</param>
         /// <returns>Artwork page followed by paginated unmapped inputs, or existing generic/bundled pages.</returns>
-        public static IReadOnlyList<byte[]> Render(UiLayerDiagram diagram, KneeboardComposite page, string footer = "", bool transparent = false, double artworkOpacity = 1)
+        public static IReadOnlyList<byte[]> Render(UiLayerDiagram diagram, KneeboardComposite page, string footer = "", bool transparent = false, double artworkOpacity = 1, HeimdallVisualConfig? visualConfig = null, string? deviceId = null, string? moduleId = null)
         {
             GenericHardwareLayout.Validate(diagram);
             if (diagram.CustomMapping is not { } revision)
-                return diagram.GenericCapabilities is null ? [CompositeKneeboardRenderer.Render(diagram, page, footer, transparent, artworkOpacity)]
-                    : GenericKneeboardRenderer.RenderPages(diagram, page, footer, transparent: transparent);
+                return diagram.GenericCapabilities is null ? CompositeKneeboardRenderer.RenderPages(diagram, page, footer, transparent, artworkOpacity, visualConfig, deviceId, moduleId)
+                    : GenericKneeboardRenderer.RenderPages(diagram, page, footer, transparent: transparent, visualConfig: visualConfig);
             UserMappingImageVerifier.Validate(revision);
-            var result = new List<byte[]> { CompositeKneeboardRenderer.Render(diagram, page, footer, transparent, artworkOpacity) };
+            var result = new List<byte[]>(CompositeKneeboardRenderer.RenderPages(diagram, page, footer, transparent, artworkOpacity, visualConfig, deviceId, moduleId));
             var missing = revision.Definition.Capabilities.DcsKeys.Except(revision.MappedInputs, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
             if (missing.Count > 0)
             {
                 var labels = diagram.Controls.GroupBy(x => x.InputKey, StringComparer.Ordinal)
                     .ToDictionary(x => x.Key, x => x.OrderBy(y => y.Control.EndsWith("-shifted", StringComparison.Ordinal)).First().Label, StringComparer.Ordinal);
                 var generic = GenericHardwareLayout.Create(revision.Definition, labels).Diagram;
-                result.AddRange(GenericKneeboardRenderer.RenderPages(generic, page, footer, missing, transparent));
+                result.AddRange(GenericKneeboardRenderer.RenderPages(generic, page, footer, missing, transparent, visualConfig));
             }
             return result;
         }

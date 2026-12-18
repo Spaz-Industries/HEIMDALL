@@ -145,6 +145,14 @@ namespace Heimdall.App.Features.Pages
             catch (Exception ex) { StatusText.Text = ex.Message; }
         }
 
+        private void ModuleReadabilityClicked(object sender, RoutedEventArgs e)
+        {
+            var moduleId = _context?.Working?.Configuration.Module.DcsId;
+            if (string.IsNullOrWhiteSpace(moduleId)) return;
+            new KneeboardReadabilityOverridesWindow("Module", moduleId: moduleId) { Owner = Window.GetWindow(this) }.ShowDialog();
+            StatusText.Text = "Module kneeboard readability overrides updated.";
+        }
+
         private DcsModuleKneeboardPageSettings ReadSettings()
         {
             if (!int.TryParse(PageOrder.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var order))
@@ -473,8 +481,11 @@ namespace Heimdall.App.Features.Pages
                     else
                     {
                         var diagram = updated.Diagrams.Single(x => x.ProfileId == settings.ProfileId);
-                        images = [CompositeKneeboardRenderer.Render(diagram,
-                            DcsKneeboardDraftProjection.CreateCombined(updated, diagram, updated.Assignments, updated.Labels), "", AppearanceManager.HasBackground(preview), AppearanceManager.ArtworkOpacityFor(preview))];
+                        var deviceId = updated.Configuration.Profiles.FirstOrDefault(x => x.Id == diagram.ProfileId)?.DeviceId ?? diagram.Device;
+                        images = DeviceKneeboardPages.Render(diagram,
+                            DcsKneeboardDraftProjection.CreateCombined(updated, diagram, updated.Assignments, updated.Labels),
+                            "", AppearanceManager.HasBackground(preview), AppearanceManager.ArtworkOpacityFor(preview),
+                            AppearanceManager.VisualConfig, deviceId, updated.Configuration.Module.DcsId).ToArray();
                     }
                     foreach (var png in images)
                     {

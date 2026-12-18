@@ -1,3 +1,5 @@
+using Heimdall.Application.VisualConfig;
+
 namespace Heimdall.Application
 {
     /// <summary>Shares functional colors between assignment callouts, live feedback and modifier legends.</summary>
@@ -19,11 +21,9 @@ namespace Heimdall.Application
         /// <summary>Additional dimming for unassigned editor hints; exports contain no such hints.</summary>
         public const double UnassignedOpacity = 0.55;
         /// <summary>Ordered aircraft shift colors, shared by projections, legends and live feedback.</summary>
-        public static IReadOnlyList<string> ModuleShifts { get; } = Array.AsReadOnly(new[]
-            { "#dc2626", "#ea580c", "#c026d3", "#16a34a", "#9333ea" });
+        public static IReadOnlyList<string> ModuleShifts => HeimdallVisualConfigLoader.LoadBuiltIn().Callouts.ModuleShifts;
         /// <summary>Ordered UI Layer shift colors, shared by projections, legends and live feedback.</summary>
-        public static IReadOnlyList<string> UiShifts { get; } = Array.AsReadOnly(new[]
-            { "#7c3aed", "#be185d", "#0f766e" });
+        public static IReadOnlyList<string> UiShifts => HeimdallVisualConfigLoader.LoadBuiltIn().Callouts.UiShifts;
         /// <summary>Resolves live/editor ink while preserving the shared color of UI and shifted variants.</summary>
         public static string Resolve(AssignmentLayer layer, string chord, string variantColor)
         {

@@ -1,3 +1,5 @@
+using Heimdall.Application.VisualConfig;
+
 namespace Heimdall.Application
 {
     /// <summary>Defines the Free DCS access and authenticated Premium/Owner feature entitlements.</summary>
@@ -29,7 +31,8 @@ namespace Heimdall.Application
         /// <summary>Gets a non-sensitive edition label for settings and release evidence.</summary>
         public string Label => IsOwner ? "Owner — all features unlocked" : IsPremium ? "Premium Edition — all supported simulators and features" : "Free Edition — DCS World; Premium availability and pricing TBA";
         /// <summary>Gets the fixed Free Edition theme without rewriting saved user preferences.</summary>
-        public AppearanceTheme EffectiveTheme(AppearanceTheme saved) => HasPremium ? saved : AppearanceTheme.NavyAmber;
+        public AppearanceTheme EffectiveTheme(AppearanceTheme saved) =>
+            HasPremium ? saved : Enum.Parse<AppearanceTheme>(HeimdallVisualConfigLoader.LoadBuiltIn().UiAppearance.FreeEditionTheme);
         /// <summary>Allows only explicitly reviewed Thrustmaster catalog identities in Free.</summary>
         public bool AllowsHardware(string hardwareId) => HasPremium || FreeHardware.Contains(hardwareId);
         /// <summary>Accepts native HID Thrustmaster vendor evidence, never a user-editable device name.</summary>

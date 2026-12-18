@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Heimdall.Application;
+using Heimdall.Application.VisualConfig;
 using Heimdall.Domain;
 
 namespace Heimdall.Rendering
@@ -11,7 +12,7 @@ namespace Heimdall.Rendering
         /// <summary>Projects one combined PNG per profile without using imported PNGs or a repository checkout.</summary>
         /// <param name="workspace">Frozen, validated editor workspace.</param>
         /// <returns>Package-relative device PNG paths and bytes in ordinal path order.</returns>
-        public static IReadOnlyDictionary<string, byte[]> Generate(DcsEditorWorkspaceSnapshot workspace)
+        public static IReadOnlyDictionary<string, byte[]> Generate(DcsEditorWorkspaceSnapshot workspace, HeimdallVisualConfig? visualConfig = null)
         {
             ArgumentNullException.ThrowIfNull(workspace);
             var configuration = workspace.Configuration;
@@ -35,7 +36,7 @@ namespace Heimdall.Rendering
                     throw new InvalidDataException("Duplicate assignment slot for " + profile.SourceName);
                 ValidateAssignments(workspace, diagram, assigned);
                 var combined = DcsKneeboardDraftProjection.CreateCombined(workspace, diagram, assigned, workspace.Labels);
-                var rendered = DeviceKneeboardPages.Render(diagram, combined);
+                var rendered = DeviceKneeboardPages.Render(diagram, combined, visualConfig: visualConfig, deviceId: profile.DeviceId, moduleId: configuration.Module.DcsId);
                 for (var index = 0; index < rendered.Count; index++)
                 {
                     var suffix = index == 0 ? "" : "-" + (index + 1).ToString("D3", System.Globalization.CultureInfo.InvariantCulture);
