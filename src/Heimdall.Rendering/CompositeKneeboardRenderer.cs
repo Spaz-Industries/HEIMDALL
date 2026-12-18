@@ -4,6 +4,7 @@ using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using Heimdall.Application;
+using Heimdall.Application.VisualConfig;
 using SkiaSharp;
 
 namespace Heimdall.Rendering
@@ -18,24 +19,27 @@ namespace Heimdall.Rendering
         /// <param name="footer">Preview footer, or empty when exporting an authored page.</param>
         /// <returns>The complete rendered PNG.</returns>
         public static byte[] Render(UiLayerDiagram diagram, KneeboardComposite page,
-                                    string footer = "HEIMDALL • current draft preview", bool transparent = false, double artworkOpacity = 1)
+                                    string footer = "HEIMDALL • current draft preview", bool transparent = false, double artworkOpacity = 1,
+                                    HeimdallVisualConfig? visualConfig = null)
         {
             ArgumentNullException.ThrowIfNull(diagram);
             ArgumentNullException.ThrowIfNull(page);
+            var config = visualConfig ?? HeimdallVisualConfigLoader.LoadBuiltIn();
+            var kb = config.Kneeboard;
             if (diagram.GenericCapabilities is not null && diagram.CustomMapping is null)
-                return GenericKneeboardRenderer.RenderPages(diagram, page, footer, transparent: transparent)[0];
+                return GenericKneeboardRenderer.RenderPages(diagram, page, footer, transparent: transparent, visualConfig: config)[0];
             diagram = DeviceArtworkProjection.Create(diagram);
-            ValidateGlyphs(page, footer);
+            ValidateGlyphs(page, footer, config.Typography);
             var device = CanonicalSvgRenderer.RenderCompleteScaled(
                 PreviewArtwork.Prepare(GraphicWithoutDynamicText(diagram.DrawingUnlinked ? EmptyDrawing(diagram) : diagram.Svg), artworkOpacity), diagram.Width, diagram.Height,
                 Math.Min(2, (int)Math.Floor(4096 / Math.Max(diagram.Width, diagram.Height))));
             using var deviceImage = RasterImageDecoder.Decode(device, "Could not decode the authored device image.");
-            using var surface = SKSurface.Create(new SKImageInfo(1200, 1600)) ??
+            using var surface = SKSurface.Create(new SKImageInfo(kb.CanvasWidth, kb.CanvasHeight)) ??
                                 throw new InvalidDataException("Could not allocate kneeboard surface.");
             var canvas = surface.Canvas;
-            canvas.Clear(transparent ? SKColors.Transparent : SKColor.Parse("#06101d"));
+            canvas.Clear(transparent ? SKColors.Transparent : SKColor.Parse(kb.BackgroundColor));
             using (var stripe = new SKPaint { Color = SKColor.Parse("#46d8ff") })
-                canvas.DrawRect(0, 0, 1200, 16, stripe);
+                canvas.DrawRect(0, 0, kb.CanvasWidth, 16, stripe);
             var height = page.Legend.Count > 0 ? 1170 : 1350;
             var scale = Math.Min(1130f / deviceImage.Width, height / (float)deviceImage.Height);
             var width = deviceImage.Width * scale;
@@ -43,12 +47,12 @@ namespace Heimdall.Rendering
             var bounds = new SKRect(35 + (1130 - width) / 2, 155 + (height - fittedHeight) / 2,
                                     35 + (1130 + width) / 2, 155 + (height + fittedHeight) / 2);
             canvas.DrawImage(deviceImage, bounds, new SKSamplingOptions(SKFilterMode.Linear));
-            PaintLegend(canvas, page.Legend);
-            PaintPageText(canvas, page, footer);
+            PaintLegend(canvas, page.Legend, kb);
+            PaintPageText(canvas, page, footer, config);
             canvas.Save();
             canvas.Translate(bounds.Left, bounds.Top);
             canvas.Scale(bounds.Width / (float)diagram.Width, bounds.Height / (float)diagram.Height);
-            PaintLabels(canvas, BuildDeviceSvg(diagram, page), page);
+            PaintLabels(canvas, BuildDeviceSvg(diagram, page, config), page, config.Typography);
             canvas.Restore();
             using var image = surface.Snapshot();
             using var png = image.Encode(SKEncodedImageFormat.Png, 100);
@@ -58,43 +62,50 @@ namespace Heimdall.Rendering
         /// <param name="diagram">Stored draw.io-generated device SVG.</param>
         /// <param name="page">Current combined labels and legend.</param>
         /// <param name="footer">Preview footer, or empty to retain only the authored SVG footer.</param>
+        /// <param name="visualConfig">Optional visual configuration override; defaults to built-in config.</param>
         /// <returns>One complete SVG page with device image and modifier legend.</returns>
         public static string BuildPageSvg(UiLayerDiagram diagram, KneeboardComposite page,
-                                          string footer = "HEIMDALL • current draft preview")
+                                          string footer = "HEIMDALL • current draft preview",
+                                          HeimdallVisualConfig? visualConfig = null)
         {
             ArgumentNullException.ThrowIfNull(diagram);
             ArgumentNullException.ThrowIfNull(page);
+            var config = visualConfig ?? HeimdallVisualConfigLoader.LoadBuiltIn();
+            var kb = config.Kneeboard;
+            var typo = config.Typography;
             if (diagram.GenericCapabilities is not null && diagram.CustomMapping is null)
-                return GenericKneeboardRenderer.BuildPages(diagram, page, footer)[0];
+                return GenericKneeboardRenderer.BuildPages(diagram, page, footer, visualConfig: config)[0];
             diagram = DeviceArtworkProjection.Create(diagram);
-            var device = BuildDeviceSvg(diagram, page);
+            var device = BuildDeviceSvg(diagram, page, config);
             var png = CanonicalSvgRenderer.RenderCompleteScaled(
                 device, diagram.Width, diagram.Height,
                 Math.Min(2, (int)Math.Floor(4096 / Math.Max(diagram.Width, diagram.Height))));
             var encoded = Convert.ToBase64String(png);
-            var legend = BuildLegend(page.Legend);
+            var legend = BuildLegend(page.Legend, config);
             var hardwareHeight = page.Legend.Count > 0 ? 1170 : 1350;
             return $"""
-             <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1600" viewBox="0 0 1200 1600">
+             <svg xmlns="http://www.w3.org/2000/svg" width="{kb.CanvasWidth}" height="{kb.CanvasHeight}" viewBox="0 0 {kb.CanvasWidth} {kb.CanvasHeight}">
                <desc>Current HEIMDALL device kneeboard: {Escape(diagram.Title)}</desc>
-               <rect width="1200" height="1600" fill="#06101d"/>
-               <rect width="1200" height="16" fill="#46d8ff"/>
-               <text x="54" y="80" font-family="Arial,sans-serif" font-size="44" font-weight="700" fill="#f5f9ff">{Escape(page.Title)}</text>
-               <text x="56" y="126" font-family="Arial,sans-serif" font-size="20" font-weight="700" fill="#ffc95c">{Escape(page.Kicker)}</text>
+               <rect width="{kb.CanvasWidth}" height="{kb.CanvasHeight}" fill="{Escape(kb.BackgroundColor)}"/>
+               <rect width="{kb.CanvasWidth}" height="16" fill="#46d8ff"/>
+               <text x="54" y="80" font-family="Arial,sans-serif" font-size="{typo.KneeboardTitleSize.ToString(CultureInfo.InvariantCulture)}" font-weight="700" fill="{Escape(kb.TitleColor)}">{Escape(page.Title)}</text>
+               <text x="56" y="126" font-family="Arial,sans-serif" font-size="{typo.KneeboardKickerSize.ToString(CultureInfo.InvariantCulture)}" font-weight="700" fill="{Escape(kb.KickerColor)}">{Escape(page.Kicker)}</text>
                <image href="data:image/png;base64,{encoded}" x="35" y="155" width="1130" height="{hardwareHeight}" preserveAspectRatio="xMidYMid meet"/>
              {legend}
-              {(footer.Length == 0 ? "" : $"<text x=\"54\" y=\"1570\" font-family=\"Arial,sans-serif\" font-size=\"18\" fill=\"#8ea5bd\">{Escape(footer)}</text>")}
+              {(footer.Length == 0 ? "" : $"<text x=\"54\" y=\"1570\" font-family=\"Arial,sans-serif\" font-size=\"{typo.KneeboardFooterSize.ToString(CultureInfo.InvariantCulture)}\" fill=\"{Escape(kb.FooterColor)}\">{Escape(footer)}</text>")}
              </svg>
              """;
         }
         /// <summary>Substitutes every staged callout variant into the authored hardware SVG.</summary>
         /// <param name="diagram">Stored draw.io-generated device SVG.</param>
         /// <param name="page">Combined device labels.</param>
+        /// <param name="visualConfig">Optional visual configuration override; defaults to built-in config.</param>
         /// <returns>Hardware SVG with current colored labels.</returns>
-        public static string BuildDeviceSvg(UiLayerDiagram diagram, KneeboardComposite page)
+        public static string BuildDeviceSvg(UiLayerDiagram diagram, KneeboardComposite page, HeimdallVisualConfig? visualConfig = null)
         {
             ArgumentNullException.ThrowIfNull(diagram);
             ArgumentNullException.ThrowIfNull(page);
+            var typo = (visualConfig ?? HeimdallVisualConfigLoader.LoadBuiltIn()).Typography;
             if (diagram.DrawingUnlinked) return EmptyDrawing(diagram);
             diagram = DeviceArtworkProjection.Create(diagram);
             using var reader = XmlReader.Create(new StringReader(diagram.Svg), new XmlReaderSettings
@@ -115,7 +126,7 @@ namespace Heimdall.Rendering
                 if (element.Attribute("id")?.Value is { } id &&
                     (id.StartsWith("lbl-", StringComparison.Ordinal) || id.StartsWith("meta-", StringComparison.Ordinal)))
                     labels.TryAdd(id, element);
-            var typeface = page.Labels.Count > 0 || page.CategoryLabels.Count > 0 ? PinnedFontCatalog.Bold : null;
+            var typeface = page.Labels.Count > 0 || page.CategoryLabels.Count > 0 ? PinnedFontCatalog.BoldFor(typo) : null;
             foreach (var control in diagram.Controls)
             {
                 if (labels.TryGetValue("lbl-" + control.Control, out var label) && label.Value.Length > 0)
@@ -349,9 +360,9 @@ namespace Heimdall.Rendering
             label.Attribute("data-ipia-text-layout") is not null &&
             float.TryParse(label.Attribute("font-size")?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var size) &&
             float.IsFinite(size) && size >= 8 && size <= 72 ? size : fallback;
-        private static void ValidateGlyphs(KneeboardComposite page, string footer)
+        private static void ValidateGlyphs(KneeboardComposite page, string footer, TypographyVisualConfig typo)
         {
-            using var font = new SKFont(PinnedFontCatalog.Bold, 16);
+            using var font = new SKFont(PinnedFontCatalog.BoldFor(typo), typo.CalloutFallbackSize);
             var values = new[] { page.Title, page.Kicker, footer }
                          .Concat(page.Legend.Select(x => x.Label))
                          .Concat(page.Labels.Values.SelectMany(x => x.Select(y => y.Text)))
@@ -369,48 +380,54 @@ namespace Heimdall.Rendering
                 label.Remove();
             return source.ToString(SaveOptions.DisableFormatting);
         }
-        private static void PaintLegend(SKCanvas canvas, IReadOnlyList<KneeboardModifierLegend> legend)
+        private static void PaintLegend(SKCanvas canvas, IReadOnlyList<KneeboardModifierLegend> legend, KneeboardVisualConfig kb)
         {
             if (legend.Count == 0)
                 return;
-            var bounds = new SKRect(54, 1350, 1146, 1350 + 36 + legend.Count * 28);
-            using (var background = new SKPaint { Color = SKColor.Parse("#0b1726") })
-                canvas.DrawRoundRect(bounds, 8, 8, background);
+            var bounds = new SKRect(kb.LegendX, kb.LegendY, kb.LegendX + kb.LegendWidth, kb.LegendY + 36 + legend.Count * kb.LegendRowHeight);
+            using (var background = new SKPaint { Color = SKColor.Parse(kb.LegendBackgroundColor) })
+                canvas.DrawRoundRect(bounds, kb.LegendCornerRadius, kb.LegendCornerRadius, background);
             using (var border = new SKPaint
             {
-                Color = SKColor.Parse("#334155"),
+                Color = SKColor.Parse(kb.LegendBorderColor),
                 Style = SKPaintStyle.Stroke,
                 StrokeWidth = 1.5f
             })
-                canvas.DrawRoundRect(bounds, 8, 8, border);
+                canvas.DrawRoundRect(bounds, kb.LegendCornerRadius, kb.LegendCornerRadius, border);
             for (var i = 0; i < legend.Count; i++)
                 using (var swatch = new SKPaint { Color = SKColor.Parse(legend[i].Color) })
-                    canvas.DrawRoundRect(new SKRect(66, 1382 + i * 28, 80, 1396 + i * 28), 2, 2, swatch);
+                    canvas.DrawRoundRect(new SKRect(kb.LegendX + 12, kb.LegendY + 32 + i * kb.LegendRowHeight,
+                        kb.LegendX + 26, kb.LegendY + 46 + i * kb.LegendRowHeight), 2, 2, swatch);
         }
-        private static void PaintPageText(SKCanvas canvas, KneeboardComposite page, string footer)
+        private static void PaintPageText(SKCanvas canvas, KneeboardComposite page, string footer, HeimdallVisualConfig config)
         {
-            Write(page.Title, 54, 80, 44, SKColors.White);
-            Write(page.Kicker, 56, 126, 20, SKColor.Parse("#ffc95c"));
+            var kb = config.Kneeboard;
+            var typo = config.Typography;
+            var typeface = PinnedFontCatalog.BoldFor(typo);
+            Write(page.Title, 54, 80, typo.KneeboardTitleSize, SKColor.Parse(kb.TitleColor));
+            Write(page.Kicker, 56, 126, typo.KneeboardKickerSize, SKColor.Parse(kb.KickerColor));
             if (page.Legend.Count > 0)
             {
-                Write("SHIFT / MODIFIER", 66, 1372, 14, SKColor.Parse("#94a3b8"));
+                Write("SHIFT / MODIFIER", kb.LegendX + 12, kb.LegendY + 22, typo.KneeboardLegendHeadingSize, SKColor.Parse(kb.LegendHeadingColor));
                 for (var i = 0; i < page.Legend.Count; i++)
-                    Write(page.Legend[i].Label, 88, 1394 + i * 28, LegendFontSize(page.Legend[i].Label), SKColor.Parse("#e2e8f0"));
+                    Write(page.Legend[i].Label, kb.LegendX + 34, kb.LegendY + 44 + i * kb.LegendRowHeight,
+                        LegendFontSize(page.Legend[i].Label, typo), SKColor.Parse(kb.LegendItemColor));
             }
             if (footer.Length > 0)
-                Write(footer, 54, 1570, 18, SKColor.Parse("#8ea5bd"));
+                Write(footer, 54, 1570, typo.KneeboardFooterSize, SKColor.Parse(kb.FooterColor));
             void Write(string value, float x, float y, float size, SKColor color)
             {
-                using var font = new SKFont(PinnedFontCatalog.Bold, size);
+                using var font = new SKFont(typeface, size);
                 PinnedFontCatalog.EnsureSupportedGlyphs(font, value,
                     "Kneeboard text contains a glyph absent from the pinned font: " + value);
                 using var paint = new SKPaint { IsAntialias = true, Color = color };
                 canvas.DrawText(value, x, y, SKTextAlign.Left, font, paint);
             }
         }
-        private static void PaintLabels(SKCanvas canvas, string svg, KneeboardComposite page)
+        private static void PaintLabels(SKCanvas canvas, string svg, KneeboardComposite page, TypographyVisualConfig typo)
         {
             var source = XDocument.Parse(svg);
+            var typeface = PinnedFontCatalog.BoldFor(typo);
             foreach (var control in page.Labels.Keys)
             {
                 var label = source.Descendants().FirstOrDefault(x => x.Attribute("id")?.Value == "lbl-" + control);
@@ -451,7 +468,7 @@ namespace Heimdall.Rendering
 
                 void Draw(string value, float textX, float textY, float size, string color)
                 {
-                    using var font = new SKFont(PinnedFontCatalog.Bold, size);
+                    using var font = new SKFont(typeface, size);
                     PinnedFontCatalog.EnsureSupportedGlyphs(font, value,
                         "Kneeboard text contains a glyph absent from the pinned font: " + value);
                     using var paint = new SKPaint
@@ -488,32 +505,34 @@ namespace Heimdall.Rendering
             var tail = string.Join(" ", lines.Skip(1));
             return [lines[0], tail[..Math.Min(max - 3, tail.Length)].TrimEnd() + "..."];
         }
-        private static string BuildLegend(IReadOnlyList<KneeboardModifierLegend> legend)
+        private static string BuildLegend(IReadOnlyList<KneeboardModifierLegend> legend, HeimdallVisualConfig config)
         {
             if (legend.Count == 0)
                 return "";
+            var kb = config.Kneeboard;
+            var typo = config.Typography;
             var result = new StringBuilder();
-            var height = 36 + legend.Count * 28;
+            var height = 36 + legend.Count * kb.LegendRowHeight;
             result.Append(
                 CultureInfo.InvariantCulture,
-                $"<g data-modifier-legend=\"true\"><rect x=\"54\" y=\"1350\" width=\"1092\" height=\"{height}\" rx=\"8\" fill=\"#0b1726\" stroke=\"#334155\" stroke-width=\"1.5\"/><text x=\"66\" y=\"1372\" font-family=\"Arial,sans-serif\" font-size=\"14\" font-weight=\"700\" fill=\"#94a3b8\">SHIFT / MODIFIER</text>");
+                $"<g data-modifier-legend=\"true\"><rect x=\"{kb.LegendX}\" y=\"{kb.LegendY}\" width=\"{kb.LegendWidth}\" height=\"{height}\" rx=\"{kb.LegendCornerRadius}\" fill=\"{Escape(kb.LegendBackgroundColor)}\" stroke=\"{Escape(kb.LegendBorderColor)}\" stroke-width=\"1.5\"/><text x=\"{kb.LegendX + 12}\" y=\"{kb.LegendY + 22}\" font-family=\"Arial,sans-serif\" font-size=\"{typo.KneeboardLegendHeadingSize}\" font-weight=\"700\" fill=\"{Escape(kb.LegendHeadingColor)}\">SHIFT / MODIFIER</text>");
             for (var i = 0; i < legend.Count; i++)
             {
-                var y = 1382 + i * 28;
+                var y = kb.LegendY + 32 + i * kb.LegendRowHeight;
                 result.Append(
                     CultureInfo.InvariantCulture,
-                    $"<rect x=\"66\" y=\"{y}\" width=\"14\" height=\"14\" rx=\"2\" fill=\"{Escape(legend[i].Color)}\"/>");
+                    $"<rect x=\"{kb.LegendX + 12}\" y=\"{y}\" width=\"14\" height=\"14\" rx=\"2\" fill=\"{Escape(legend[i].Color)}\"/>");
                 result.Append(
                     CultureInfo.InvariantCulture,
-                    $"<text x=\"88\" y=\"{y + 12}\" font-family=\"Arial,sans-serif\" font-size=\"{LegendFontSize(legend[i].Label)}\" fill=\"#e2e8f0\">{Escape(legend[i].Label)}</text>");
+                    $"<text x=\"{kb.LegendX + 34}\" y=\"{y + 12}\" font-family=\"Arial,sans-serif\" font-size=\"{LegendFontSize(legend[i].Label, typo)}\" fill=\"{Escape(kb.LegendItemColor)}\">{Escape(legend[i].Label)}</text>");
             }
             return result.Append("</g>").ToString();
         }
-        private static float LegendFontSize(string value)
+        private static float LegendFontSize(string value, TypographyVisualConfig typo)
         {
-            using var font = new SKFont(PinnedFontCatalog.Bold, 16);
+            using var font = new SKFont(PinnedFontCatalog.BoldFor(typo), typo.KneeboardLegendItemSize);
             var width = font.MeasureText(value);
-            return width > 1040 ? 16 * 1040 / width : 16;
+            return width > 1040 ? typo.KneeboardLegendItemSize * 1040 / width : typo.KneeboardLegendItemSize;
         }
         private static string Escape(string value) => SecurityElement.Escape(value) ?? "";
         #endregion END private helpers
