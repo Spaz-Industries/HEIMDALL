@@ -27,6 +27,8 @@ namespace Heimdall.App
         #region BEGIN Public
         /// <summary>Gets the active declarative visual configuration provider.</summary>
         public static IHeimdallVisualConfigProvider VisualConfigProvider { get; private set; } = new HeimdallVisualConfigProvider();
+        /// <summary>Gets the optional profile store for declarative visual configuration overrides.</summary>
+        public static IVisualConfigStore? VisualConfigStore { get; private set; }
         /// <summary>Gets the active immutable declarative visual configuration.</summary>
         public static HeimdallVisualConfig VisualConfig => VisualConfigProvider.Current;
         /// <summary>Gets the selected profile's accepted appearance store.</summary>
@@ -38,11 +40,12 @@ namespace Heimdall.App
         /// <summary>Gets the unlocked decoded preview image.</summary>
         public static BitmapSource? Image => _image;
         /// <summary>Loads the active profile before its windows are displayed.</summary>
-        public static void Configure(IAppearanceStore? store, IHeimdallVisualConfigProvider? visualConfig = null)
+        public static void Configure(IAppearanceStore? store, IHeimdallVisualConfigProvider? visualConfig = null, IVisualConfigStore? visualConfigStore = null)
         {
             if (_visualConfigHandler is not null)
                 VisualConfigProvider.Changed -= _visualConfigHandler;
             VisualConfigProvider = visualConfig ?? new HeimdallVisualConfigProvider();
+            VisualConfigStore = visualConfigStore;
             _visualConfigHandler = (_, _) => Reapply();
             VisualConfigProvider.Changed += _visualConfigHandler;
             Store = store;
@@ -169,6 +172,7 @@ namespace Heimdall.App
                 _visualConfigHandler = null;
             }
             VisualConfigProvider = new HeimdallVisualConfigProvider();
+            VisualConfigStore = null;
             if (_overlay is not null) System.Windows.Application.Current.Resources.MergedDictionaries.Remove(_overlay);
             _overlay = null; Store = null; _active = new(); _image = null; _images.Clear();
         }

@@ -20,12 +20,14 @@ namespace Heimdall.Rendering
         /// <returns>The complete rendered PNG.</returns>
         public static byte[] Render(UiLayerDiagram diagram, KneeboardComposite page,
                                     string footer = "HEIMDALL • current draft preview", bool transparent = false, double artworkOpacity = 1,
-                                    HeimdallVisualConfig? visualConfig = null)
+                                    HeimdallVisualConfig? visualConfig = null, string? deviceId = null, string? moduleId = null)
         {
             ArgumentNullException.ThrowIfNull(diagram);
             ArgumentNullException.ThrowIfNull(page);
-            var config = visualConfig ?? HeimdallVisualConfigLoader.LoadBuiltIn();
-            var kb = config.Kneeboard;
+            var effectiveDevice = deviceId ?? diagram.Device;
+            var config = KneeboardReadabilityResolver.ResolveKneeboard(
+                visualConfig ?? HeimdallVisualConfigLoader.ResolveCurrent(), effectiveDevice, moduleId);
+            page = KneeboardContrastPalette.ApplyScoped(page, diagram, config, effectiveDevice, moduleId);
             if (diagram.GenericCapabilities is not null && diagram.CustomMapping is null)
                 return GenericKneeboardRenderer.RenderPages(diagram, page, footer, transparent: transparent, visualConfig: config)[0];
             diagram = DeviceArtworkProjection.Create(diagram);
@@ -34,29 +36,50 @@ namespace Heimdall.Rendering
                 PreviewArtwork.Prepare(GraphicWithoutDynamicText(diagram.DrawingUnlinked ? EmptyDrawing(diagram) : diagram.Svg), artworkOpacity), diagram.Width, diagram.Height,
                 Math.Min(2, (int)Math.Floor(4096 / Math.Max(diagram.Width, diagram.Height))));
             using var deviceImage = RasterImageDecoder.Decode(device, "Could not decode the authored device image.");
-            using var surface = SKSurface.Create(new SKImageInfo(kb.CanvasWidth, kb.CanvasHeight)) ??
-                                throw new InvalidDataException("Could not allocate kneeboard surface.");
-            var canvas = surface.Canvas;
-            canvas.Clear(transparent ? SKColors.Transparent : SKColor.Parse(kb.BackgroundColor));
-            using (var stripe = new SKPaint { Color = SKColor.Parse("#46d8ff") })
-                canvas.DrawRect(0, 0, kb.CanvasWidth, 16, stripe);
-            var height = page.Legend.Count > 0 ? 1170 : 1350;
-            var scale = Math.Min(1130f / deviceImage.Width, height / (float)deviceImage.Height);
-            var width = deviceImage.Width * scale;
-            var fittedHeight = deviceImage.Height * scale;
-            var bounds = new SKRect(35 + (1130 - width) / 2, 155 + (height - fittedHeight) / 2,
-                                    35 + (1130 + width) / 2, 155 + (height + fittedHeight) / 2);
-            canvas.DrawImage(deviceImage, bounds, new SKSamplingOptions(SKFilterMode.Linear));
-            PaintLegend(canvas, page.Legend, kb);
-            PaintPageText(canvas, page, footer, config);
-            canvas.Save();
-            canvas.Translate(bounds.Left, bounds.Top);
-            canvas.Scale(bounds.Width / (float)diagram.Width, bounds.Height / (float)diagram.Height);
-            PaintLabels(canvas, BuildDeviceSvg(diagram, page, config), page, config.Typography);
-            canvas.Restore();
-            using var image = surface.Snapshot();
-            using var png = image.Encode(SKEncodedImageFormat.Png, 100);
-            return png.ToArray();
+            var deviceSvg = BuildDeviceSvg(diagram, page, config, effectiveDevice, moduleId);
+            return RenderViewport(deviceImage, deviceSvg, diagram, page, footer, transparent, config,
+                new SKRect(0, 0, (float)diagram.Width, (float)diagram.Height));
+        }
+        /// <summary>Renders one full page or two zoomed split pages according to the resolved Kneeboard.SplitMode.</summary>
+        /// <param name="diagram">Stored draw.io-generated device SVG.</param>
+        /// <param name="page">Current labels, authored page title and modifier legend.</param>
+        /// <param name="footer">Preview footer, or empty when exporting an authored page.</param>
+        /// <param name="transparent">Whether to keep the page background transparent.</param>
+        /// <param name="artworkOpacity">Preview-only hardware graphic opacity.</param>
+        /// <param name="visualConfig">Optional visual configuration override; defaults to active config.</param>
+        /// <param name="deviceId">Optional device identifier for scoped device/control overrides.</param>
+        /// <param name="moduleId">Optional module identifier for scoped module/control overrides.</param>
+        /// <returns>One or more rendered PNG pages.</returns>
+        public static IReadOnlyList<byte[]> RenderPages(UiLayerDiagram diagram, KneeboardComposite page,
+                                                        string footer = "HEIMDALL • current draft preview", bool transparent = false,
+                                                        double artworkOpacity = 1, HeimdallVisualConfig? visualConfig = null,
+                                                        string? deviceId = null, string? moduleId = null)
+        {
+            ArgumentNullException.ThrowIfNull(diagram);
+            ArgumentNullException.ThrowIfNull(page);
+            var effectiveDevice = deviceId ?? diagram.Device;
+            var config = KneeboardReadabilityResolver.ResolveKneeboard(
+                visualConfig ?? HeimdallVisualConfigLoader.ResolveCurrent(), effectiveDevice, moduleId);
+            var kb = config.Kneeboard;
+            if (kb.SplitMode == "Single" || (diagram.GenericCapabilities is not null && diagram.CustomMapping is null))
+                return [Render(diagram, page, footer, transparent, artworkOpacity, config, effectiveDevice, moduleId)];
+            page = KneeboardContrastPalette.ApplyScoped(page, diagram, config, effectiveDevice, moduleId);
+            diagram = DeviceArtworkProjection.Create(diagram);
+            var (first, second) = SplitViewports((float)diagram.Width, (float)diagram.Height, kb);
+            var page1 = page with { Kicker = AppendPart(page.Kicker, "1/2") };
+            var page2 = page with { Kicker = AppendPart(page.Kicker, "2/2") };
+            ValidateGlyphs(page1, footer, config.Typography);
+            ValidateGlyphs(page2, footer, config.Typography);
+            var scale = Math.Max(1, Math.Min(3, (int)Math.Floor(4096 / Math.Max(diagram.Width, diagram.Height))));
+            var device = CanonicalSvgRenderer.RenderCompleteScaled(
+                PreviewArtwork.Prepare(GraphicWithoutDynamicText(diagram.DrawingUnlinked ? EmptyDrawing(diagram) : diagram.Svg), artworkOpacity),
+                diagram.Width, diagram.Height, scale);
+            using var deviceImage = RasterImageDecoder.Decode(device, "Could not decode the authored device image.");
+            var deviceSvg = BuildDeviceSvg(diagram, page, config, effectiveDevice, moduleId);
+            return [
+                RenderViewport(deviceImage, deviceSvg, diagram, page1, footer, transparent, config, first),
+                RenderViewport(deviceImage, deviceSvg, diagram, page2, footer, transparent, config, second)
+            ];
         }
         /// <summary>Builds the final-style page SVG for inspection and deterministic tests.</summary>
         /// <param name="diagram">Stored draw.io-generated device SVG.</param>
@@ -101,11 +124,15 @@ namespace Heimdall.Rendering
         /// <param name="page">Combined device labels.</param>
         /// <param name="visualConfig">Optional visual configuration override; defaults to built-in config.</param>
         /// <returns>Hardware SVG with current colored labels.</returns>
-        public static string BuildDeviceSvg(UiLayerDiagram diagram, KneeboardComposite page, HeimdallVisualConfig? visualConfig = null)
+        public static string BuildDeviceSvg(UiLayerDiagram diagram, KneeboardComposite page, HeimdallVisualConfig? visualConfig = null,
+            string? deviceId = null, string? moduleId = null)
         {
             ArgumentNullException.ThrowIfNull(diagram);
             ArgumentNullException.ThrowIfNull(page);
-            var typo = (visualConfig ?? HeimdallVisualConfigLoader.LoadBuiltIn()).Typography;
+            var config = visualConfig ?? HeimdallVisualConfigLoader.ResolveCurrent();
+            var effectiveDevice = deviceId ?? diagram.Device;
+            page = KneeboardContrastPalette.ApplyScoped(page, diagram, config, effectiveDevice, moduleId);
+            var typo = config.Typography;
             if (diagram.DrawingUnlinked) return EmptyDrawing(diagram);
             diagram = DeviceArtworkProjection.Create(diagram);
             using var reader = XmlReader.Create(new StringReader(diagram.Svg), new XmlReaderSettings
@@ -137,6 +164,8 @@ namespace Heimdall.Rendering
                     if (label.Attribute("data-ipia-text-layout")?.Value == "stacked")
                         FitStackedCallout(label, labelArea, page.Labels[control.Control], typeface!);
                     else FitCallout(label, labelArea, page.Labels[control.Control], typeface!);
+                    ApplyControlFontOverride(label, KneeboardReadabilityResolver.ResolveControl(
+                        config, control.Control, control.InputKey, effectiveDevice, moduleId));
                 }
             }
             FitCategories(labels, diagram, page, typeface!);
@@ -535,6 +564,69 @@ namespace Heimdall.Rendering
             return width > 1040 ? typo.KneeboardLegendItemSize * 1040 / width : typo.KneeboardLegendItemSize;
         }
         private static string Escape(string value) => SecurityElement.Escape(value) ?? "";
+        private static void ApplyControlFontOverride(XElement label, ControlReadabilityOverride controlOverride)
+        {
+            if (controlOverride.FontSize is null && controlOverride.MinFontSize is null) return;
+            foreach (var element in label.DescendantsAndSelf().Where(x => x.Name.LocalName is "text" or "tspan"))
+            {
+                if (controlOverride.FontSize is { } explicitSize)
+                {
+                    element.SetAttributeValue("font-size", explicitSize.ToString(CultureInfo.InvariantCulture));
+                    continue;
+                }
+                if (controlOverride.MinFontSize is { } floor &&
+                    float.TryParse(element.Attribute("font-size")?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var current) &&
+                    current < floor)
+                    element.SetAttributeValue("font-size", floor.ToString(CultureInfo.InvariantCulture));
+            }
+        }
+        private static string AppendPart(string kicker, string part) =>
+            string.IsNullOrWhiteSpace(kicker) ? part : kicker + " · " + part;
+        private static (SKRect First, SKRect Second) SplitViewports(float width, float height, KneeboardVisualConfig kb)
+        {
+            var leftRight = kb.SplitMode == "LeftRight" ||
+                (kb.SplitMode == "AutoSplit" && width / height >= kb.SplitLandscapeAspectRatio);
+            if (leftRight)
+            {
+                var half = 0.5f + kb.SplitLeftRightOverlap / 2f;
+                return (new SKRect(0, 0, width * half, height), new SKRect(width * (1f - half), 0, width, height));
+            }
+            var vertical = 0.5f + kb.SplitTopBottomOverlap;
+            return (new SKRect(0, 0, width, height * vertical), new SKRect(0, height * (1f - vertical), width, height));
+        }
+        private static byte[] RenderViewport(SKImage deviceImage, string deviceSvg, UiLayerDiagram diagram,
+            KneeboardComposite page, string footer, bool transparent, HeimdallVisualConfig config, SKRect viewport)
+        {
+            var kb = config.Kneeboard;
+            using var surface = SKSurface.Create(new SKImageInfo(kb.CanvasWidth, kb.CanvasHeight)) ??
+                                throw new InvalidDataException("Could not allocate kneeboard surface.");
+            var canvas = surface.Canvas;
+            canvas.Clear(transparent ? SKColors.Transparent : SKColor.Parse(kb.BackgroundColor));
+            using (var stripe = new SKPaint { Color = SKColor.Parse("#46d8ff") })
+                canvas.DrawRect(0, 0, kb.CanvasWidth, 16, stripe);
+            var areaHeight = page.Legend.Count > 0 ? 1170f : 1350f;
+            var scale = Math.Min(1130f / viewport.Width, areaHeight / viewport.Height);
+            var fittedWidth = viewport.Width * scale;
+            var fittedHeight = viewport.Height * scale;
+            var bounds = new SKRect(35 + (1130 - fittedWidth) / 2, 155 + (areaHeight - fittedHeight) / 2,
+                                    35 + (1130 + fittedWidth) / 2, 155 + (areaHeight + fittedHeight) / 2);
+            var imgScaleX = deviceImage.Width / (float)diagram.Width;
+            var imgScaleY = deviceImage.Height / (float)diagram.Height;
+            var srcRect = new SKRect(viewport.Left * imgScaleX, viewport.Top * imgScaleY,
+                                     viewport.Right * imgScaleX, viewport.Bottom * imgScaleY);
+            canvas.DrawImage(deviceImage, srcRect, bounds, new SKSamplingOptions(SKFilterMode.Linear));
+            PaintLegend(canvas, page.Legend, kb);
+            PaintPageText(canvas, page, footer, config);
+            canvas.Save();
+            canvas.ClipRect(bounds);
+            canvas.Translate(bounds.Left - viewport.Left * scale, bounds.Top - viewport.Top * scale);
+            canvas.Scale(scale, scale);
+            PaintLabels(canvas, deviceSvg, page, config.Typography);
+            canvas.Restore();
+            using var image = surface.Snapshot();
+            using var png = image.Encode(SKEncodedImageFormat.Png, 100);
+            return png.ToArray();
+        }
         #endregion END private helpers
     }
 }

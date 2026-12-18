@@ -46,6 +46,9 @@ namespace Heimdall.Infrastructure
         }
 
         /// <inheritdoc/>
+        public string? ReadOverrideJson() => File.Exists(_path) ? File.ReadAllText(_path, Encoding.UTF8) : null;
+
+        /// <inheritdoc/>
         public void SaveOverrideJson(string overrideJson)
         {
             _ = HeimdallVisualConfigLoader.ParseAndApplyOverride(HeimdallVisualConfigLoader.LoadBuiltIn(), overrideJson);

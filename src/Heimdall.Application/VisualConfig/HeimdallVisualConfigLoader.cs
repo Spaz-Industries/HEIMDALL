@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Heimdall.Application.Interfaces;
 
 namespace Heimdall.Application.VisualConfig
 {
@@ -16,6 +17,7 @@ namespace Heimdall.Application.VisualConfig
             MaxDepth = 8
         };
         private static readonly Lazy<HeimdallVisualConfig> BuiltIn = new(LoadEmbeddedBuiltIn);
+        private static IHeimdallVisualConfigProvider? _activeProvider;
 
         #region BEGIN Public
         /// <summary>Maximum allowed UTF-8 byte length for visual configuration JSON documents.</summary>
@@ -23,6 +25,12 @@ namespace Heimdall.Application.VisualConfig
 
         /// <summary>Returns the cached, validated built-in visual configuration.</summary>
         public static HeimdallVisualConfig LoadBuiltIn() => BuiltIn.Value;
+
+        /// <summary>Returns the active provider's configuration when registered, or built-in defaults otherwise.</summary>
+        public static HeimdallVisualConfig ResolveCurrent() => _activeProvider?.Current ?? BuiltIn.Value;
+
+        /// <summary>Registers or clears the application-wide visual configuration provider.</summary>
+        public static void SetActiveProvider(IHeimdallVisualConfigProvider? provider) => _activeProvider = provider;
 
         /// <summary>Parses and validates a complete visual configuration JSON document.</summary>
         public static HeimdallVisualConfig Parse(string json)
@@ -44,6 +52,29 @@ namespace Heimdall.Application.VisualConfig
                 ?? throw new ArgumentException("Visual configuration override must be a JSON object.", nameof(overrideJson));
             MergeObjects(baseNode, patchNode);
             return Parse(baseNode.ToJsonString());
+        }
+
+        /// <summary>Merges a new partial JSON patch into an optional existing partial override JSON while validating against built-in defaults.</summary>
+        public static string MergeOverrideJson(string? existingOverrideJson, string patchJson)
+        {
+            CheckJson(patchJson);
+            var patchNode = JsonNode.Parse(patchJson) as JsonObject
+                ?? throw new ArgumentException("Visual configuration override must be a JSON object.", nameof(patchJson));
+            JsonObject merged;
+            if (!string.IsNullOrWhiteSpace(existingOverrideJson))
+            {
+                CheckJson(existingOverrideJson);
+                merged = JsonNode.Parse(existingOverrideJson) as JsonObject
+                    ?? throw new ArgumentException("Visual configuration override must be a JSON object.", nameof(existingOverrideJson));
+                MergeObjects(merged, patchNode);
+            }
+            else
+            {
+                merged = patchNode;
+            }
+            var result = merged.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+            _ = ParseAndApplyOverride(LoadBuiltIn(), result);
+            return result;
         }
 
         /// <summary>Validates schema version, color tokens, typography sizes, canvas geometry and UI readability bounds.</summary>
@@ -82,7 +113,10 @@ namespace Heimdall.Application.VisualConfig
             },
             Kneeboard = config.Kneeboard with
             {
-                SummaryAccents = config.Kneeboard.SummaryAccents.ToFrozenDictionary(StringComparer.Ordinal)
+                SummaryAccents = config.Kneeboard.SummaryAccents.ToFrozenDictionary(StringComparer.Ordinal),
+                DeviceOverrides = FreezeDevices(config.Kneeboard.DeviceOverrides),
+                ModuleOverrides = FreezeModules(config.Kneeboard.ModuleOverrides),
+                ControlOverrides = FreezeControls(config.Kneeboard.ControlOverrides)
             },
             ReferenceSheet = config.ReferenceSheet with
             {
@@ -133,11 +167,93 @@ namespace Heimdall.Application.VisualConfig
                 throw new ArgumentException("Kneeboard legend geometry must be finite and non-negative.");
             if (kneeboard.SummaryAccents is null || !kneeboard.SummaryAccents.ContainsKey("default"))
                 throw new ArgumentException("Kneeboard.SummaryAccents must include a 'default' accent.");
+            ValidateSplitSettings(kneeboard.SplitMode, kneeboard.SplitLandscapeAspectRatio,
+                kneeboard.SplitTopBottomOverlap, kneeboard.SplitLeftRightOverlap);
+            ValidateDeviceOverrides(kneeboard.DeviceOverrides);
+            ValidateModuleOverrides(kneeboard.ModuleOverrides);
+            ValidateControlOverrides(kneeboard.ControlOverrides);
             foreach (var (name, accent) in kneeboard.SummaryAccents)
             {
                 ArgumentException.ThrowIfNullOrWhiteSpace(name);
                 ArgumentNullException.ThrowIfNull(accent);
                 RequireColors(accent.Fill, accent.Stroke);
+            }
+        }
+
+        private static FrozenDictionary<string, ControlReadabilityOverride>? FreezeControls(
+            IReadOnlyDictionary<string, ControlReadabilityOverride>? controls) =>
+            controls?.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+
+        private static FrozenDictionary<string, KneeboardReadabilityOverride>? FreezeDevices(
+            IReadOnlyDictionary<string, KneeboardReadabilityOverride>? devices) =>
+            devices?.ToFrozenDictionary(
+                pair => pair.Key,
+                pair => pair.Value with { Controls = FreezeControls(pair.Value.Controls) },
+                StringComparer.OrdinalIgnoreCase);
+
+        private static FrozenDictionary<string, ModuleKneeboardOverride>? FreezeModules(
+            IReadOnlyDictionary<string, ModuleKneeboardOverride>? modules) =>
+            modules?.ToFrozenDictionary(
+                pair => pair.Key,
+                pair => pair.Value with
+                {
+                    Devices = FreezeDevices(pair.Value.Devices),
+                    Controls = FreezeControls(pair.Value.Controls)
+                },
+                StringComparer.OrdinalIgnoreCase);
+
+        private static void ValidateSplitSettings(string? splitMode, float? aspect, float? tbOverlap, float? lrOverlap)
+        {
+            if (splitMode is not null && splitMode is not ("Single" or "AutoSplit" or "TopBottom" or "LeftRight"))
+                throw new ArgumentException("Kneeboard.SplitMode must be Single, AutoSplit, TopBottom, or LeftRight.");
+            if (aspect is { } ratio)
+                RequireRange(ratio, 0.2, 5.0, "Kneeboard.SplitLandscapeAspectRatio");
+            if (tbOverlap is { } tb)
+                RequireRange(tb, 0, 0.4, "Kneeboard.SplitTopBottomOverlap");
+            if (lrOverlap is { } lr)
+                RequireRange(lr, 0, 0.4, "Kneeboard.SplitLeftRightOverlap");
+        }
+
+        private static void ValidateDeviceOverrides(IReadOnlyDictionary<string, KneeboardReadabilityOverride>? devices)
+        {
+            if (devices is null) return;
+            foreach (var (deviceId, item) in devices)
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(deviceId);
+                ArgumentNullException.ThrowIfNull(item);
+                ValidateSplitSettings(item.SplitMode, item.SplitLandscapeAspectRatio, item.SplitTopBottomOverlap, item.SplitLeftRightOverlap);
+                ValidateControlOverrides(item.Controls);
+            }
+        }
+
+        private static void ValidateModuleOverrides(IReadOnlyDictionary<string, ModuleKneeboardOverride>? modules)
+        {
+            if (modules is null) return;
+            foreach (var (moduleId, item) in modules)
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(moduleId);
+                ArgumentNullException.ThrowIfNull(item);
+                ValidateSplitSettings(item.SplitMode, item.SplitLandscapeAspectRatio, item.SplitTopBottomOverlap, item.SplitLeftRightOverlap);
+                ValidateDeviceOverrides(item.Devices);
+                ValidateControlOverrides(item.Controls);
+            }
+        }
+
+        private static void ValidateControlOverrides(IReadOnlyDictionary<string, ControlReadabilityOverride>? controls)
+        {
+            if (controls is null) return;
+            foreach (var (controlKey, item) in controls)
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(controlKey);
+                ArgumentNullException.ThrowIfNull(item);
+                if (item.FontSize is { } fontSize)
+                    RequireRange(fontSize, 6, 72, "Control.FontSize");
+                if (item.MinFontSize is { } minSize)
+                    RequireRange(minSize, 6, 72, "Control.MinFontSize");
+                if (item.FontSize is { } explicitSize && item.MinFontSize is { } floor && floor > explicitSize)
+                    throw new ArgumentException("Control.MinFontSize cannot exceed Control.FontSize.");
+                if (item.Color is not null)
+                    _ = AppearanceColors.Parse(item.Color);
             }
         }
 
