@@ -116,6 +116,12 @@ namespace Heimdall.App
                 SaveStatus.Text = "Could not save kneeboard preferences: " + ex.Message;
             }
         }
+
+        private void ConfigureKneeboardOverridesClicked(object sender, RoutedEventArgs e)
+        {
+            new KneeboardReadabilityOverridesWindow { Owner = this }.ShowDialog();
+            SaveStatus.Text = "Kneeboard override editor closed.";
+        }
         #endregion END private helpers
     }
 }
