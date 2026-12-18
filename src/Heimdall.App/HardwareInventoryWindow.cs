@@ -30,6 +30,7 @@ namespace Heimdall.App
         private readonly Button _rescan = new() { Content = "Rescan", Margin = new Thickness(0, 0, 8, 0) };
         private readonly Button _save = new() { Content = "Save reviewed inventory", Margin = new Thickness(0, 0, 8, 0) };
         private readonly Button _cancel = new() { Content = "Cancel _operation", IsEnabled = false };
+        private readonly Button _kneeboardReadability = new() { Content = "Kneeboard readability…", Margin = new Thickness(8, 0, 0, 0), IsEnabled = false };
         private CancellationTokenSource? _scan;
         private bool _busy;
         private bool _dirty;
@@ -70,7 +71,7 @@ namespace Heimdall.App
             layout.RowDefinitions[3].MinHeight = 100;
             layout.RowDefinitions[5].MinHeight = 100;
             var toolbar = new StackPanel { Orientation = Orientation.Horizontal };
-            toolbar.Children.Add(_rescan); toolbar.Children.Add(_save); toolbar.Children.Add(_cancel);
+            toolbar.Children.Add(_rescan); toolbar.Children.Add(_save); toolbar.Children.Add(_cancel); toolbar.Children.Add(_kneeboardReadability);
             if (setup is not null)
             {
                 layout.Children.Add(SetupHeader());
@@ -111,7 +112,20 @@ namespace Heimdall.App
                 _grid.Columns.Add(new DataGridTemplateColumn { Header = "Drawing (all games)", CellTemplate = new DataTemplate { VisualTree = choice } });
             }
             _grid.Columns.Add(new DataGridCheckBoxColumn { Header = "Adopt changed controls", Binding = new Binding(nameof(HardwareInventoryRow.AdoptChangedCapabilities)) });
-            _grid.SelectionChanged += (_, _) => _details.Text = (_grid.SelectedItem as HardwareInventoryRow)?.Details ?? "";
+            _grid.SelectionChanged += (_, _) =>
+            {
+                var row = _grid.SelectedItem as HardwareInventoryRow;
+                _details.Text = row?.Details ?? "";
+                _kneeboardReadability.IsEnabled = row is not null;
+            };
+            _kneeboardReadability.Click += (_, _) =>
+            {
+                if (_grid.SelectedItem is not HardwareInventoryRow row) return;
+                var deviceId = !string.IsNullOrWhiteSpace(row.MappingChoice) && !row.MappingChoice.StartsWith("Generic", StringComparison.Ordinal)
+                    ? row.MappingChoice
+                    : row.Label;
+                new KneeboardReadabilityOverridesWindow("Device", deviceId: deviceId) { Owner = this }.ShowDialog();
+            };
             _grid.CellEditEnding += (_, _) => _dirty = true;
             _grid.SourceUpdated += (_, _) => _dirty = true;
             _rescan.Click += async (_, _) => { if (DiscardEdits()) await ScanAsync(); };

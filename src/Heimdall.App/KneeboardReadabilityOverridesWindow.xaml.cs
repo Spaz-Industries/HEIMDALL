@@ -10,14 +10,20 @@ namespace Heimdall.App
     /// <summary>Edits cascading global-device, module, module+device, and per-control kneeboard readability overrides.</summary>
     public partial class KneeboardReadabilityOverridesWindow : Window
     {
-        /// <summary>Creates the scoped kneeboard readability override editor backed by the active visual config provider.</summary>
-        public KneeboardReadabilityOverridesWindow()
+        /// <summary>Creates the scoped kneeboard readability override editor, optionally pre-populated for a contextual scope.</summary>
+        public KneeboardReadabilityOverridesWindow(string? initialScope = null, string? moduleId = null, string? deviceId = null, string? controlKey = null)
         {
             InitializeComponent();
             ScopeChoice.SelectedIndex = 0;
             SplitChoice.SelectedIndex = 0;
             ContrastChoice.SelectedIndex = 0;
+            if (!string.IsNullOrWhiteSpace(initialScope))
+                SelectByTag(ScopeChoice, initialScope);
+            ModuleBox.Text = moduleId ?? string.Empty;
+            DeviceBox.Text = deviceId ?? string.Empty;
+            ControlKeyBox.Text = controlKey ?? string.Empty;
             UpdateScopeVisibility();
+            LoadExistingValues(initialScope, moduleId, deviceId, controlKey);
             RefreshEntries();
         }
 
@@ -56,7 +62,41 @@ namespace Heimdall.App
             ModuleBox.Text = entry.ModuleId ?? string.Empty;
             DeviceBox.Text = entry.DeviceId ?? string.Empty;
             ControlKeyBox.Text = entry.ControlKey ?? string.Empty;
+            LoadExistingValues(scopeTag, entry.ModuleId, entry.DeviceId, entry.ControlKey);
         }
+
+        private void LoadExistingValues(string? scopeTag, string? moduleId, string? deviceId, string? controlKey)
+        {
+            var kb = AppearanceManager.VisualConfig.Kneeboard;
+            if (scopeTag == "Control" && !string.IsNullOrWhiteSpace(controlKey))
+            {
+                var ctrl = KneeboardReadabilityResolver.ResolveControl(AppearanceManager.VisualConfig, controlKey, null, deviceId, moduleId);
+                FontSizeBox.Text = ctrl.FontSize?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+                MinFontSizeBox.Text = ctrl.MinFontSize?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+                ColorBox.Text = ctrl.Color ?? string.Empty;
+                SelectByTag(ContrastChoice, FormatOptionalBool(ctrl.DarkCockpitContrast));
+                return;
+            }
+            string? splitMode = null;
+            bool? contrast = null;
+            if (scopeTag == "ModuleDevice" && moduleId is not null && deviceId is not null &&
+                kb.ModuleOverrides?.TryGetValue(moduleId, out var mdMod) == true &&
+                mdMod.Devices?.TryGetValue(deviceId, out var mdDev) == true)
+            { splitMode = mdDev.SplitMode; contrast = mdDev.DarkCockpitContrast; }
+            else if (scopeTag == "Module" && moduleId is not null && kb.ModuleOverrides?.TryGetValue(moduleId, out var mod) == true)
+            { splitMode = mod.SplitMode; contrast = mod.DarkCockpitContrast; }
+            else if (scopeTag == "Device" && deviceId is not null && kb.DeviceOverrides?.TryGetValue(deviceId, out var dev) == true)
+            { splitMode = dev.SplitMode; contrast = dev.DarkCockpitContrast; }
+            SelectByTag(SplitChoice, splitMode ?? string.Empty);
+            SelectByTag(ContrastChoice, FormatOptionalBool(contrast));
+        }
+
+        private static string FormatOptionalBool(bool? value) => value switch
+        {
+            true => "true",
+            false => "false",
+            null => string.Empty
+        };
 
         private void SaveClicked(object sender, RoutedEventArgs e)
         {

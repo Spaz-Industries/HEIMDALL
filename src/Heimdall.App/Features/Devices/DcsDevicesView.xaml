@@ -97,6 +97,8 @@
                             <TextBox x:Name="ManagedKneeboardTitle" Margin="0,4,0,0" Style="{StaticResource AppTextBox}"/>
                             <TextBlock Text="Kneeboard subtitle (optional)" Style="{StaticResource AppLabel}" Margin="0,8,0,0"/>
                             <TextBox x:Name="ManagedKneeboardSubtitle" Margin="0,4,0,0" Style="{StaticResource AppTextBox}"/>
+                            <Button Content="Device kneeboard readability (this module)…" Click="DeviceKneeboardReadabilityClicked"
+                                    HorizontalAlignment="Left" Margin="0,10,0,0" Style="{StaticResource ActionButton}"/>
                         </StackPanel>
                     </GroupBox>
                     <GroupBox x:Name="MfdLabelFields" Header="Module MFD labels" Padding="8" Margin="0,0,0,10" Visibility="Collapsed">

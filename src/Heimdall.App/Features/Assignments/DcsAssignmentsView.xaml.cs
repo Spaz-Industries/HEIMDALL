@@ -123,6 +123,20 @@ namespace Heimdall.App.Features.Assignments
         private void SearchReplaceLabelsClicked(object sender, RoutedEventArgs e) => _labels.SearchReplaceLabelsClicked(sender, e);
         private void LoadAuthoredLabelsClicked(object sender, RoutedEventArgs e) => _labels.LoadAuthoredLabelsClicked(sender, e);
         private void RenameGenericControlClicked(object sender, RoutedEventArgs e) => _labels.RenameGenericControlClicked(sender, e);
+        private void ControlKneeboardReadabilityClicked(object sender, RoutedEventArgs e)
+        {
+            if (_state.Context?.Working is not { } working || _state.Diagram is not { } diagram)
+                return;
+            var controlKey = _state.Selected?.Control ?? _state.InputKey;
+            if (string.IsNullOrWhiteSpace(controlKey)) return;
+            var deviceId = working.Configuration.Profiles.FirstOrDefault(x => x.Id == diagram.ProfileId)?.DeviceId ?? diagram.Device;
+            new KneeboardReadabilityOverridesWindow("Control",
+                moduleId: working.Configuration.Module.DcsId,
+                deviceId: deviceId,
+                controlKey: controlKey)
+            { Owner = Window.GetWindow(this) }.ShowDialog();
+            RefreshDiagram();
+        }
         protected override void RefreshBrowserEditorCore()
         {
             SelectionEditor.ShowCommandLabel(CommandManager.SelectedCommand?.Name);

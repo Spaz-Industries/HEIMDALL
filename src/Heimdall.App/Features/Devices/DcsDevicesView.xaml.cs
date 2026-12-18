@@ -680,6 +680,18 @@ namespace Heimdall.App.Features.Devices
             AdvancedProperties.BringIntoView();
         }
 
+        private void DeviceKneeboardReadabilityClicked(object sender, RoutedEventArgs e)
+        {
+            if (_context?.Working is null || ManagedDevices.SelectedItem is not DcsWorkspaceDevice device) return;
+            var profile = _context.Working.Configuration.Profiles.FirstOrDefault(x => x.Id == device.ProfileId);
+            if (profile is null) return;
+            new KneeboardReadabilityOverridesWindow("ModuleDevice",
+                moduleId: _context.Working.Configuration.Module.DcsId,
+                deviceId: profile.DeviceId)
+            { Owner = Window.GetWindow(this) }.ShowDialog();
+            StatusMessage.Text = "Device kneeboard readability overrides updated for this module.";
+        }
+
         private void RemoveAssignedClicked(object sender, RoutedEventArgs e)
         {
             if (sender is not Button { Tag: DcsWorkspaceDevice device }) return;
