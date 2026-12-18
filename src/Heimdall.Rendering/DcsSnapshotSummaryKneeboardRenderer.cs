@@ -15,40 +15,59 @@ namespace Heimdall.Rendering
         {
             ArgumentNullException.ThrowIfNull(workspace);
             var config = visualConfig ?? HeimdallVisualConfigLoader.LoadBuiltIn();
-            if (workspace.Sources?.TryGetValue("config/kneeboard.json", out var source) != true || source is null)
-                throw new InvalidDataException("A pinned authored kneeboard manifest is required.");
-            using var document = JsonDocument.Parse(source);
-            if (!document.RootElement.TryGetProperty("summaryPages", out var summaries) ||
-                summaries.ValueKind != JsonValueKind.Array)
-                throw new InvalidDataException("The authored summary page mapping is missing.");
+            using var document = ReadManifest(workspace);
+            var summaries = ReadSummaries(document.RootElement);
             var pages = workspace.Pages.Where(x => x.Kind == KneeboardPageKind.Summary).ToArray();
             if (summaries.GetArrayLength() != pages.Length)
                 throw new InvalidDataException("Summary pages differ from the pinned manifest.");
             var ordered = workspace.Pages.OrderBy(x => x.Order).ThenBy(x => x.StableKey, StringComparer.Ordinal).ToArray();
             var results = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
             foreach (var summary in summaries.EnumerateArray())
-            {
-                var key = summary.GetProperty("file").GetString() ?? "";
-                if (key.Length == 0 || !key.All(x => char.IsAsciiLetterOrDigit(x) || x is '-' or '_') ||
-                    pages.Count(x => x.StableKey == key && x.ModuleId == workspace.Configuration.Module.Id) != 1)
-                    throw new InvalidDataException("Missing or unsafe authored summary page: " + key);
-                if (!summary.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array ||
-                    items.GetArrayLength() is < 1 or > 14)
-                    throw new InvalidDataException("The summary requires one to fourteen authored device cards.");
-                var index = Array.FindIndex(ordered, x => x.Kind == KneeboardPageKind.Summary && x.StableKey == key);
-                var rendered = Render(summary, items, index + 1, ordered.Length, transparent, config);
-                for (var part = 0; part < rendered.Count; part++)
-                {
-                    var suffix = part == 0 ? "" : $"-{part + 1:D3}";
-                    var path = $"KNEEBOARD/{workspace.Configuration.Module.DcsId}/{key}{suffix}.png";
-                    if (!results.TryAdd(path, rendered[part]))
-                        throw new InvalidDataException("Duplicate summary page: " + path);
-                }
-            }
+                AddSummaryPages(workspace, pages, ordered, summary, transparent, config, results);
             return results;
         }
         #endregion END Public
         #region BEGIN private helpers
+        private static JsonDocument ReadManifest(DcsEditorWorkspaceSnapshot workspace)
+        {
+            if (workspace.Sources?.TryGetValue("config/kneeboard.json", out var source) != true || source is null)
+                throw new InvalidDataException("A pinned authored kneeboard manifest is required.");
+            return JsonDocument.Parse(source);
+        }
+
+        private static JsonElement ReadSummaries(JsonElement root)
+        {
+            if (!root.TryGetProperty("summaryPages", out var summaries) || summaries.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException("The authored summary page mapping is missing.");
+            return summaries;
+        }
+
+        private static void AddSummaryPages(
+            DcsEditorWorkspaceSnapshot workspace,
+            KneeboardPage[] pages,
+            KneeboardPage[] ordered,
+            JsonElement summary,
+            bool transparent,
+            HeimdallVisualConfig config,
+            SortedDictionary<string, byte[]> results)
+        {
+            var key = summary.GetProperty("file").GetString() ?? "";
+            if (key.Length == 0 || !key.All(x => char.IsAsciiLetterOrDigit(x) || x is '-' or '_') ||
+                pages.Count(x => x.StableKey == key && x.ModuleId == workspace.Configuration.Module.Id) != 1)
+                throw new InvalidDataException("Missing or unsafe authored summary page: " + key);
+            if (!summary.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array ||
+                items.GetArrayLength() is < 1 or > 14)
+                throw new InvalidDataException("The summary requires one to fourteen authored device cards.");
+            var index = Array.FindIndex(ordered, x => x.Kind == KneeboardPageKind.Summary && x.StableKey == key);
+            var rendered = Render(summary, items, index + 1, ordered.Length, transparent, config);
+            for (var part = 0; part < rendered.Count; part++)
+            {
+                var suffix = part == 0 ? "" : $"-{part + 1:D3}";
+                var path = $"KNEEBOARD/{workspace.Configuration.Module.DcsId}/{key}{suffix}.png";
+                if (!results.TryAdd(path, rendered[part]))
+                    throw new InvalidDataException("Duplicate summary page: " + path);
+            }
+        }
 
         // Each row takes the height of its tallest card. Oversized rows continue on new
         // kneeboard pages, so even a single very long description cannot be clipped.
