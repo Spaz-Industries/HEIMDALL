@@ -59,6 +59,11 @@
     "LegendWidth": 1092,
     "LegendRowHeight": 28,
     "LegendCornerRadius": 8,
+    "SplitMode": "Single",
+    "SplitLandscapeAspectRatio": 1.15,
+    "SplitTopBottomOverlap": 0.04,
+    "SplitLeftRightOverlap": 0.22,
+    "DarkCockpitContrast": false,
     "SummaryAccents": {
       "cyan": {
         "Fill": "#15314e",

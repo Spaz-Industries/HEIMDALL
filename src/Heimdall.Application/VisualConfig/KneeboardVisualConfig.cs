@@ -18,5 +18,10 @@ namespace Heimdall.Application.VisualConfig
         float LegendWidth,
         float LegendRowHeight,
         float LegendCornerRadius,
-        IReadOnlyDictionary<string, AccentStyleConfig> SummaryAccents);
+        IReadOnlyDictionary<string, AccentStyleConfig> SummaryAccents,
+        string SplitMode = "Single",
+        float SplitLandscapeAspectRatio = 1.15f,
+        float SplitTopBottomOverlap = 0.04f,
+        float SplitLeftRightOverlap = 0.22f,
+        bool DarkCockpitContrast = false);
 }

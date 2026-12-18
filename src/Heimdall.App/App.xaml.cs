@@ -65,6 +65,7 @@ namespace Heimdall.App
             EditionAccess.Load();
             var visualConfigStore = new FileVisualConfigStore(userFolder);
             var visualConfigProvider = new HeimdallVisualConfigProvider(visualConfigStore.Load());
+            HeimdallVisualConfigLoader.SetActiveProvider(visualConfigProvider);
             AppearanceManager.Configure(new FileAppearanceStore(userFolder), visualConfigProvider);
             var recovery = new UserDataRecoveryService(userFolder, ApplicationVersion.Label);
             var connectionString = new SqliteConnectionStringBuilder { DataSource = Path.Combine(userFolder, "ipia.db"),
@@ -186,6 +187,7 @@ namespace Heimdall.App
         protected virtual void Dispose(bool disposing)
         {
             if (!disposing) return;
+            HeimdallVisualConfigLoader.SetActiveProvider(null);
             CloseDatabase();
             _dataLease?.Dispose();
             _dataLease = null;

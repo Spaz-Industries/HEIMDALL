@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Heimdall.Application.Interfaces;
 
 namespace Heimdall.Application.VisualConfig
 {
@@ -16,6 +17,7 @@ namespace Heimdall.Application.VisualConfig
             MaxDepth = 8
         };
         private static readonly Lazy<HeimdallVisualConfig> BuiltIn = new(LoadEmbeddedBuiltIn);
+        private static IHeimdallVisualConfigProvider? _activeProvider;
 
         #region BEGIN Public
         /// <summary>Maximum allowed UTF-8 byte length for visual configuration JSON documents.</summary>
@@ -23,6 +25,12 @@ namespace Heimdall.Application.VisualConfig
 
         /// <summary>Returns the cached, validated built-in visual configuration.</summary>
         public static HeimdallVisualConfig LoadBuiltIn() => BuiltIn.Value;
+
+        /// <summary>Returns the active provider's configuration when registered, or built-in defaults otherwise.</summary>
+        public static HeimdallVisualConfig ResolveCurrent() => _activeProvider?.Current ?? BuiltIn.Value;
+
+        /// <summary>Registers or clears the application-wide visual configuration provider.</summary>
+        public static void SetActiveProvider(IHeimdallVisualConfigProvider? provider) => _activeProvider = provider;
 
         /// <summary>Parses and validates a complete visual configuration JSON document.</summary>
         public static HeimdallVisualConfig Parse(string json)
@@ -133,6 +141,11 @@ namespace Heimdall.Application.VisualConfig
                 throw new ArgumentException("Kneeboard legend geometry must be finite and non-negative.");
             if (kneeboard.SummaryAccents is null || !kneeboard.SummaryAccents.ContainsKey("default"))
                 throw new ArgumentException("Kneeboard.SummaryAccents must include a 'default' accent.");
+            if (kneeboard.SplitMode is not ("Single" or "AutoSplit" or "TopBottom" or "LeftRight"))
+                throw new ArgumentException("Kneeboard.SplitMode must be Single, AutoSplit, TopBottom, or LeftRight.");
+            RequireRange(kneeboard.SplitLandscapeAspectRatio, 0.2, 5.0, "Kneeboard.SplitLandscapeAspectRatio");
+            RequireRange(kneeboard.SplitTopBottomOverlap, 0, 0.4, "Kneeboard.SplitTopBottomOverlap");
+            RequireRange(kneeboard.SplitLeftRightOverlap, 0, 0.4, "Kneeboard.SplitLeftRightOverlap");
             foreach (var (name, accent) in kneeboard.SummaryAccents)
             {
                 ArgumentException.ThrowIfNullOrWhiteSpace(name);
