@@ -68,6 +68,69 @@ namespace Heimdall.Tests
             }, default);
             Assert.True(result.Committed); Assert.Equal("Durable", native.Snapshot.Name); Assert.Null(context.State.Operation);
         }
+        /// <summary>Consolidated state and notification aliases reflect authoritative workspace state without duplicating subscriptions.</summary>
+        [Fact]
+        public void Shared_state_and_notification_aliases_reflect_authoritative_state()
+        {
+            using var issuer = new OwnerLicenseTestIssuer(); var context = new ProfileWorkspaceContextProbe();
+            Assert.Same(context.NativeSelection, context.Selection);
+            Assert.True(context.Refreshing);
+            context.Refreshing = false;
+            Assert.False(context.Refreshing);
+            Assert.False(context.Disposed);
+            Assert.False(context.Busy);
+            Assert.False(context.Testing);
+            Assert.False(context.Identifying);
+            Assert.False(context.Scanning);
+            Assert.Equal(context.Context, context.AssignmentContext);
+
+            context.Session = Open(issuer.Policy);
+            context.SetEditedName("  Trimmed Name  ");
+            Assert.Equal("Trimmed Name", context.EditedName);
+
+            var busyObserved = false;
+            context.RunOperation(WorkspaceOperationKind.NativeEdit, _ =>
+            {
+                busyObserved = context.Busy;
+                return new(WorkspaceOperationOutcome.Applied, "");
+            });
+            Assert.True(busyObserved);
+            Assert.False(context.Busy);
+
+            Assert.True(context.TryStartActivity(WorkspaceActivityKind.Test, out var testLease).Enabled);
+            using (testLease)
+            {
+                Assert.NotNull(testLease);
+                Assert.True(context.Testing);
+                Assert.False(context.Identifying);
+                Assert.False(context.Scanning);
+            }
+            Assert.True(context.TryStartActivity(WorkspaceActivityKind.Identify, out var identifyLease).Enabled);
+            using (identifyLease)
+            {
+                Assert.NotNull(identifyLease);
+                Assert.True(context.Identifying);
+                Assert.False(context.Testing);
+                Assert.False(context.Scanning);
+            }
+            Assert.True(context.TryStartActivity(WorkspaceActivityKind.Scan, out var scanLease).Enabled);
+            using (scanLease)
+            {
+                Assert.NotNull(scanLease);
+                Assert.True(context.Scanning);
+                Assert.False(context.Testing);
+                Assert.False(context.Identifying);
+            }
+            Assert.False(context.Scanning);
+
+            var events = 0;
+            context.StateChanged += (_, _) => events++;
+            context.NotifyChanged();
+            Assert.Equal(0, events);
+
+            context.Dispose();
+            Assert.True(context.Disposed);
+        }
         #endregion END Public
         #region BEGIN private helpers
         private static GameProfileSession Open(Heimdall.Application.EditionPolicy policy)
