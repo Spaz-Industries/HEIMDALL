@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Heimdall.Application;
 using Heimdall.Application.Interfaces;
+using Heimdall.Application.VisualConfig;
 
 namespace Heimdall.App
 {
@@ -22,7 +23,12 @@ namespace Heimdall.App
         private static AppearanceSettings _active = new();
         private static BitmapSource? _image;
         private static bool _observingContrast;
+        private static EventHandler<HeimdallVisualConfig>? _visualConfigHandler;
         #region BEGIN Public
+        /// <summary>Gets the active declarative visual configuration provider.</summary>
+        public static IHeimdallVisualConfigProvider VisualConfigProvider { get; private set; } = new HeimdallVisualConfigProvider();
+        /// <summary>Gets the active immutable declarative visual configuration.</summary>
+        public static HeimdallVisualConfig VisualConfig => VisualConfigProvider.Current;
         /// <summary>Gets the selected profile's accepted appearance store.</summary>
         public static IAppearanceStore? Store { get; private set; }
         /// <summary>Gets the current appearance load/preview diagnostic.</summary>
@@ -32,8 +38,13 @@ namespace Heimdall.App
         /// <summary>Gets the unlocked decoded preview image.</summary>
         public static BitmapSource? Image => _image;
         /// <summary>Loads the active profile before its windows are displayed.</summary>
-        public static void Configure(IAppearanceStore? store)
+        public static void Configure(IAppearanceStore? store, IHeimdallVisualConfigProvider? visualConfig = null)
         {
+            if (_visualConfigHandler is not null)
+                VisualConfigProvider.Changed -= _visualConfigHandler;
+            VisualConfigProvider = visualConfig ?? new HeimdallVisualConfigProvider();
+            _visualConfigHandler = (_, _) => Reapply();
+            VisualConfigProvider.Changed += _visualConfigHandler;
             Store = store;
             if (!_observingContrast)
             {
@@ -152,6 +163,12 @@ namespace Heimdall.App
         /// <summary>Releases fixture preview state before palette-only smoke; never changes the edition entitlement.</summary>
         internal static void ResetForTests()
         {
+            if (_visualConfigHandler is not null)
+            {
+                VisualConfigProvider.Changed -= _visualConfigHandler;
+                _visualConfigHandler = null;
+            }
+            VisualConfigProvider = new HeimdallVisualConfigProvider();
             if (_overlay is not null) System.Windows.Application.Current.Resources.MergedDictionaries.Remove(_overlay);
             _overlay = null; Store = null; _active = new(); _image = null; _images.Clear();
         }

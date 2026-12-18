@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Heimdall.Application.VisualConfig;
 
 namespace Heimdall.Application
 {
@@ -57,7 +58,8 @@ namespace Heimdall.Application
             if (value.Accent is not null) _ = AppearanceColors.Parse(value.Accent);
             if (value.Palette is not null) ValidatePalette(value.Palette);
             if (value.Image is not null && !ImageName().IsMatch(value.Image)) throw new ArgumentException("Invalid managed image reference.");
-            if (!Range(value.Opacity, 0, 0.3) || !Range(value.Horizontal, 0, 1) || !Range(value.Vertical, 0, 1) ||
+            var ui = HeimdallVisualConfigLoader.LoadBuiltIn().UiAppearance;
+            if (!Range(value.Opacity, 0, ui.MaxPhotoOpacity) || !Range(value.Horizontal, 0, 1) || !Range(value.Vertical, 0, 1) ||
                 !Range(value.ArtworkOpacity, 0, 1) || !Range(value.Tint, 0, 1) || !Range(value.PanelOpacity, 0, 1) || !Range(value.ControlOpacity, 0, 1) || value.Fit is not ("Fill" or "Fit"))
                 throw new ArgumentException("Appearance adjustments are outside the supported readability limits.");
         }
@@ -77,8 +79,9 @@ namespace Heimdall.Application
         /// <summary>Rejects an accent or text color that cannot remain readable on the supplied background.</summary>
         public static void RequireContrast(string foreground, string background, string description)
         {
-            if (AppearanceColors.Contrast(AppearanceColors.Parse(foreground), AppearanceColors.Parse(background)) < 4.5)
-                throw new ArgumentException(description + " needs at least 4.5:1 contrast. Choose a darker or lighter color.");
+            var minimum = HeimdallVisualConfigLoader.LoadBuiltIn().UiAppearance.MinimumContrastRatio;
+            if (AppearanceColors.Contrast(AppearanceColors.Parse(foreground), AppearanceColors.Parse(background)) < minimum)
+                throw new ArgumentException($"{description} needs at least {minimum:0.0}:1 contrast. Choose a darker or lighter color.");
         }
         #endregion END Public
         #region BEGIN private helpers

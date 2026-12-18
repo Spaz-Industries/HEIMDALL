@@ -2,6 +2,7 @@ using System.IO;
 using Heimdall.App.Games;
 using System.Windows;
 using Heimdall.Application.Interfaces;
+using Heimdall.Application.VisualConfig;
 using Heimdall.Application;
 using Heimdall.Dcs;
 using Heimdall.Infrastructure;
@@ -62,7 +63,9 @@ namespace Heimdall.App
             }
             var userFolder = releaseSmoke ? Path.GetFullPath(e.Args[1]) : profile.DataDirectory;
             EditionAccess.Load();
-            AppearanceManager.Configure(new FileAppearanceStore(userFolder));
+            var visualConfigStore = new FileVisualConfigStore(userFolder);
+            var visualConfigProvider = new HeimdallVisualConfigProvider(visualConfigStore.Load());
+            AppearanceManager.Configure(new FileAppearanceStore(userFolder), visualConfigProvider);
             var recovery = new UserDataRecoveryService(userFolder, ApplicationVersion.Label);
             var connectionString = new SqliteConnectionStringBuilder { DataSource = Path.Combine(userFolder, "ipia.db"),
                                                                        ForeignKeys = true }
@@ -108,6 +111,8 @@ namespace Heimdall.App
             }
             var registrations =
                 new ServiceCollection()
+                    .AddSingleton<IVisualConfigStore>(visualConfigStore)
+                    .AddSingleton<IHeimdallVisualConfigProvider>(visualConfigProvider)
                     .AddSingleton(supportReports)
                     .AddSingleton(_loggerFactory)
                     .AddSingleton(typeof(ILogger<>), typeof(AssemblyLogger<>))
