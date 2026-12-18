@@ -66,7 +66,7 @@ namespace Heimdall.App
             var visualConfigStore = new FileVisualConfigStore(userFolder);
             var visualConfigProvider = new HeimdallVisualConfigProvider(visualConfigStore.Load());
             HeimdallVisualConfigLoader.SetActiveProvider(visualConfigProvider);
-            AppearanceManager.Configure(new FileAppearanceStore(userFolder), visualConfigProvider);
+            AppearanceManager.Configure(new FileAppearanceStore(userFolder), visualConfigProvider, visualConfigStore);
             var recovery = new UserDataRecoveryService(userFolder, ApplicationVersion.Label);
             var connectionString = new SqliteConnectionStringBuilder { DataSource = Path.Combine(userFolder, "ipia.db"),
                                                                        ForeignKeys = true }

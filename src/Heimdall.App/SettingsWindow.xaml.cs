@@ -1,7 +1,9 @@
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using Heimdall.Application;
 using Heimdall.Application.Interfaces;
+using Heimdall.Application.VisualConfig;
 
 namespace Heimdall.App
 {
@@ -24,6 +26,11 @@ namespace Heimdall.App
             SaveStatus.Text = _settings.LastError ?? AppearanceManager.LastError ?? EditionAccess.Store.LastError ?? string.Empty;
             CustomizeAppearance.IsEnabled = EditionAccess.Policy.HasPremium && AppearanceManager.Store is not null;
             SavedGamesFolder.Text = _settings.Current.SavedGamesDcsFolder;
+            var kneeboard = AppearanceManager.VisualConfig.Kneeboard;
+            KneeboardSplitChoice.SelectedItem = KneeboardSplitChoice.Items.OfType<ComboBoxItem>()
+                .FirstOrDefault(item => string.Equals(item.Tag as string, kneeboard.SplitMode, StringComparison.Ordinal))
+                ?? KneeboardSplitChoice.Items[0];
+            DarkCockpitContrastCheck.IsChecked = kneeboard.DarkCockpitContrast;
             _ready = true;
         }
 
@@ -85,6 +92,29 @@ namespace Heimdall.App
             var behavior = Enum.Parse<OccupiedDestinationBehavior>(value);
             SaveStatus.Text = _settings.TryUpdateOccupiedDestinationBehavior(behavior) ? "Destination behavior saved."
                                                                                        : _settings.LastError;
+        }
+
+        private void KneeboardVisualConfigChanged(object sender, RoutedEventArgs e)
+        {
+            if (!_ready || KneeboardSplitChoice.SelectedItem is not ComboBoxItem { Tag: string splitMode })
+                return;
+            var highContrast = DarkCockpitContrastCheck.IsChecked == true;
+            var patch = JsonSerializer.Serialize(new
+            {
+                Kneeboard = new { SplitMode = splitMode, DarkCockpitContrast = highContrast }
+            });
+            try
+            {
+                var store = AppearanceManager.VisualConfigStore;
+                var merged = HeimdallVisualConfigLoader.MergeOverrideJson(store?.ReadOverrideJson(), patch);
+                AppearanceManager.VisualConfigProvider.ApplyOverrideJson(merged);
+                store?.SaveOverrideJson(merged);
+                SaveStatus.Text = "Kneeboard readability preferences saved.";
+            }
+            catch (Exception ex) when (ex is ArgumentException or JsonException or System.IO.IOException or UnauthorizedAccessException)
+            {
+                SaveStatus.Text = "Could not save kneeboard preferences: " + ex.Message;
+            }
         }
         #endregion END private helpers
     }

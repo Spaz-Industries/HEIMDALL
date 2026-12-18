@@ -10,6 +10,8 @@ namespace Heimdall.Application.Interfaces
         string? LastError { get; }
         /// <summary>Loads the active configuration, merging any valid profile override onto built-in defaults.</summary>
         HeimdallVisualConfig Load();
+        /// <summary>Reads the raw saved override JSON text when present, or null when using defaults.</summary>
+        string? ReadOverrideJson();
         /// <summary>Validates and atomically saves a partial JSON override for the profile.</summary>
         void SaveOverrideJson(string overrideJson);
         /// <summary>Removes any saved profile override so built-in defaults take effect.</summary>

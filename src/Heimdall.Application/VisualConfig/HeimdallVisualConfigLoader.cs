@@ -54,6 +54,29 @@ namespace Heimdall.Application.VisualConfig
             return Parse(baseNode.ToJsonString());
         }
 
+        /// <summary>Merges a new partial JSON patch into an optional existing partial override JSON while validating against built-in defaults.</summary>
+        public static string MergeOverrideJson(string? existingOverrideJson, string patchJson)
+        {
+            CheckJson(patchJson);
+            var patchNode = JsonNode.Parse(patchJson) as JsonObject
+                ?? throw new ArgumentException("Visual configuration override must be a JSON object.", nameof(patchJson));
+            JsonObject merged;
+            if (!string.IsNullOrWhiteSpace(existingOverrideJson))
+            {
+                CheckJson(existingOverrideJson);
+                merged = JsonNode.Parse(existingOverrideJson) as JsonObject
+                    ?? throw new ArgumentException("Visual configuration override must be a JSON object.", nameof(existingOverrideJson));
+                MergeObjects(merged, patchNode);
+            }
+            else
+            {
+                merged = patchNode;
+            }
+            var result = merged.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+            _ = ParseAndApplyOverride(LoadBuiltIn(), result);
+            return result;
+        }
+
         /// <summary>Validates schema version, color tokens, typography sizes, canvas geometry and UI readability bounds.</summary>
         public static void Validate(HeimdallVisualConfig config)
         {

@@ -84,6 +84,38 @@ namespace Heimdall.Tests
             Assert.Equal(SKColor.Parse("#66d9ff"), bitmap.GetPixel(72, 1388));
             Assert.Equal(SKColor.Parse("#ff6b6b"), bitmap.GetPixel(72, 1416));
         }
+
+        /// <summary>MergeOverrideJson preserves unrelated user overrides when Preferences updates kneeboard split and contrast.</summary>
+        [Fact]
+        public void MergeOverrideJson_preserves_existing_overrides_and_store_reads_raw_json()
+        {
+            var fresh = HeimdallVisualConfigLoader.MergeOverrideJson(null, """{"Kneeboard":{"SplitMode":"AutoSplit","DarkCockpitContrast":true}}""");
+            var merged = HeimdallVisualConfigLoader.MergeOverrideJson(
+                """{"Typography":{"KneeboardTitleSize":48}}""",
+                """{"Kneeboard":{"SplitMode":"TopBottom","DarkCockpitContrast":true}}""");
+
+            var parsedFresh = HeimdallVisualConfigLoader.ParseAndApplyOverride(HeimdallVisualConfigLoader.LoadBuiltIn(), fresh);
+            Assert.Equal("AutoSplit", parsedFresh.Kneeboard.SplitMode);
+            Assert.True(parsedFresh.Kneeboard.DarkCockpitContrast);
+
+            var parsedMerged = HeimdallVisualConfigLoader.ParseAndApplyOverride(HeimdallVisualConfigLoader.LoadBuiltIn(), merged);
+            Assert.Equal(48f, parsedMerged.Typography.KneeboardTitleSize);
+            Assert.Equal("TopBottom", parsedMerged.Kneeboard.SplitMode);
+            Assert.True(parsedMerged.Kneeboard.DarkCockpitContrast);
+
+            var root = Path.Combine(Path.GetTempPath(), "heimdall-merge-store-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var store = new Heimdall.Infrastructure.FileVisualConfigStore(root);
+                Assert.Null(store.ReadOverrideJson());
+                store.SaveOverrideJson(merged);
+                Assert.Equal(merged, store.ReadOverrideJson());
+            }
+            finally
+            {
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
         #endregion END Public
 
         #region BEGIN private helpers
