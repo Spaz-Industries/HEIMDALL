@@ -21,27 +21,22 @@ namespace Heimdall.App.Games.WarThunder
         WarThunderDevicesView _devices,
         WarThunderAssignmentsView _assignments,
         Window owner)
+        : GameAssignmentDrawingBase(owner, _assignments.DrawingCanvas, _assignments.DrawingScroll, _assignments.Zoom, "war-thunder.diagram", _devices.ControllerPreview)
     {
-        private readonly HardwareDiagramPresenter _presenter = new(_assignments.DrawingCanvas);
-        private readonly DiagramViewport _viewport = new(_assignments.DrawingScroll, _assignments.DrawingCanvas, _assignments.Zoom, "war-thunder.diagram");
         #region BEGIN Public
-        internal HardwareDiagramPresenter Presenter => _presenter;
-        internal DiagramViewport Viewport => _viewport;
-        internal void Start() => _viewport.EnablePanning();
+        internal void Start() => EnablePanning();
         #endregion END Public
         #region BEGIN private helpers
         internal void ShowDrawing()
         {
-            _assignments.DrawingCanvas.Children.Clear(); _presenter.Regions.Clear();
+            ClearDrawingSurface();
             var drawing = context.SelectedDevice is { } id ? context.Session?.DrawingId(id) : null;
             var hardware = context.Drawings.FirstOrDefault(item => item.DeviceId == drawing);
             controllers().RefreshPhysicalMap();
-            _devices.ControllerPreview.Clear();
             if (hardware is not null)
             {
                 var page = WarThunderDrawingProjection.Diagram(hardware.Diagram, context.Session!.Snapshot.Profile, context.SelectedDevice!, context.PhysicalMap);
-                _devices.ControllerPreview.Show(hardware.Diagram, page, AppearanceManager.ArtworkOpacityFor(owner));
-                _presenter.Show(hardware.Diagram, page, Interactions(), AppearanceManager.ArtworkOpacityFor(owner));
+                ShowDiagram(hardware.Diagram, page, Interactions());
                 _assignments.Artwork.Feedback.Text = context.PhysicalMap.Message;
             }
             _assignments.Artwork.Viewport.Visibility = hardware is null ? Visibility.Collapsed : Visibility.Visible;
@@ -50,7 +45,7 @@ namespace Heimdall.App.Games.WarThunder
             if (hardware is null) _assignments.Artwork.Hint.Text = context.PhysicalMap.Message + " Choose a controller drawing on Devices.";
             editing().RefreshInputState();
         }
-        internal void RefreshActions() => _presenter.RefreshActions(Interactions());
+        internal void RefreshActions() => RefreshDiagramActions(Interactions());
         private HardwareDiagramInteractions Interactions() =>
             new HardwareDiagramInteractions(
                     editing().SelectPhysicalControl, context.PhysicalMap.Inputs.Count > 0 ? editing().DropPhysicalCommand : null,

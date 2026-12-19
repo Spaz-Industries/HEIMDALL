@@ -24,15 +24,12 @@ namespace Heimdall.App.Games.Squadrons
         SquadronsAssignmentsView _assignmentsView,
         Window owner,
         Func<SquadronsControllerPresenter> controllers)
+        : GameAssignmentDrawingBase(owner, _assignmentsView.DrawingCanvas, _assignmentsView.DrawingScroll, _assignmentsView.DrawingZoom, "squadrons.diagram", _devicesView.ControllerPreview)
     {
-        private readonly HardwareDiagramPresenter _drawingPresenter = new(_assignmentsView.DrawingCanvas);
-        private readonly DiagramViewport _drawingViewport = new(_assignmentsView.DrawingScroll, _assignmentsView.DrawingCanvas,
-            _assignmentsView.DrawingZoom, "squadrons.diagram");
         #region BEGIN Public
-        internal HardwareDiagramPresenter Presenter => _drawingPresenter;
         internal void Start()
         {
-            _drawingViewport.EnablePanning();
+            EnablePanning();
             // Any drawing-area drop outside a verified callout must be explained.
             _assignmentsView.DrawingCanvas.AllowDrop = true;
             _assignmentsView.DrawingCanvas.DragOver += (_, e) =>
@@ -59,8 +56,7 @@ namespace Heimdall.App.Games.Squadrons
         {
             controllers().Input?.Stop();
             _assignmentsView.FitDrawingButton.IsEnabled = false;
-            _assignmentsView.DrawingCanvas.Children.Clear();
-            _drawingPresenter.Regions.Clear();
+            ClearDrawingSurface(clearPreview: false);
             _assignmentsView.DrawingCanvas.Width = 600; _assignmentsView.DrawingCanvas.Height = 200;
             _assignmentsView.DrawingHint.Visibility = Visibility.Visible;
             _assignmentsView.InputActivity.Visibility = Visibility.Visible;
@@ -69,15 +65,12 @@ namespace Heimdall.App.Games.Squadrons
             var slot = context.SelectedController;
             var pin = slot is null ? null : session?.HardwarePin(slot);
             // A native physical link does not imply an artwork catalog identity.
-            var oldRefreshing = context.Refreshing;
-            context.Refreshing = true;
-            try
+            WithRefreshing(context, () =>
             {
                 _devicesView.DrawingPicker.ItemsSource = context.Drawings.Where(x => !string.IsNullOrWhiteSpace(x.Diagram.Svg))
                     .OrderBy(x => x.Title, StringComparer.OrdinalIgnoreCase).ToArray();
                 _devicesView.DrawingPicker.SelectedItem = context.Drawings.FirstOrDefault(x => x.DeviceId == (slot is null ? null : context.Session?.DrawingId(slot)));
-            }
-            finally { context.Refreshing = oldRefreshing; }
+            });
             var links = ControllerLinkState.For(pin is not null, slot is not null && context.Session?.DrawingId(slot) is not null,
                 session?.AccessMessage.Length == 0, controllers().Identification.Running || (controllers().Input?.Running ?? false) || context.ScanningInputs);
             _devicesView.DrawingPicker.IsEnabled = links.SelectDrawing && context.Drawings.Count > 0;
@@ -87,11 +80,11 @@ namespace Heimdall.App.Games.Squadrons
                 slot is not null && context.Session?.DrawingId(slot) is not null);
             _devicesView.DrawingPicker.ToolTip = links.UnlinkDrawing ? "Unlink drawing before choosing another drawing." : "Choose an optional drawing.";
             if (session is not null && slot is not null && _devicesView.DrawingPicker.SelectedItem is WorkspaceHardware preview)
-                _devicesView.ControllerPreview.Show(preview.Diagram,
+                Preview.Show(preview.Diagram,
                     SquadronsDrawingProjection.Diagram(session.Name, preview.Diagram, context.Rows, slot, "All"),
-                    AppearanceManager.ArtworkOpacityFor(owner));
+                    ArtworkOpacity);
             else
-                _devicesView.ControllerPreview.Clear();
+                Preview.Clear();
             if (_assignmentsView.DrawingPanel.IsExpanded != true) return;
             if (session is not null && DevicePicker.SelectedItem is GameDeviceChoice system &&
                 SquadronsSystemInputDrawings.Create(system.Id, context.Rows) is { } systemDiagram)
@@ -124,11 +117,11 @@ namespace Heimdall.App.Games.Squadrons
             var section = context.DrawingSection;
             var page = SquadronsDrawingProjection.Diagram(session!.Name, diagram, context.Rows, slot, section);
             // Native clearing reviews the complete pointed-control record set, including both axis directions.
-            _drawingPresenter.Show(diagram, page,
+            ShowDiagram(diagram, page,
                 editing().DrawingInteractions(),
-                AppearanceManager.ArtworkOpacityFor(owner),
                 control => control.Label + " · " + control.InputKey + "\n" +
-                    SquadronsDrawingProjection.AssignmentSummary(control, context.Rows, slot, section));
+                    SquadronsDrawingProjection.AssignmentSummary(control, context.Rows, slot, section),
+                showPreview: false);
             _assignmentsView.DrawingHint.Visibility = _assignmentsView.InputActivity.Visibility = Visibility.Collapsed;
             _assignmentsView.DrawingScroll.Visibility = Visibility.Visible;
             _assignmentsView.FitDrawingButton.IsEnabled = true;
@@ -141,27 +134,25 @@ namespace Heimdall.App.Games.Squadrons
             {
                 var rows = assignments.GetValueOrDefault(control.InputKey) ?? [];
                 var selected = rows.Count == 0 ? null : rows[0];
-                var oldRefreshing = context.Refreshing;
-                context.Refreshing = true;
-                try
+                WithRefreshing(context, () =>
                 {
                     _assignmentsView.BindingsGrid.SelectedItem = null;
                     _assignmentsView.BindingsGrid.ItemsSource = rows;
                     _assignmentsView.BindingsGrid.SelectedItem = selected;
-                }
-                finally { context.Refreshing = oldRefreshing; }
+                });
                 _assignmentsView.CountText.Text = control.Label + " · " + rows.Count + " captured assignments · read-only.";
                 _assignmentsView.EmptyState.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
                 _assignmentsView.EmptyState.Text = "No captured assignments on this input in the current context.";
                 _assignmentsView.RefreshNativeAssignments();
             }
-            _drawingPresenter.Show(diagram, SquadronsSystemInputDrawings.Diagram(title, diagram, assignments, context.DrawingSection),
-                new HardwareDiagramInteractions(Select, Inspect: Select), AppearanceManager.ArtworkOpacityFor(owner),
+            ShowDiagram(diagram, SquadronsSystemInputDrawings.Diagram(title, diagram, assignments, context.DrawingSection),
+                new HardwareDiagramInteractions(Select, Inspect: Select),
                 control => control.Label + " · read-only\n" + string.Join("\n",
                     (assignments.GetValueOrDefault(control.InputKey) ?? [])
                         .Select(row => row.CommandName + " · " + row.InputLabel + "\n" +
                             string.Join(", ", row.Native.Fields.OrderBy(field => field.Key, StringComparer.Ordinal)
-                                .Select(field => field.Key + "=" + field.Value)))));
+                                .Select(field => field.Key + "=" + field.Value)))),
+                showPreview: false);
             _assignmentsView.DrawingHint.Visibility = _assignmentsView.InputActivity.Visibility = Visibility.Collapsed;
             _assignmentsView.DrawingScroll.Visibility = Visibility.Visible;
             _assignmentsView.FitDrawingButton.IsEnabled = true;
@@ -187,13 +178,13 @@ namespace Heimdall.App.Games.Squadrons
             StatusText.Text = "Drawing unlinked. Choose another drawing or save this change.";
         });
 
-        internal void FitDrawingClicked(object sender, RoutedEventArgs e) => _drawingViewport.Fit();
+        internal void FitDrawingClicked(object sender, RoutedEventArgs e) => FitViewport();
 
         internal void DrawingExpanded(object sender, RoutedEventArgs e)
         {
             if (!ReferenceEquals(e.OriginalSource, _assignmentsView.DrawingPanel)) return;
 
-            if (!context.Refreshing && _drawingPresenter is not null) run(RenderDrawing);
+            if (!context.Refreshing) run(RenderDrawing);
         }
         #endregion END private helpers
     }
