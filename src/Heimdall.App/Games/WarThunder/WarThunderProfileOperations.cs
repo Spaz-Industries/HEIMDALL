@@ -25,7 +25,7 @@ namespace Heimdall.App.Games.WarThunder
         Window owner,
         EventHandler sessionChanged,
         Func<WarThunderControllerPresenter> controllers,
-        Action refreshChrome)
+        Action refreshChrome) : GameProfileOperationsUiBase(context, owner, "war-thunder", () => controllers().Input.Stop())
     {
         #region BEGIN Public
         /// <summary>Native post-commit refresh for the shared save sequence; persistence itself is owned by <see cref="WarThunderProfileSaving"/>.</summary>
@@ -35,7 +35,6 @@ namespace Heimdall.App.Games.WarThunder
         private WarThunderImportCommand? _import;
         private WarThunderExportCommand? _export;
         private WarThunderDuplicateCommand? _duplicate;
-        private IWorkspaceInputLifetime Input => new DelegateInputLifetime(() => controllers().Input.Stop());
         private WarThunderImportCommand Import => _import ??= new(context, Input, CreateSession, Install, message => Status.Text = message);
         private WarThunderExportCommand Export => _export ??= new(context, Input, message => Status.Text = message);
         private WarThunderDuplicateCommand Duplicate => _duplicate ??= new(context, Input, CreateSession, Install);
@@ -67,31 +66,20 @@ namespace Heimdall.App.Games.WarThunder
             var workspace = installed.Session.Snapshot;
             if (context.Session is not null) context.Session.Changed -= sessionChanged;
             context.Session = installed.Session; context.Revision = installed.Revision; context.Session.Changed += sessionChanged;
-            context.Refreshing = true; ProfileName.Text = workspace.Name; context.Refreshing = false;
+            WithRefreshing(() => ProfileName.Text = workspace.Name);
             RefreshEntries(); refresh(); Remember();
         }
 
-        internal void RefreshEntries()
-        {
-            context.Refreshing = true;
-            Profiles.ItemsSource = context.Services.Store.List().Where(item => item.BackendId == "war-thunder").ToArray();
-            Profiles.SelectedItem = Profiles.Items.Cast<GameWorkspaceEntry>().FirstOrDefault(item => item.Id == context.Session?.Id);
-            context.Refreshing = false;
-        }
+        internal void RefreshEntries() => ReloadProfileChoices(Profiles);
 
         internal void DuplicateCurrent()
         {
             if (context.Session is null || !confirmLeave()) return;
-            var dialog = new GameConfigurationNameWindow(owner, "Duplicate", context.Session.Name + " copy");
-            if (dialog.ShowDialog() != true) return;
-            Duplicate.ExecuteAsync(dialog.ConfigurationName, CancellationToken.None).GetAwaiter().GetResult();
+            if (ChooseConfigurationName("Duplicate", context.Session.Name + " copy") is not { } name) return;
+            Duplicate.ExecuteAsync(name, CancellationToken.None).GetAwaiter().GetResult();
         }
 
-        internal void Remember()
-        {
-            if (context.Session is not null && context.Revision is not null)
-                context.Services.Remember(context.Services.Recent() with { BackendId = "war-thunder", WorkspaceId = context.Session.Id, DisplayName = context.Session.Name });
-        }
+        internal void Remember() => RememberCurrentProfile(requirePersistedRevision: true);
         #endregion END private helpers
     }
 }
