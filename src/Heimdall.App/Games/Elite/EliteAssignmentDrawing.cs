@@ -19,10 +19,8 @@ namespace Heimdall.App.Games.Elite
         Action Apply,
         Action Clear,
         Action<Action> Run,
-        Action<string> Status)
+        Action<string> Status) : GameAssignmentDrawingBase(owner, _assignmentsView.DiagramCanvas, _assignmentsView.DiagramScroll, _assignmentsView.DiagramZoom, "elite.diagram", _devicesView.ControllerPreview)
     {
-        private readonly HardwareDiagramPresenter _diagram = new(_assignmentsView.DiagramCanvas);
-        private readonly DiagramViewport _viewport = new(_assignmentsView.DiagramScroll, _assignmentsView.DiagramCanvas, _assignmentsView.DiagramZoom, "elite.diagram");
         private GameProfileSession? _session => context.Session;
         private bool _busy => context.Busy;
         private IReadOnlyList<SimCommand> _commands => context.Commands;
@@ -36,24 +34,22 @@ namespace Heimdall.App.Games.Elite
         {
             if (hardware.Diagram.Path.StartsWith("elite-system/", StringComparison.Ordinal))
                 return CanonicalSvgRenderer.RenderComplete(PreviewArtwork.Prepare(CompositeKneeboardRenderer.BuildDeviceSvg(hardware.Diagram, page),
-                    AppearanceManager.ArtworkOpacityFor(owner)), hardware.Diagram.Width, hardware.Diagram.Height);
-            return CompositeKneeboardRenderer.Render(hardware.Diagram, page, footer, artworkOpacity: AppearanceManager.ArtworkOpacityFor(owner));
+                    ArtworkOpacity), hardware.Diagram.Width, hardware.Diagram.Height);
+            return CompositeKneeboardRenderer.Render(hardware.Diagram, page, footer, artworkOpacity: ArtworkOpacity);
         }
 
         internal void RenderDevice()
         {
-            _devicesView.ControllerPreview.Clear();
-            StopLiveInput(); _assignmentsView.DiagramCanvas.Children.Clear(); _diagram.Regions.Clear(); _assignmentsView.DiagramHint.Visibility = Visibility.Visible;
+            StopLiveInput(); ClearDrawingSurface(); _assignmentsView.DiagramHint.Visibility = Visibility.Visible;
             UpdateInputActivityVisibility();
             if (_session is null || Device is null) return;
             var hardware = context.CurrentDrawing(Device.Id);
             if (hardware is null) { _assignmentsView.DiagramHint.Text = "No drawing selected. Assign commands using native input keys and the assignments table. You can choose an optional drawing on Devices."; return; }
             var rows = _rows.Where(x => x.DeviceId == Device.Id).ToArray();
             var page = EliteWorkspaceProjection.Diagram(_session.Name, hardware.Diagram, rows, Section);
-            _devicesView.ControllerPreview.Show(hardware.Diagram, page, AppearanceManager.ArtworkOpacityFor(owner));
             var section = Section;
             var rowsByInput = rows.Where(x => section == "All" || x.Section == section).ToLookup(x => (string?)x.Input, StringComparer.Ordinal);
-            _diagram.Show(hardware.Diagram, page, DiagramInteractions(), AppearanceManager.ArtworkOpacityFor(owner), Tooltip);
+            ShowDiagram(hardware.Diagram, page, DiagramInteractions(), Tooltip);
             string Tooltip(HardwareGraphicControl control)
             {
                 var key = EliteInputKeys.FromDiagram(hardware.Diagram, control);
@@ -84,8 +80,7 @@ namespace Heimdall.App.Games.Elite
             _assignmentsView.InputActivity.Text = text; _assignmentsView.InputActivity.ScrollToEnd();
         }
 
-        internal void FitDiagramClicked(object sender, RoutedEventArgs e) => _viewport.Fit();
-        internal HardwareDiagramPresenter Presenter => _diagram;
+        internal void FitDiagramClicked(object sender, RoutedEventArgs e) => FitViewport();
         internal Func<EliteAxisTuningWindow, bool?>? AxisTuningReview { get; set; }
         #endregion END Public
         #region BEGIN private helpers
@@ -112,7 +107,7 @@ namespace Heimdall.App.Games.Elite
         {
             if (!control.IsAxis || !CanEditControl(control) || AssignmentForControl(control) is not { IsAxis: true } row) return;
             SelectRow(row);
-            var dialog = new EliteAxisTuningWindow(owner, row.CommandName, row.Invert, row.Deadzone);
+            var dialog = new EliteAxisTuningWindow(Owner, row.CommandName, row.Invert, row.Deadzone);
             var session = _session!;
             var invert = row.Invert;
             var deadzone = row.Deadzone;
