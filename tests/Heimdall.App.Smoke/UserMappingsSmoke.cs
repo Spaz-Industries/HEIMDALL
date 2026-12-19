@@ -86,8 +86,8 @@ namespace Heimdall.App.Smoke
                 repository.SaveAsync(workspace).GetAwaiter().GetResult();
                 var editor = new DcsModuleWorkspaceWindow(new DcsModuleWorkspaceViewModel(workspace), repository: repository, deviceDiscovery: new GameSmokeDiscovery(), userMappings: library, mappingReviewConfirmation: _ => true);
                 editor.Show();
-                var choices = (ComboBox)WorkspaceUi.Find(editor, "CustomMappingRevisions")!;
-                Pump(editor, () => choices.Items.Count == 1);
+                var choices = (ComboBox)WorkspaceUi.Find(editor, "ControllerDrawingPicker")!;
+                Pump(editor, () => choices.Items.Cast<ControllerDrawingOption>().Any(x => x.CustomRevision?.Id == revision.Id));
                 StageMapping(editor, workspace.Diagrams.Single().ProfileId, revision.Id);
                 if (repository.GetAsync(workspace.Configuration.Module.Id).GetAwaiter().GetResult()!.Diagrams.Any(x => x.CustomMapping is not null))
                     throw new InvalidOperationException("Staged mapping silently changed saved module data.");
@@ -220,49 +220,27 @@ namespace Heimdall.App.Smoke
             var view = WorkspaceUi.Navigate(editor, "Devices");
             var devices = (DataGrid)view.FindName("ManagedDevices");
             devices.SelectedItem = devices.Items.Cast<DcsWorkspaceDevice>().Single(device => device.ProfileId == profileId);
-            var unlink = (Button)view.FindName("UnlinkDrawingButton");
-            var apply = (Button)view.FindName("ApplyCustomDrawingButton");
+            var picker = (ComboBox)view.FindName("ControllerDrawingPicker");
+            var apply = (Button)view.FindName("ApplyDrawingButton");
             var status = (TextBlock)view.FindName("StatusMessage");
-            if (!unlink.IsEnabled || apply.IsEnabled)
-                throw new InvalidOperationException("The selected controller must start with its drawing linked. " + status.Text);
             var fileName = (TextBox)view.FindName("ManagedFileName");
             var physicalPicker = (ComboBox)view.FindName("DetectedDevice");
             var physicalReadOnly = fileName.IsReadOnly;
             var physicalEnabled = physicalPicker.IsEnabled;
             var assignments = JsonSerializer.Serialize(editor.Session.Working!.Assignments);
-            Click(unlink);
-            VerifyDrawingLinkState(editor, view, profileId, linked: false);
-            var retained = (Button)view.FindName("UseRetainedDrawingButton");
-            Click(retained);
-            VerifyDrawingLinkState(editor, view, profileId, linked: true);
-            Click(unlink);
-            VerifyDrawingLinkState(editor, view, profileId, linked: false);
+            picker.SelectedItem = picker.Items.Cast<ControllerDrawingOption>()
+                .Single(option => option.Kind == ControllerDrawingOptionKind.Custom && option.CustomRevision?.Id == revisionId);
+            if (!apply.IsEnabled)
+                throw new InvalidOperationException("Selecting a custom drawing did not enable Apply drawing. " + status.Text);
+            Click(apply);
             if (fileName.IsReadOnly != physicalReadOnly || physicalPicker.IsEnabled != physicalEnabled ||
                 JsonSerializer.Serialize(editor.Session.Working!.Assignments) != assignments)
-                throw new InvalidOperationException("Drawing unlink/relink changed physical ownership or assignments.");
-            var revisions = (ComboBox)view.FindName("CustomMappingRevisions");
-            revisions.SelectedItem = revisions.Items.Cast<UserMappingRevision>().Single(revision => revision.Id == revisionId);
-            Click(apply);
+                throw new InvalidOperationException("Drawing adoption changed physical ownership or assignments.");
             var staged = editor.Session.Working!.Diagrams.Single(diagram => diagram.ProfileId == profileId);
             if (staged.CustomMapping?.Id != revisionId || staged.DrawingUnlinked || !status.Text.Contains("staged", StringComparison.Ordinal))
                 throw new InvalidOperationException("Custom mapping adoption was not staged. " + status.Text);
-            if (apply.IsEnabled || !unlink.IsEnabled)
-                throw new InvalidOperationException("Adopted drawing did not restore the linked selector state. " + status.Text);
-        }
-        private static void VerifyDrawingLinkState(DcsModuleWorkspaceWindow editor, UserControl view, Guid profileId, bool linked)
-        {
-            var model = editor.Session.Working!.Diagrams.Single(diagram => diagram.ProfileId == profileId);
-            var devices = (DataGrid)view.FindName("ManagedDevices");
-            var apply = (Button)view.FindName("ApplyCustomDrawingButton");
-            var unlink = (Button)view.FindName("UnlinkDrawingButton");
-            var retained = (Button)view.FindName("UseRetainedDrawingButton");
-            if (model.DrawingUnlinked != !linked || apply.IsEnabled != !linked ||
-                unlink.IsEnabled != linked || retained.IsEnabled != !linked ||
-                devices.SelectedItem is not DcsWorkspaceDevice selected || selected.ProfileId != profileId)
-                throw new InvalidOperationException("Drawing link refresh failed: linked=" + linked +
-                    ", modelUnlinked=" + model.DrawingUnlinked + ", apply=" + apply.IsEnabled +
-                    ", unlink=" + unlink.IsEnabled + ", retained=" + retained.IsEnabled + ". " +
-                    ((TextBlock)view.FindName("StatusMessage")).Text);
+            if (apply.IsEnabled)
+                throw new InvalidOperationException("Adopted drawing did not mark itself active in the unified picker. " + status.Text);
         }
         private static void Click(Button button)
         {
