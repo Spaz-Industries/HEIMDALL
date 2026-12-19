@@ -25,14 +25,11 @@ namespace Heimdall.App.Games.WarThunder
         Func<nint, IReadOnlyList<Guid>, IDeviceInputSource>? inputFactory,
         TextBlock InputStatus,
         WarThunderAssignmentsView _assignments,
-        Action refreshChrome) : IDisposable
+        Action refreshChrome) : GameControllerPresenterBase(context)
     {
-        private HardwareInputFeedback _input = null!;
+        private HardwareInputFeedback _input => Input;
         #region BEGIN Public
-        internal HardwareInputFeedback Input => _input;
-        internal void Start() => _input = new(owner, presenter, text => InputStatus.Text = text, text => _assignments.Activity.Text = text, inputFactory, context);
-        /// <summary>Invalidates discovery scans and releases foreground input resources.</summary>
-        public void Dispose() { context.StopActivity(); _input.Dispose(); }
+        internal void Start() => AttachInput(new(owner, presenter, text => InputStatus.Text = text, text => _assignments.Activity.Text = text, inputFactory, context));
         #endregion END Public
         #region BEGIN private helpers
         internal void AddController()
@@ -120,31 +117,13 @@ namespace Heimdall.App.Games.WarThunder
                 ? context.PhysicalMapFor(slot, observations[0]) : new([], "Link the controller and rescan its inputs on Devices.");
         }
 
-        internal async Task RefreshHardwareAsync()
-        {
-            if (context.Disposed || context.Busy) return;
-            _input.Stop();
-            if (!context.TryStartActivity(WorkspaceActivityKind.Scan, out var lease).Enabled) return;
-            using var scan = lease!;
-            refreshChrome();
-            _input.Stop();
-            try
-            {
-                context.Observed = context.Services.Discover();
-                var inputs = await context.Services.DiscoverInputsAsync();
-                if (context.Disposed || scan.Cancellation.IsCancellationRequested || scan.Identity != context.State.Identity) return;
-                context.ControllerInputs = inputs;
-            }
-            catch (Exception error)
-            {
-                if (context.Disposed || scan.Cancellation.IsCancellationRequested || scan.Identity != context.State.Identity) return;
-                context.ControllerInputs = []; reportError(error, "Controller input scan failed");
-            }
-            finally
-            {
-                scan.Dispose(); if (!context.Disposed) refreshChrome();
-            }
-        }
+        internal Task RefreshHardwareAsync() => RunInputScanAsync(
+            beforeLease: StopLiveInput,
+            onStarted: () => { refreshChrome(); StopLiveInput(); context.Observed = context.Services.Discover(); },
+            onCompleted: inputs => context.ControllerInputs = inputs,
+            onError: error => { context.ControllerInputs = []; reportError(error, "Controller input scan failed"); },
+            onFinally: refreshChrome,
+            skipWhenBusy: true);
         #endregion END private helpers
     }
 }

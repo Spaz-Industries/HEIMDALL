@@ -26,7 +26,7 @@ namespace Heimdall.App.Games.Elite
         Action<Action> RunBusy,
         Action UpdateAvailability,
         Action<Action> Run,
-        Action<string> Status) : IDisposable
+        Action<string> Status) : GameControllerPresenterBase(context)
     {
         private ProfileContentCache<int, IReadOnlyList<(string Id, string Token, bool Indexed, GameHardwarePin? Pin)>>? _controllerFacts;
         private DetectedDcsDevice? _identifiedController;
@@ -35,7 +35,6 @@ namespace Heimdall.App.Games.Elite
         private readonly System.Windows.Threading.DispatcherTimer _readinessTimer = new() { Interval = TimeSpan.FromSeconds(1) };
         private bool _lastReady;
         private bool _readinessRefreshing;
-        private bool _disposed;
         private IReadOnlyList<ControllerObservation> _inputEvidence = [];
         private GameProfileSession? _session => context.Session;
         private bool _refreshing { get => context.Refreshing; set => context.Refreshing = value; }
@@ -43,6 +42,8 @@ namespace Heimdall.App.Games.Elite
         private GameWorkspaceServices _services => context.Services;
         private IReadOnlyList<WorkspaceHardware> _hardware => context.Hardware;
         private GameDeviceChoice? Device => context.Device;
+        private GameControllerIdentification _identification => IdentificationCore!;
+        private HardwareInputFeedback _input => Input;
         #region BEGIN Public
         internal void ClearIdentification()
         {
@@ -113,10 +114,7 @@ namespace Heimdall.App.Games.Elite
             var observed = _services.CurrentDevices;
             var eligible = observed.Where(x => x.Connected && EditionAccess.Policy.AllowsDevice(x)).ToArray();
             var pin = reference.Pin;
-            var refreshing = _refreshing;
-            _refreshing = true;
-            try { ControllerLinkPresentation.ShowPhysical(_devicesView.ConnectedPicker, pin?.Device, eligible); }
-            finally { _refreshing = refreshing; }
+            WithRefreshing(() => ControllerLinkPresentation.ShowPhysical(_devicesView.ConnectedPicker, pin?.Device, eligible));
             var selected = _devicesView.ConnectedPicker.SelectedItem as DetectedDcsDevice;
             var connected = selected is not null && eligible.Count(x => x.PhysicalGuid == selected.PhysicalGuid && x.ProductGuid == selected.ProductGuid) == 1;
             var alreadyLinked = connected && _session is not null && _session.IsPhysicalPinned(selected!.PhysicalGuid);
@@ -152,9 +150,7 @@ namespace Heimdall.App.Games.Elite
             FeatureActionBar.ShowAlternate(_devicesView.ChangeDrawingButton, _devicesView.NoDrawingButton, drawingId is not null);
             _devicesView.DrawingTools.Visibility = !physical || drawingId is not null ? Visibility.Collapsed : _devicesView.DrawingTools.Visibility;
             _devicesView.HardwarePicker.IsEnabled = links.SelectDrawing;
-            _refreshing = true;
-            try { if (drawingId is not null) _devicesView.HardwarePicker.SelectedItem = _hardware.FirstOrDefault(x => x.DeviceId == drawingId); }
-            finally { _refreshing = refreshing; }
+            WithRefreshing(() => { if (drawingId is not null) _devicesView.HardwarePicker.SelectedItem = _hardware.FirstOrDefault(x => x.DeviceId == drawingId); });
             _devicesView.LinkReferenceButton.IsEnabled = links.SelectPhysical && connected;
         }
 
@@ -302,34 +298,29 @@ namespace Heimdall.App.Games.Elite
         });
 
         internal void StopInputClicked(object sender, RoutedEventArgs e) { StopLiveInput(); Status("Input test stopped."); }
-        internal HardwareInputFeedback Input { get; } = new(owner, drawing, Status, activity, inputFactory, context);
-        internal bool Identifying => _identification.Running;
+        internal bool Identifying => IdentificationCore?.Running ?? false;
         internal IReadOnlyList<ControllerObservation> Evidence => _inputEvidence;
         internal void SampleIdentification() => _identification.Sample();
         internal void Start()
         {
-            Input.StateChanged += InputStateChanged;
+            AttachIdentification(new(owner, observations, clearIdentification, Status, inputFactory, context));
+            AttachInput(new(owner, drawing, Status, activity, inputFactory, context), observeState: true);
             _readinessTimer.Tick += HardwareReadinessChanged; _readinessTimer.Start();
         }
-        /// <summary>Releases native discovery timers and input handles.</summary>
-        public void Dispose()
-        {
-            _disposed = true;
-            context.StopActivity(); _readinessTimer.Stop(); _readinessTimer.Tick -= HardwareReadinessChanged;
-            Input.StateChanged -= InputStateChanged; _identification.Dispose(); Input.Dispose();
-        }
         #endregion END Public
+        protected override void OnInputStateChanged() { if (!_refreshing) UpdateAvailability(); }
+        protected override void DisposeNative() { _readinessTimer.Stop(); _readinessTimer.Tick -= HardwareReadinessChanged; }
         #region BEGIN private helpers
         private async void HardwareReadinessChanged(object? sender, EventArgs e)
         {
-            if (_disposed || _readinessRefreshing || _session is null || !owner.IsActive || _busy) return;
+            if (IsDisposed || _readinessRefreshing || _session is null || !owner.IsActive || _busy) return;
             _readinessRefreshing = true;
             try
             {
                 var observed = await Task.Run(_services.Discover);
                 await owner.Dispatcher.InvokeAsync(() =>
                 {
-                    if (_disposed || _session is null || _busy) return;
+                    if (IsDisposed || _session is null || _busy) return;
                     Run(() =>
                     {
                         var pin = Device is null ? null : _session.HardwarePin(Device.Id);
@@ -341,32 +332,15 @@ namespace Heimdall.App.Games.Elite
             }
             catch (Exception error)
             {
-                await owner.Dispatcher.InvokeAsync(() => { if (!_disposed) Status("Controller readiness scan failed: " + error.Message); });
+                await owner.Dispatcher.InvokeAsync(() => { if (!IsDisposed) Status("Controller readiness scan failed: " + error.Message); });
             }
             finally { _readinessRefreshing = false; }
         }
 
-        private void InputStateChanged(object? sender, EventArgs e) { if (!_refreshing) UpdateAvailability(); }
-
-        internal void StopLiveInput() { _input.Stop(); _identification.Stop(); }
-
-        private async Task RefreshInputEvidenceAsync()
-        {
-            if (!context.TryStartActivity(WorkspaceActivityKind.Scan, out var lease).Enabled) return;
-            using var scan = lease!;
-            _inputEvidence = [];
-            try
-            {
-                var observations = await _services.DiscoverInputsAsync();
-                if (scan.Cancellation.IsCancellationRequested || scan.Identity != context.State.Identity) return;
-                _inputEvidence = observations;
-                refreshInputs();
-            }
-            catch (Exception error)
-            {
-                if (!scan.Cancellation.IsCancellationRequested) Status("Controller input scan failed: " + error.Message);
-            }
-        }
+        private Task RefreshInputEvidenceAsync() => RunInputScanAsync(
+            onStarted: () => _inputEvidence = [],
+            onCompleted: observations => { _inputEvidence = observations; refreshInputs(); },
+            onError: error => Status("Controller input scan failed: " + error.Message));
 
         private void ConnectController(DetectedDcsDevice connected, string? logicalId)
         {
@@ -382,9 +356,6 @@ namespace Heimdall.App.Games.Elite
             UpdateAvailability();
             Status("Controller linked. Unlink physical controller or drawing before changing its selection." + (_session.AccessMessage.Length > 0 ? " " + _session.AccessMessage : ""));
         }
-
-        private HardwareInputFeedback _input => Input;
-        private readonly GameControllerIdentification _identification = new(owner, observations, clearIdentification, Status, inputFactory, context);
         #endregion END private helpers
     }
 }
