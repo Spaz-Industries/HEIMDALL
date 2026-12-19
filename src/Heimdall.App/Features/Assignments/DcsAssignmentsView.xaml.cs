@@ -39,7 +39,7 @@ namespace Heimdall.App.Features.Assignments
             WorkspaceLayout.SetKey(AssignmentWorkspace, "assignments.split");
             ControllerHeader.SizeChanged += (_, _) => ControllerReserveHeight = ControllerHeader.ActualHeight + 160;
             AssignmentWorkspace.AllowDrop = true;
-            _inspector = new(_state, InputPicker, SelectedCallout, InspectorDetails, LabelEditor, GenericControlName,
+            _inspector = new(_state, InputPicker, SelectedCallout, InspectorDetails, LabelEditor, GenericControlNamePanel, GenericControlName,
                 RenameGenericControlButton, RefreshAssignmentActions);
             _editing = new(_state, this, SelectedCallout, () => CommandManager.SelectedCommand, RefreshDiagram,
                 _inspector.ClearLabel, AssignmentContext, ShowAssignmentActions);

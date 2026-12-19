@@ -42,14 +42,16 @@
      <pres:AssignmentInputPicker x:Name="InputPicker" Style="{StaticResource AppComboBox}"
          DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="InputPickerChanged"/>
      <Expander x:Name="InputDetails" Header="Selected input · assignment and label" pres:WorkspaceLayout.Key="assignments.inspector">
-      <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto"><StackPanel>
+      <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto"><StackPanel>
                 <TextBlock Text="Label" Margin="0,8,0,0" Style="{StaticResource AppLabel}"/>
-                <TextBox x:Name="LabelEditor" Margin="0,4,0,0" TextChanged="LabelChanged"/>
-                <TextBlock Text="Generic control name" Margin="0,8,0,0" Style="{StaticResource AppLabel}"/>
-                <DockPanel Margin="0,4,0,0">
-                    <Button Style="{StaticResource ActionButton}" x:Name="RenameGenericControlButton" Content="Rename" Click="RenameGenericControlClicked" Padding="8,4" DockPanel.Dock="Right" Margin="6,0,0,0"/>
-                    <TextBox x:Name="GenericControlName" Style="{StaticResource AppTextBox}"/>
-                </DockPanel>
+                <TextBox x:Name="LabelEditor" Margin="0,4,0,0" TextChanged="LabelChanged" Style="{StaticResource AppTextBox}"/>
+                <StackPanel x:Name="GenericControlNamePanel" Visibility="Collapsed">
+                    <TextBlock Text="Generic control name" Margin="0,8,0,0" Style="{StaticResource AppLabel}"/>
+                    <DockPanel Margin="0,4,0,0">
+                        <Button Style="{StaticResource ActionButton}" x:Name="RenameGenericControlButton" Content="Rename" Click="RenameGenericControlClicked" Padding="8,4" DockPanel.Dock="Right" Margin="6,0,0,0"/>
+                        <TextBox x:Name="GenericControlName" Style="{StaticResource AppTextBox}"/>
+                    </DockPanel>
+                </StackPanel>
                 <TextBlock x:Name="InspectorDetails" TextWrapping="Wrap" Margin="0,4,0,0" Opacity="0.8"/>
                 <Button Content="Kneeboard readability for this control…" Click="ControlKneeboardReadabilityClicked"
                         HorizontalAlignment="Left" Margin="0,8,0,0" Style="{StaticResource ActionButton}"/>

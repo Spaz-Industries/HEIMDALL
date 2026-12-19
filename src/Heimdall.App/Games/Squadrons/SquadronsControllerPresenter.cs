@@ -28,45 +28,29 @@ namespace Heimdall.App.Games.Squadrons
         Func<GameControllerChange, bool>? _reviewChange,
         Func<nint, IReadOnlyList<Guid>, IDeviceInputSource>? identificationFactory,
         Func<nint, IReadOnlyList<Guid>, IDeviceInputSource>? inputFactory,
-        HardwareDiagramPresenter drawingPresenter) : IDisposable
+        HardwareDiagramPresenter drawingPresenter) : GameControllerPresenterBase(context)
     {
-        private HardwareInputFeedback _input = null!;
-        private GameControllerIdentification _identification = null!;
+        private HardwareInputFeedback _input => Input;
+        private GameControllerIdentification _identification => IdentificationCore!;
         #region BEGIN Public
-        internal HardwareInputFeedback Input => _input;
         internal GameControllerIdentification Identification => _identification;
         internal void Start()
         {
-            _identification = new(owner, ShowIdentification, ClearIdentification, message => StatusText.Text = message, identificationFactory, context);
-            _input = new(owner, drawingPresenter, message => StatusText.Text = message, ShowInputActivity, inputFactory, context);
-            _input.StateChanged += InputStateChanged;
-        }
-        /// <summary>Releases foreground input handles and invalidates outstanding discovery scans.</summary>
-        public void Dispose()
-        {
-            context.StopActivity();
-            _input.StateChanged -= InputStateChanged;
-            _input.Dispose(); _identification.Dispose();
+            AttachIdentification(new(owner, ShowIdentification, ClearIdentification, message => StatusText.Text = message, identificationFactory, context));
+            AttachInput(new(owner, drawingPresenter, message => StatusText.Text = message, ShowInputActivity, inputFactory, context), observeState: true);
         }
         #endregion END Public
-        #region BEGIN private helpers
-        internal async Task RefreshControllerInputsAsync()
+        protected override void OnInputStateChanged()
         {
-            if (context.Disposed) return;
-            StopLiveInput();
-            if (!context.TryStartActivity(WorkspaceActivityKind.Scan, out var lease).Enabled) return;
-            using var scan = lease!; context.ControllerInputs = [];
-            try
-            {
-                refresh(false); StatusText.Text = "Inspecting connected controller inputs…";
-                var inputs = await context.Services.DiscoverInputsAsync();
-                if (scan.Cancellation.IsCancellationRequested || context.Disposed || scan.Identity != context.State.Identity) return;
-                context.ControllerInputs = inputs;
-                StatusText.Text = "Controller inputs inspected. Physical input support does not establish Squadrons slot identity.";
-            }
-            catch (Exception error) { if (!scan.Cancellation.IsCancellationRequested && !context.Disposed) StatusText.Text = "Controller input verification unavailable: " + error.Message; }
-            finally { scan.Dispose(); if (!context.Disposed) run(() => refresh(false)); }
+            UpdateInputAvailability(); editing().UpdateApplyAvailability(); UpdateControllerAvailability();
         }
+        #region BEGIN private helpers
+        internal Task RefreshControllerInputsAsync() => RunInputScanAsync(
+            beforeLease: StopLiveInput,
+            onStarted: () => { context.ControllerInputs = []; refresh(false); StatusText.Text = "Inspecting connected controller inputs…"; },
+            onCompleted: inputs => { context.ControllerInputs = inputs; StatusText.Text = "Controller inputs inspected. Physical input support does not establish Squadrons slot identity."; },
+            onError: error => StatusText.Text = "Controller input verification unavailable: " + error.Message,
+            onFinally: () => run(() => refresh(false)));
 
         internal void RescanControllers()
         {
@@ -82,18 +66,12 @@ namespace Heimdall.App.Games.Squadrons
             var selected = context.SelectedController;
             var workspaceReady = !context.Busy && !context.ScanningInputs && context.Session?.CanLinkCapturedDevices == true && context.Session.AccessMessage.Length == 0;
             var ready = selected is not null && workspaceReady;
-            var running = _identification.Running || (_input?.Running ?? false);
+            var running = IsLiveInputRunning;
             var pin = selected is null ? null : context.Session?.HardwarePin(selected);
             _devicesView.RescanControllerButton.IsEnabled = !context.Busy && !running && !context.ScanningInputs;
             var links = ControllerLinkState.For(pin is not null, selected is not null && context.Session?.DrawingId(selected) is not null, workspaceReady, running);
-            var refreshing = context.Refreshing;
-            context.Refreshing = true;
-            try
-            {
-                ControllerLinkPresentation.ShowPhysical(_devicesView.ConnectedPicker, pin?.Device,
-                context.Services.CurrentDevices.Where(x => x.Connected && EditionAccess.Policy.AllowsDevice(x)));
-            }
-            finally { context.Refreshing = refreshing; }
+            WithRefreshing(() => ControllerLinkPresentation.ShowPhysical(_devicesView.ConnectedPicker, pin?.Device,
+                context.Services.CurrentDevices.Where(x => x.Connected && EditionAccess.Policy.AllowsDevice(x))));
             _devicesView.ConnectedPicker.IsEnabled = links.SelectPhysical;
             _devicesView.ConnectedPicker.ToolTip = pin is null ? "Choose a physical controller to link." : "Unlink physical controller before choosing another unit.";
             _devicesView.NativeControllerName.IsEnabled = workspaceReady && !running;
@@ -260,17 +238,6 @@ namespace Heimdall.App.Games.Squadrons
         {
             _input.Stop();
             if (_identification.Running) _identification.Stop();
-        }
-
-        internal void StopLiveInput()
-        {
-            _input?.Stop();
-            _identification?.Stop();
-        }
-
-        private void InputStateChanged(object? sender, EventArgs e)
-        {
-            UpdateInputAvailability(); editing().UpdateApplyAvailability(); UpdateControllerAvailability();
         }
 
         private void UpdateInputAvailability()
