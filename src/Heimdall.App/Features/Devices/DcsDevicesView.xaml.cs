@@ -17,10 +17,12 @@ namespace Heimdall.App.Features.Devices
         private bool _showingSavedLink;
         private bool _refreshingDeviceList;
         private bool _refreshingDeviceDetails;
+        private bool _refreshingDrawingPicker;
         private readonly HashSet<TextBox> _editedPageFields = [];
         private AssignmentLayer _layer = AssignmentLayer.Module;
         private IReadOnlyDictionary<string, string> _inventorySources = new Dictionary<string, string>();
         private WorkspaceHardware[] _inventoryHardware = [];
+        private UserMappingRevision[] _customRevisions = [];
 
         #region BEGIN Public
         public DcsDevicesView()
@@ -173,10 +175,7 @@ namespace Heimdall.App.Features.Devices
             ManagedKneeboardTitle.Text = page.Title;
             ManagedKneeboardSubtitle.Text = page.Kicker;
 
-            var revisions = (CustomMappingRevisions.ItemsSource as IEnumerable<UserMappingRevision> ?? []).ToList();
-            if (diagram.CustomMapping is { } savedMapping && !revisions.Any(x => x.Id == savedMapping.Id)) revisions.Add(savedMapping);
-            CustomMappingRevisions.ItemsSource = revisions;
-            if (!diagram.DrawingUnlinked) CustomMappingRevisions.SelectedItem = revisions.FirstOrDefault(x => x.Id == diagram.CustomMapping?.Id);
+            RefreshControllerDrawingPicker(device);
             var guid = device.PhysicalGuid ?? DcsPhysicalIdentity.FromFileName(device.FileName);
             _showingSavedLink = true;
             try
@@ -201,26 +200,13 @@ namespace Heimdall.App.Features.Devices
             ManagedFileName.IsReadOnly = linked;
             ManagedHardware.IsEnabled = device is null;
             UnlinkPhysicalButton.IsEnabled = state.UnlinkPhysical;
-            UnlinkDrawingButton.IsEnabled = state.UnlinkDrawing;
-            CustomMappingRevisions.IsEnabled = diagram?.DrawingUnlinked == true;
-            ApplyCustomDrawingButton.IsEnabled = diagram?.DrawingUnlinked == true;
-            UseRetainedDrawingButton.IsEnabled = diagram?.DrawingUnlinked == true;
+            if (device is null) RefreshControllerDrawingPicker(null);
         }
         private void UnlinkPhysicalClicked(object sender, RoutedEventArgs e)
         {
             if (_context is null || !UnlinkPhysicalButton.IsEnabled || ManagedDevices.SelectedItem is not DcsWorkspaceDevice device) return;
             if (!StageEdit(workspace => DcsWorkspaceStructureEditor.UnlinkPhysicalDevice(workspace, device))) return;
             StatusMessage.Text = "Physical controller unlinked in both scopes. Assignments and drawing retained. Link a unit before exporting to DCS.";
-        }
-        private void UnlinkDrawingClicked(object sender, RoutedEventArgs e)
-        {
-            if (_context is null || !UnlinkDrawingButton.IsEnabled || ManagedDevices.SelectedItem is not DcsWorkspaceDevice device) return;
-            if (!StageEdit(workspace => DcsWorkspaceStructureEditor.SetDrawingLinked(workspace, device.ProfileId, false))) return;
-        }
-        private void UseRetainedDrawingClicked(object sender, RoutedEventArgs e)
-        {
-            if (_context is null || !UseRetainedDrawingButton.IsEnabled || ManagedDevices.SelectedItem is not DcsWorkspaceDevice device) return;
-            if (!StageEdit(workspace => DcsWorkspaceStructureEditor.SetDrawingLinked(workspace, device.ProfileId, true))) return;
         }
         private void PageFieldChanged(object sender, TextChangedEventArgs e)
         {
@@ -528,8 +514,7 @@ namespace Heimdall.App.Features.Devices
                     EditionAccess.Policy.AllowsHardware(preferred)).ToArray();
                 InventoryUnits.ItemsSource = eligible;
                 InventoryUnits.SelectedItem = eligible.FirstOrDefault(x => x.Instance.PhysicalGuid == selectedGuid);
-                if (InventoryUnits.SelectedItem is InventoryHardwareChoice matched)
-                    RefreshInventoryDrawing(matched);
+                RefreshControllerDrawingPicker(ManagedDevices.SelectedItem as DcsWorkspaceDevice);
                 RefreshInventoryMembership();
             }
             catch (Exception ex)
@@ -546,11 +531,7 @@ namespace Heimdall.App.Features.Devices
                 return;
             }
 
-            if (InventoryDrawing.SelectedItem is not WorkspaceHardware hardware)
-            {
-                StatusMessage.Text = "The saved drawing is unavailable or does not match the controller. Review its drawing in global Devices before adding it.";
-                return;
-            }
+            var hardware = DefaultInventoryDrawing(choice);
             if (_context.DeviceDiscovery is InventoryDeviceDiscovery discovery &&
                 !discovery.Current.Any(x => x.PhysicalGuid == choice.Instance.PhysicalGuid))
             {
@@ -623,29 +604,11 @@ namespace Heimdall.App.Features.Devices
                 choice, _layer, hardware);
         }
 
-        private void InventoryUnitSelected(object sender, SelectionChangedEventArgs e)
-        {
-            if (InventoryDrawing is null) return;
-            if (InventoryUnits.SelectedItem is not InventoryHardwareChoice choice)
-            {
-                InventoryDrawing.ItemsSource = null;
-                RefreshInventoryMembership();
-                return;
-            }
-            RefreshInventoryDrawing(choice);
-            RefreshInventoryMembership();
-        }
+        private void InventoryUnitSelected(object sender, SelectionChangedEventArgs e) => RefreshInventoryMembership();
 
-        private void RefreshInventoryDrawing(InventoryHardwareChoice choice)
-        {
-            var generic = GenericHardwareLayout.Create(choice.Definition) with { Label = "Generic controls (no artwork)" };
-            var shared = DcsInventoryHardwareAuthoring.SharedDrawing(choice, _inventoryHardware, _inventorySources);
-            var drawings = DcsInventoryHardwareAuthoring.Drawings(_inventoryHardware, choice);
-            InventoryDrawing.ItemsSource = new[] { generic }.Concat(drawings).Concat(shared is null ? [] : new[] { shared })
-                .DistinctBy(x => x.DeviceId).ToArray();
-            InventoryDrawing.SelectedItem = InventoryDrawing.Items.Cast<WorkspaceHardware>()
-                .First(x => x.DeviceId == (shared?.DeviceId ?? generic.DeviceId));
-        }
+        private WorkspaceHardware DefaultInventoryDrawing(InventoryHardwareChoice choice) =>
+            DcsInventoryHardwareAuthoring.SharedDrawing(choice, _inventoryHardware, _inventorySources)
+            ?? GenericHardwareLayout.Create(choice.Definition) with { Label = "Generic controls (no artwork)" };
 
         private bool IsAssignedToScope(InventoryHardwareChoice choice) =>
             _context?.Working is { } workspace && DcsWorkspaceStructureEditor.Describe(workspace).Devices.Any(x =>
@@ -672,7 +635,6 @@ namespace Heimdall.App.Features.Devices
         {
             if (sender is not Button { Tag: InventoryHardwareChoice choice }) return;
             InventoryUnits.SelectedItem = choice;
-            RefreshInventoryDrawing(choice);
             AddInventoryClicked(sender, e);
         }
 
@@ -713,19 +675,136 @@ namespace Heimdall.App.Features.Devices
             return workspace with { Sources = sources };
         }
 
-        private async void ApplyInventoryDrawingClicked(object sender, RoutedEventArgs e)
+        private InventoryHardwareChoice? MatchInventoryChoice(DcsWorkspaceDevice device)
         {
-            if (_context?.Working is null || ManagedDevices.SelectedItem is not DcsWorkspaceDevice device)
+            var deviceGuid = device.PhysicalGuid ?? DcsPhysicalIdentity.FromFileName(device.FileName);
+            return InventoryUnits.SelectedItem as InventoryHardwareChoice is { } selected && selected.Instance.PhysicalGuid == deviceGuid
+                ? selected
+                : InventoryUnits.Items.Cast<InventoryHardwareChoice>().FirstOrDefault(x => x.Instance.PhysicalGuid == deviceGuid);
+        }
+
+        private void RefreshControllerDrawingPicker(DcsWorkspaceDevice? device)
+        {
+            if (ControllerDrawingPicker is null) return;
+            _refreshingDrawingPicker = true;
+            try
             {
-                StatusMessage.Text = "Select the existing controller, its inventory unit and compatible artwork above.";
+                if (_context?.Working is null || device is null)
+                {
+                    ControllerDrawingPicker.ItemsSource = null;
+                    ControllerDrawingPicker.IsEnabled = false;
+                    ApplyDrawingButton.IsEnabled = false;
+                    SetAsGlobalDefaultCheck.IsEnabled = false;
+                    SetAsGlobalDefaultCheck.IsChecked = false;
+                    ControllerDrawingPreviewStatus.Text = "";
+                    return;
+                }
+                var profile = _context.Working.Configuration.Profiles.Single(x => x.Id == device.ProfileId);
+                var diagram = _context.Working.Diagrams.Single(x => x.ProfileId == device.ProfileId);
+                var choice = MatchInventoryChoice(device);
+                var revisions = _customRevisions.ToList();
+                if (diagram.CustomMapping is { } saved && !revisions.Any(x => x.Id == saved.Id))
+                    revisions.Add(saved);
+                var bundled = _inventoryHardware.Length > 0
+                    ? _inventoryHardware
+                    : DcsWorkspaceStructureEditor.Hardware(_context.Working).ToArray();
+                var options = ControllerDrawingCatalog.Build(choice, bundled, _inventorySources, revisions);
+                ControllerDrawingPicker.ItemsSource = options;
+                ControllerDrawingPicker.IsEnabled = options.Count > 0;
+                ControllerDrawingPicker.SelectedItem = ControllerDrawingCatalog.FindActive(options, diagram, profile.DeviceId);
+                SetAsGlobalDefaultCheck.IsChecked = false;
+                UpdateDrawingActionState(device, diagram, profile.DeviceId, choice);
+            }
+            finally { _refreshingDrawingPicker = false; }
+        }
+
+        private void UpdateDrawingActionState(DcsWorkspaceDevice device, UiLayerDiagram diagram, string currentDeviceId, InventoryHardwareChoice? choice)
+        {
+            var selected = ControllerDrawingPicker.SelectedItem as ControllerDrawingOption;
+            var alreadyActive = selected is not null && ControllerDrawingCatalog.IsAlreadyActive(selected, diagram, currentDeviceId);
+            ApplyDrawingButton.IsEnabled = selected is not null && !alreadyActive;
+            var canSetGlobal = _context?.Inventory is not null && choice is not null &&
+                selected is { Kind: ControllerDrawingOptionKind.Bundled or ControllerDrawingOptionKind.Generic };
+            SetAsGlobalDefaultCheck.IsEnabled = canSetGlobal;
+            if (!canSetGlobal) SetAsGlobalDefaultCheck.IsChecked = false;
+            ControllerDrawingPreviewStatus.Text = selected is null
+                ? "Choose a drawing to preview it."
+                : alreadyActive
+                    ? "Currently active drawing."
+                    : "Previewing — click Apply drawing to stage this change.";
+        }
+
+        private void ControllerDrawingSelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_refreshingDrawingPicker || _context?.Working is null || ManagedDevices.SelectedItem is not DcsWorkspaceDevice device) return;
+            var profile = _context.Working.Configuration.Profiles.Single(x => x.Id == device.ProfileId);
+            var diagram = _context.Working.Diagrams.Single(x => x.ProfileId == device.ProfileId);
+            var choice = MatchInventoryChoice(device);
+            UpdateDrawingActionState(device, diagram, profile.DeviceId, choice);
+            if (ControllerDrawingPicker.SelectedItem is not ControllerDrawingOption option) return;
+            ShowDrawingPreview(device, diagram, option);
+        }
+
+        private void ShowDrawingPreview(DcsWorkspaceDevice device, UiLayerDiagram currentDiagram, ControllerDrawingOption option)
+        {
+            if (_context?.Working is null) return;
+            var workspace = _context.Working;
+            var assignments = _context.Draft?.Snapshot ?? workspace.Assignments;
+            UiLayerDiagram previewDiagram = currentDiagram;
+            if (option.Kind is ControllerDrawingOptionKind.Bundled or ControllerDrawingOptionKind.Generic or ControllerDrawingOptionKind.GlobalDefault
+                && option.BundledHardware is { } bundled)
+            {
+                previewDiagram = bundled.Diagram with { ProfileId = device.ProfileId };
+            }
+            else if (option.Kind == ControllerDrawingOptionKind.Custom && option.CustomRevision is { } revision)
+            {
+                try
+                {
+                    var choice = MatchInventoryChoice(device);
+                    var previewWorkspace = choice is not null
+                        ? ControllerDrawingCatalog.ReplaceDrawingWithRevision(workspace, device.ProfileId, choice, revision)
+                        : DcsUserMappingAdoption.Apply(
+                            currentDiagram.DrawingUnlinked ? workspace : DcsWorkspaceStructureEditor.SetDrawingLinked(workspace, device.ProfileId, false),
+                            device.ProfileId, revision);
+                    previewDiagram = previewWorkspace.Diagrams.Single(x => x.ProfileId == device.ProfileId);
+                }
+                catch (Exception ex)
+                {
+                    ControllerDrawingPreviewStatus.Text = "Preview unavailable: " + ex.Message;
+                    return;
+                }
+            }
+            var page = DcsKneeboardDraftProjection.CreateCombined(workspace, previewDiagram, assignments, new Dictionary<string, string>());
+            ControllerPreview.Show(previewDiagram, page, AppearanceManager.ArtworkOpacityFor(this));
+        }
+
+        private async void ApplyDrawingClicked(object sender, RoutedEventArgs e)
+        {
+            if (_context?.Working is null || ManagedDevices.SelectedItem is not DcsWorkspaceDevice device ||
+                ControllerDrawingPicker.SelectedItem is not ControllerDrawingOption option)
+            {
+                StatusMessage.Text = "Select a controller and drawing option first.";
                 return;
             }
-            var deviceGuid = device.PhysicalGuid ?? DcsPhysicalIdentity.FromFileName(device.FileName);
-            var choice = InventoryUnits.SelectedItem as InventoryHardwareChoice
-                ?? InventoryUnits.Items.Cast<InventoryHardwareChoice>().FirstOrDefault(x => x.Instance.PhysicalGuid == deviceGuid);
-            if (choice is null || InventoryDrawing.SelectedItem is not WorkspaceHardware hardware || hardware.Diagram.GenericCapabilities is not null)
+            var choice = MatchInventoryChoice(device);
+            var saveGlobal = SetAsGlobalDefaultCheck.IsChecked == true;
+            if (option.Kind == ControllerDrawingOptionKind.Custom && option.CustomRevision is { } revision)
             {
-                StatusMessage.Text = "Select the existing controller, its inventory unit and compatible artwork above.";
+                ApplyCustomDrawing(device, revision);
+                return;
+            }
+            if (option.Kind == ControllerDrawingOptionKind.Generic ||
+                (option.Kind == ControllerDrawingOptionKind.GlobalDefault && option.BundledHardware is null))
+            {
+                if (choice is null) { StatusMessage.Text = "No inventory unit matched this controller."; return; }
+                if (!StageEdit(workspace => ControllerDrawingCatalog.ApplyGeneric(workspace, device.ProfileId, choice))) return;
+                if (saveGlobal) await PersistGlobalDefaultDrawingAsync(choice, null);
+                StatusMessage.Text = "Generic controls applied and staged. Save to database to keep it.";
+                return;
+            }
+            if (option.BundledHardware is not { } hardware || choice is null)
+            {
+                StatusMessage.Text = "Select an inventory unit with compatible bundled artwork.";
                 return;
             }
             try
@@ -734,11 +813,12 @@ namespace Heimdall.App.Features.Devices
                 var path = hardware.Diagram.Path.Replace("/svg/", "/drawio/", StringComparison.Ordinal);
                 path = Path.ChangeExtension(path, ".drawio").Replace('\\', '/');
                 var source = await BundledSharedCatalog.ReadTextAsync(path);
-                await Dispatcher.InvokeAsync(() =>
+                await Dispatcher.InvokeAsync(async () =>
                 {
                     if (_context.ContentVersion != version)
                         throw new InvalidOperationException("The workspace changed while artwork was loading. Select it again.");
                     if (!StageEdit(workspace => ApplySelectedInventoryDrawing(workspace, device, choice, hardware, source))) return;
+                    if (saveGlobal) await PersistGlobalDefaultDrawingAsync(choice, hardware.DeviceId);
                     StatusMessage.Text = "Artwork applied. Save to database to keep it. Assignments and physical identity retained.";
                 });
             }
@@ -748,11 +828,35 @@ namespace Heimdall.App.Features.Devices
             }
         }
 
+        private async Task PersistGlobalDefaultDrawingAsync(InventoryHardwareChoice choice, string? preferredHardwareId)
+        {
+            if (_context?.Inventory is null) return;
+            var candidates = await _context.Inventory.LoadAsync();
+            var edits = candidates.Select(candidate =>
+            {
+                var isTarget = candidate.PhysicalGuid == choice.Instance.PhysicalGuid;
+                var existing = candidate.Saved;
+                var templates = isTarget
+                    ? (preferredHardwareId is null ? Array.Empty<string>() : [preferredHardwareId])
+                    : (existing?.TemplateCandidates ?? []);
+                return new HardwareInventoryEdit(
+                    candidate,
+                    existing?.Selected ?? false,
+                    existing?.Label ?? candidate.Observed?.Device.Name ?? "",
+                    existing?.Role ?? "",
+                    false,
+                    templates,
+                    ReviewMapping: isTarget);
+            }).ToArray();
+            await _context.Inventory.SaveAsync(edits);
+            await LoadInventoryChoicesAsync();
+        }
+
         private static DcsEditorWorkspaceSnapshot ApplySelectedInventoryDrawing(DcsEditorWorkspaceSnapshot workspace,
             DcsWorkspaceDevice device, InventoryHardwareChoice choice, WorkspaceHardware hardware, string source)
         {
             var diagram = workspace.Diagrams.Single(x => x.ProfileId == device.ProfileId);
-            if (diagram.GenericCapabilities is not null && diagram.CustomMapping is null)
+            if (!diagram.DrawingUnlinked)
                 workspace = DcsWorkspaceStructureEditor.SetDrawingLinked(workspace, device.ProfileId, false);
             return DcsInventoryHardwareAuthoring.ApplyDrawing(workspace, device.ProfileId, choice with { Instance = choice.Instance with { PreferredHardwareId = hardware.DeviceId } }, hardware, source);
         }
@@ -764,7 +868,7 @@ namespace Heimdall.App.Features.Devices
             {
                 var pins = _context.Working.Diagrams.SelectMany(x =>
                     (x.MappingHistory ?? []).Concat(x.CustomMapping is { } pin ? [pin] : []));
-                CustomMappingRevisions.ItemsSource = (await _context.UserMappings.ListAsync())
+                _customRevisions = (await _context.UserMappings.ListAsync())
                     .Concat(pins)
                     .DistinctBy(x => x.Id)
                     .OrderBy(x => x.Title, StringComparer.Ordinal)
@@ -779,22 +883,17 @@ namespace Heimdall.App.Features.Devices
 
         private async void RefreshUserMappingsClicked(object sender, RoutedEventArgs e) => await LoadUserMappingsAsync();
 
-        private void AdoptCustomMappingClicked(object sender, RoutedEventArgs e)
+        private void ApplyCustomDrawing(DcsWorkspaceDevice device, UserMappingRevision revision)
         {
-            if (_context?.Working is null ||
-                ManagedDevices.SelectedItem is not DcsWorkspaceDevice device ||
-                CustomMappingRevisions.SelectedItem is not UserMappingRevision revision)
-            {
-                StatusMessage.Text = "Select a physical profile and a saved drawing revision.";
-                return;
-            }
-
-            if (!ApplyCustomDrawingButton.IsEnabled) { StatusMessage.Text = "Unlink drawing before choosing another drawing."; return; }
+            if (_context?.Working is null) return;
             try
             {
-                var review = DcsMappingRevisionReview.Create(
-                    _context.Working.Diagrams.Single(x => x.ProfileId == device.ProfileId), revision);
-                if (review.Conflicts.Count > 0)
+                var current = _context.Working.Diagrams.Single(x => x.ProfileId == device.ProfileId);
+                var choice = MatchInventoryChoice(device);
+                var review = DcsMappingRevisionReview.Create(current, revision);
+                var capabilityConflicts = review.Conflicts.Where(x => x.StartsWith("Native controls differ", StringComparison.Ordinal)).ToArray();
+                var markerOnlySwitch = choice is not null && review.Conflicts.Count > 0 && capabilityConflicts.Length == 0;
+                if (review.Conflicts.Count > 0 && !markerOnlySwitch)
                 {
                     StatusMessage.Text = string.Join("\n", review.Conflicts);
                     return;
@@ -811,7 +910,14 @@ namespace Heimdall.App.Features.Devices
                 if (!confirmed) return;
 
                 if (!StageEdit(workspace =>
-                    DcsUserMappingAdoption.Apply(workspace, device.ProfileId, revision))) return;
+                {
+                    if (markerOnlySwitch && choice is not null)
+                        return ControllerDrawingCatalog.ReplaceDrawingWithRevision(workspace, device.ProfileId, choice, revision);
+                    var diagram = workspace.Diagrams.Single(x => x.ProfileId == device.ProfileId);
+                    if (!diagram.DrawingUnlinked)
+                        workspace = DcsWorkspaceStructureEditor.SetDrawingLinked(workspace, device.ProfileId, false);
+                    return DcsUserMappingAdoption.Apply(workspace, device.ProfileId, revision);
+                })) return;
                 StatusMessage.Text = "Drawing applied and staged. Save to database to keep it, or Discard draft.";
             }
             catch (Exception ex)

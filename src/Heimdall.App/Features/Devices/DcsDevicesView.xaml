@@ -113,29 +113,26 @@
                             <TextBox x:Name="MfdBottom" Style="{StaticResource AppTextBox}"/>
                         </StackPanel>
                     </GroupBox>
+                    <GroupBox Header="Controller drawing" Style="{StaticResource DeviceSetupSection}" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="Drawing" Style="{StaticResource AppLabel}"/>
+                            <ComboBox x:Name="ControllerDrawingPicker" DisplayMemberPath="DisplayLabel" SelectionChanged="ControllerDrawingSelectionChanged" Margin="0,4,0,6" Style="{StaticResource AppComboBox}" AutomationProperties.Name="Controller drawing"/>
+                            <TextBlock x:Name="ControllerDrawingPreviewStatus" TextWrapping="Wrap" Margin="0,0,0,6" Style="{StaticResource AppLabel}" Opacity="0.85"/>
+                            <CheckBox x:Name="SetAsGlobalDefaultCheck" Content="Also set as global default for this controller" Margin="0,0,0,8"/>
+                            <WrapPanel>
+                                <Button x:Name="ApplyDrawingButton" Content="Apply drawing" Click="ApplyDrawingClicked" Style="{StaticResource ActionButton}" Margin="0,0,8,0"/>
+                                <Button x:Name="RefreshMappingsButton" Content="Refresh custom drawings" Click="RefreshUserMappingsClicked" Style="{StaticResource ToolbarActionButton}"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </GroupBox>
                     <TextBlock Text="Kneeboard edits are staged automatically. Save to database to keep them." TextWrapping="Wrap" Margin="0,0,0,10" Style="{StaticResource AppLabel}"/>
                     <Expander Header="Replace physical controller (advanced)"><GroupBox Header="Physical controller" Style="{StaticResource DeviceSetupSection}"><StackPanel>
 <Button x:Name="UnlinkPhysicalButton" Content="Unlink physical controller…" Click="UnlinkPhysicalClicked" Style="{StaticResource ActionButton}"/>
                         <ComboBox x:Name="DetectedDevice" DisplayMemberPath="Title" SelectionChanged="DetectedDeviceChanged" Margin="0,4,0,10" Style="{StaticResource AppComboBox}"/>
 </StackPanel></GroupBox></Expander>
-                    <Expander Header="Drawing override for this game (advanced)"><StackPanel>
-                    <TextBlock Text="Drawing for this inventory unit" Style="{StaticResource AppLabel}"/>
-                    <ComboBox x:Name="InventoryDrawing" DisplayMemberPath="Label" Margin="0,4,0,8" Style="{StaticResource AppComboBox}"/>
-                    <TextBlock Text="Choose the matching artwork, or explicitly choose generic controls without artwork." TextWrapping="Wrap" Style="{StaticResource AppLabel}"/>
-                    <Button x:Name="ApplyInventoryDrawingButton" HorizontalAlignment="Left" Content="Apply artwork" ToolTip="For a controller already added: unlink its drawing, choose artwork above, then apply. Assignments are retained." Click="ApplyInventoryDrawingClicked" Margin="0,0,0,10" Style="{StaticResource ActionButton}"/>
-                    <GroupBox Header="Hardware drawing" Style="{StaticResource DeviceSetupSection}"><StackPanel>
-<Button x:Name="UnlinkDrawingButton" HorizontalAlignment="Left" Content="Unlink drawing" Click="UnlinkDrawingClicked" Style="{StaticResource ActionButton}"/>
-                    <Button x:Name="UseRetainedDrawingButton" HorizontalAlignment="Left" Content="Link retained drawing" Click="UseRetainedDrawingClicked" Style="{StaticResource ActionButton}"/>
-                    <ComboBox x:Name="CustomMappingRevisions" DisplayMemberPath="Title" Margin="0,4,0,8" Style="{StaticResource AppComboBox}"/>
-                    <WrapPanel Margin="0,0,0,10">
-                        <Button Content="Refresh mappings" Click="RefreshUserMappingsClicked" Style="{StaticResource ToolbarActionButton}"/>
-                        <Button x:Name="ApplyCustomDrawingButton" Content="Apply saved drawing" Click="AdoptCustomMappingClicked" Style="{StaticResource ToolbarActionButton}"/>
-                    </WrapPanel>
+                    <Expander x:Name="DeviceSettings" Header="Advanced native device settings" Margin="0,8,0,0"><StackPanel>
                     <TextBlock Text="Shared hardware" Style="{StaticResource AppLabel}"/>
                     <ComboBox x:Name="ManagedHardware" DisplayMemberPath="Label" Margin="0,4,0,10" Style="{StaticResource AppComboBox}"/>
-</StackPanel></GroupBox>
-                    </StackPanel></Expander>
-                    <Expander x:Name="DeviceSettings" Header="Advanced native device settings" Margin="0,8,0,0"><StackPanel>
                     <TextBlock Text="Native DCS filename" Style="{StaticResource AppLabel}"/>
                     <TextBox x:Name="ManagedFileName" Margin="0,4,0,10" Style="{StaticResource AppTextBox}"/>
                     <TextBlock Text="Instance (optional)" Style="{StaticResource AppLabel}"/>

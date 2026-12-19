@@ -77,9 +77,13 @@ namespace Heimdall.App.Smoke
                 var choice = choices.Items.Cast<InventoryHardwareChoice>().First();
                 if (genericPreference)
                 {
-                    choices.SelectedItem = choice;
-                    var selection = (ComboBox)view.FindName("InventoryDrawing");
-                    Require(selection.SelectedItem is WorkspaceHardware hardware && hardware.Diagram.GenericCapabilities is not null,
+                    var availableUnits = (ItemsControl)view.FindName("AvailableDeviceRows");
+                    Wait(window, () => ThemeControlSmoke.Children(availableUnits).OfType<Button>().Count() == 2);
+                    Click(window, ThemeControlSmoke.Children(availableUnits).OfType<Button>().Single(x => Equals(x.Tag, choice)));
+                    var genericStatus = (TextBlock)view.FindName("StatusMessage");
+                    Wait(window, () => genericStatus.Text.StartsWith("Inventory unit added", StringComparison.Ordinal));
+                    var selection = (ComboBox)view.FindName("ControllerDrawingPicker");
+                    Require(selection.SelectedItem is ControllerDrawingOption option && option.Kind == ControllerDrawingOptionKind.Generic,
                         "Explicit generic shared drawing was replaced with artwork.");
                     return;
                 }
@@ -122,10 +126,9 @@ namespace Heimdall.App.Smoke
                 var staged = JsonSerializer.Serialize(window.DcsContext.Working);
                 ((Button)view.FindName("AddInventoryUnitButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Require(JsonSerializer.Serialize(window.DcsContext.Working) == staged, "Duplicate PTO2 addition changed the workspace.");
-                ((Button)view.FindName("UnlinkDrawingButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Require(((Button)view.FindName("ApplyCustomDrawingButton")).IsEnabled,
-                    "PTO2 drawing cannot be replaced with an explicit custom drawing.");
-                ((Button)view.FindName("UseRetainedDrawingButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                var drawingPicker = (ComboBox)view.FindName("ControllerDrawingPicker");
+                Require(drawingPicker.IsEnabled && drawingPicker.Items.Cast<ControllerDrawingOption>().Any(x => x.Kind == ControllerDrawingOptionKind.Generic),
+                    "PTO2 drawing picker did not expose unified drawing options.");
                 var previousContext = SynchronizationContext.Current;
                 Task<Heimdall.Application.Games.WorkspaceOperationResult> save;
                 SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(window.Dispatcher));
