@@ -122,6 +122,51 @@ namespace Heimdall.Dcs
                 Diagrams = diagrams
             };
         }
+
+        /// <summary>Switches a controller to a different verified drawing revision for the same physical capabilities, preserving assignments, labels, and history.</summary>
+        public static DcsEditorWorkspaceSnapshot ReplaceDrawingWithRevision(
+            DcsEditorWorkspaceSnapshot workspace,
+            Guid profileId,
+            InventoryHardwareChoice choice,
+            UserMappingRevision revision)
+        {
+            ArgumentNullException.ThrowIfNull(workspace);
+            ArgumentNullException.ThrowIfNull(choice);
+            ArgumentNullException.ThrowIfNull(revision);
+            DrawioMappingImporter.Validate(revision);
+
+            var current = workspace.Diagrams.Single(x => x.ProfileId == profileId);
+            var previousHistory = (current.MappingHistory ?? [])
+                .Concat(current.CustomMapping is { } previous ? [previous] : [])
+                .Where(x => !string.Equals(x.Id, revision.Id, StringComparison.Ordinal))
+                .DistinctBy(x => x.Id, StringComparer.Ordinal)
+                .ToArray();
+            var labelsByInput = current.Controls
+                .GroupBy(x => revision.Definition.Capabilities.DcsKeys
+                    .FirstOrDefault(key => DcsInputKey.SamePhysicalInput(key, x.InputKey)) ?? x.InputKey, StringComparer.Ordinal)
+                .ToDictionary(x => x.Key, x => x.OrderBy(y => y.Control.EndsWith("-shifted", StringComparison.Ordinal)).First().Label, StringComparer.Ordinal);
+
+            var generic = GenericHardwareLayout.Create(choice.Definition, labelsByInput).Diagram with
+            {
+                ProfileId = profileId,
+                DrawingUnlinked = true
+            };
+            var baseline = workspace with
+            {
+                Diagrams = workspace.Diagrams.Select(d => d.ProfileId == profileId ? generic : d).ToArray()
+            };
+            var applied = DcsUserMappingAdoption.Apply(baseline, profileId, revision);
+            if (previousHistory.Length == 0) return applied;
+            var updatedDiagram = applied.Diagrams.Single(x => x.ProfileId == profileId) with
+            {
+                MappingHistory = previousHistory
+            };
+            DcsUserMappingAdoption.Validate(updatedDiagram);
+            return applied with
+            {
+                Diagrams = applied.Diagrams.Select(d => d.ProfileId == profileId ? updatedDiagram : d).ToArray()
+            };
+        }
         #endregion END Public
 
         #region BEGIN private helpers

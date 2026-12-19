@@ -115,6 +115,35 @@ namespace Heimdall.Tests
             Assert.False(diagram.DrawingUnlinked);
             Assert.Single(updated.Assignments);
         }
+
+        /// <summary>Switching between drawings with different marker IDs for the same physical inputs succeeds and preserves assignments and history.</summary>
+        [Fact]
+        public void ReplaceDrawingWithRevision_switches_between_different_marker_ids_preserving_assignments_and_history()
+        {
+            var choice = CreateInventoryChoice("tm-mfd");
+            var bundledMfd = CreateBundledHardware("tm-mfd", "TM MFD", ["JOY_BTN1", "JOY_BTN2"]);
+            var defaults = new DcsSharedUiLayerWorkspace(0, new string('a', 40), new Dictionary<string, string>
+            { ["assets/shared/ui-layer/functions.json"] = """{"functions":[{"id":"pause","command":"d3001pnilu3001cdnilvd1vpnilvunil","label":"Pause","category":"General"}]}""" });
+            var workspace = DcsNewModuleWorkspaceFactory.Create("F-14B", "F-14B", defaults,
+                new Dictionary<string, string> { ["config/ipia-hardware.json"] = "[]" }, true);
+            workspace = DcsInventoryHardwareAuthoring.Add(workspace, choice, AssignmentLayer.Module, bundledMfd);
+            var profileId = workspace.Configuration.Profiles.Single().Id;
+            var slot = new DcsDraftAssignmentSlot(workspace.Configuration.Module.Id, profileId, AssignmentLayer.Module, BindingSection.Key, "JOY_BTN1", "");
+            var assignment = new DcsDraftAssignment(slot, new DcsDraftCommand("d1", "Fire", false, AssignmentLayer.Module));
+            workspace = workspace with { Assignments = [assignment] };
+
+            var customWithDifferentMarkers = CreateCustomRevisionWithMarker(choice.Definition, "Single MFD", "1.0", "osb-custom-1");
+            var withCustom = ControllerDrawingCatalog.ReplaceDrawingWithRevision(workspace, profileId, choice, customWithDifferentMarkers);
+            Assert.Equal(customWithDifferentMarkers.Id, withCustom.Diagrams.Single(x => x.ProfileId == profileId).CustomMapping?.Id);
+            Assert.Single(withCustom.Assignments);
+
+            var bundledRevision = CreateCustomRevisionWithMarker(choice.Definition, "tm-mfd", "bundled-artwork", "btn1");
+            var backToBundled = ControllerDrawingCatalog.ReplaceDrawingWithRevision(withCustom, profileId, choice, bundledRevision);
+            var finalDiagram = backToBundled.Diagrams.Single(x => x.ProfileId == profileId);
+            Assert.Equal(bundledRevision.Id, finalDiagram.CustomMapping?.Id);
+            Assert.Contains(finalDiagram.MappingHistory ?? [], x => x.Id == customWithDifferentMarkers.Id);
+            Assert.Single(backToBundled.Assignments);
+        }
         #endregion END Public
 
         #region BEGIN private helpers
@@ -144,17 +173,20 @@ namespace Heimdall.Tests
             return new WorkspaceHardware(id, label, "", diagram);
         }
 
-        private static UserMappingRevision CreateCustomRevision(HardwareDefinition definition, string title, string appVersion)
+        private static UserMappingRevision CreateCustomRevision(HardwareDefinition definition, string title, string appVersion) =>
+            CreateCustomRevisionWithMarker(definition, title, appVersion, "btn1");
+
+        private static UserMappingRevision CreateCustomRevisionWithMarker(HardwareDefinition definition, string title, string appVersion, string markerId)
         {
-            const string drawio = """
+            var drawio = $"""
                 <mxfile><diagram><mxGraphModel pageWidth="400" pageHeight="400"><root>
                 <mxCell id="0"/><mxCell id="1" parent="0"/>
                 <mxCell id="canvas" parent="1" vertex="1" style="fillColor=#ffffff;"><mxGeometry width="400" height="400"/></mxCell>
-                <mxCell id="label-btn1" parent="1" vertex="1" value="Button 1"><mxGeometry x="10" y="20" width="120" height="30"/></mxCell>
+                <mxCell id="label-{markerId}" parent="1" vertex="1" value="Button 1"><mxGeometry x="10" y="20" width="120" height="30"/></mxCell>
                 <mxCell id="footer" parent="1" vertex="1" value="Custom"><mxGeometry x="0" y="375" width="400" height="25"/></mxCell>
                 </root></mxGraphModel></diagram></mxfile>
                 """;
-            var withInputs = DrawioMappingImporter.WithCatalogInputs(drawio, new Dictionary<string, string>(StringComparer.Ordinal) { ["btn1"] = "JOY_BTN1" });
+            var withInputs = DrawioMappingImporter.WithCatalogInputs(drawio, new Dictionary<string, string>(StringComparer.Ordinal) { [markerId] = "JOY_BTN1" });
             return DrawioMappingImporter.Import(withInputs, definition, title + ".drawio", appVersion);
         }
         #endregion END private helpers

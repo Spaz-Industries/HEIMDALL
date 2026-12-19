@@ -760,10 +760,12 @@ namespace Heimdall.App.Features.Devices
             {
                 try
                 {
-                    var unlinked = currentDiagram.DrawingUnlinked
-                        ? workspace
-                        : DcsWorkspaceStructureEditor.SetDrawingLinked(workspace, device.ProfileId, false);
-                    var previewWorkspace = DcsUserMappingAdoption.Apply(unlinked, device.ProfileId, revision);
+                    var choice = MatchInventoryChoice(device);
+                    var previewWorkspace = choice is not null
+                        ? ControllerDrawingCatalog.ReplaceDrawingWithRevision(workspace, device.ProfileId, choice, revision)
+                        : DcsUserMappingAdoption.Apply(
+                            currentDiagram.DrawingUnlinked ? workspace : DcsWorkspaceStructureEditor.SetDrawingLinked(workspace, device.ProfileId, false),
+                            device.ProfileId, revision);
                     previewDiagram = previewWorkspace.Diagrams.Single(x => x.ProfileId == device.ProfileId);
                 }
                 catch (Exception ex)
@@ -887,8 +889,11 @@ namespace Heimdall.App.Features.Devices
             try
             {
                 var current = _context.Working.Diagrams.Single(x => x.ProfileId == device.ProfileId);
+                var choice = MatchInventoryChoice(device);
                 var review = DcsMappingRevisionReview.Create(current, revision);
-                if (review.Conflicts.Count > 0)
+                var capabilityConflicts = review.Conflicts.Where(x => x.StartsWith("Native controls differ", StringComparison.Ordinal)).ToArray();
+                var markerOnlySwitch = choice is not null && review.Conflicts.Count > 0 && capabilityConflicts.Length == 0;
+                if (review.Conflicts.Count > 0 && !markerOnlySwitch)
                 {
                     StatusMessage.Text = string.Join("\n", review.Conflicts);
                     return;
@@ -906,6 +911,8 @@ namespace Heimdall.App.Features.Devices
 
                 if (!StageEdit(workspace =>
                 {
+                    if (markerOnlySwitch && choice is not null)
+                        return ControllerDrawingCatalog.ReplaceDrawingWithRevision(workspace, device.ProfileId, choice, revision);
                     var diagram = workspace.Diagrams.Single(x => x.ProfileId == device.ProfileId);
                     if (!diagram.DrawingUnlinked)
                         workspace = DcsWorkspaceStructureEditor.SetDrawingLinked(workspace, device.ProfileId, false);

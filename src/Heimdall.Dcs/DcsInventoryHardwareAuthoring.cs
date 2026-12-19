@@ -70,7 +70,7 @@ namespace Heimdall.Dcs
                 .ToDictionary(x => x.Key, x => x.First().InputKey, StringComparer.Ordinal);
             var revision = DrawioMappingImporter.Import(DrawioMappingImporter.WithCatalogInputs(drawio, inputs),
                 choice.Definition, hardware.DeviceId + ".drawio", "bundled-artwork");
-            return PinSharedHardware(DcsUserMappingAdoption.Apply(workspace, profileId, revision), profileId, hardware);
+            return PinSharedHardware(ControllerDrawingCatalog.ReplaceDrawingWithRevision(workspace, profileId, choice, revision), profileId, hardware);
         }
 
         /// <summary>Creates independent scope membership after an explicit inventory selection.</summary>
