@@ -1,5 +1,6 @@
 using Heimdall.Application;
 using Heimdall.Dcs;
+using System.Windows;
 using System.Windows.Controls;
 
 namespace Heimdall.App.Features.Assignments
@@ -11,6 +12,7 @@ namespace Heimdall.App.Features.Assignments
         TextBlock SelectedCallout,
         TextBlock InspectorDetails,
         TextBox LabelEditor,
+        UIElement GenericControlNamePanel,
         TextBox GenericControlName,
         Button RenameGenericControlButton,
         Action refreshActions)
@@ -49,6 +51,7 @@ namespace Heimdall.App.Features.Assignments
             LabelEditor.IsEnabled = !protectedInput;
             state.UpdatingLabel = false;
             var isGeneric = diagram.GenericCapabilities is not null;
+            GenericControlNamePanel.Visibility = isGeneric ? Visibility.Visible : Visibility.Collapsed;
             GenericControlName.IsEnabled = isGeneric;
             RenameGenericControlButton.IsEnabled = isGeneric;
             GenericControlName.Text = isGeneric ? control.Label : "";
@@ -61,6 +64,7 @@ namespace Heimdall.App.Features.Assignments
             InspectorDetails.Text = "";
             state.UpdatingLabel = true; LabelEditor.Text = ""; state.UpdatingLabel = false;
             LabelEditor.IsEnabled = false;
+            GenericControlNamePanel.Visibility = Visibility.Collapsed;
             refreshActions();
         }
         internal void ClearLabel()
