@@ -520,12 +520,16 @@ namespace Heimdall.App.Features.Devices
                 _inventorySources = await DcsModuleWorkspaceLoader.LoadHardwareAsync(BundledSharedCatalog.Root);
                 _inventoryHardware = EditionAccess.Hardware(JsonSerializer.Deserialize<WorkspaceHardware[]>(
                     _inventorySources["config/ipia-hardware.json"]) ?? [], EditionAccess.Training(_context)).ToArray();
-                var selectedGuid = (InventoryUnits.SelectedItem as InventoryHardwareChoice)?.Instance.PhysicalGuid;
+                var selectedGuid = (InventoryUnits.SelectedItem as InventoryHardwareChoice)?.Instance.PhysicalGuid
+                    ?? (ManagedDevices.SelectedItem is DcsWorkspaceDevice managed
+                        ? managed.PhysicalGuid ?? DcsPhysicalIdentity.FromFileName(managed.FileName) : null);
                 var eligible = choices.Where(choice => EditionAccess.Policy.HasPremium ||
                     _context.DeviceDiscovery is InventoryDeviceDiscovery && choice.Instance.PreferredHardwareId is { } preferred &&
                     EditionAccess.Policy.AllowsHardware(preferred)).ToArray();
                 InventoryUnits.ItemsSource = eligible;
                 InventoryUnits.SelectedItem = eligible.FirstOrDefault(x => x.Instance.PhysicalGuid == selectedGuid);
+                if (InventoryUnits.SelectedItem is InventoryHardwareChoice matched)
+                    RefreshInventoryDrawing(matched);
                 RefreshInventoryMembership();
             }
             catch (Exception ex)
@@ -711,9 +715,15 @@ namespace Heimdall.App.Features.Devices
 
         private async void ApplyInventoryDrawingClicked(object sender, RoutedEventArgs e)
         {
-            if (_context?.Working is null || ManagedDevices.SelectedItem is not DcsWorkspaceDevice device ||
-                InventoryUnits.SelectedItem is not InventoryHardwareChoice choice ||
-                InventoryDrawing.SelectedItem is not WorkspaceHardware hardware || hardware.Diagram.GenericCapabilities is not null)
+            if (_context?.Working is null || ManagedDevices.SelectedItem is not DcsWorkspaceDevice device)
+            {
+                StatusMessage.Text = "Select the existing controller, its inventory unit and compatible artwork above.";
+                return;
+            }
+            var deviceGuid = device.PhysicalGuid ?? DcsPhysicalIdentity.FromFileName(device.FileName);
+            var choice = InventoryUnits.SelectedItem as InventoryHardwareChoice
+                ?? InventoryUnits.Items.Cast<InventoryHardwareChoice>().FirstOrDefault(x => x.Instance.PhysicalGuid == deviceGuid);
+            if (choice is null || InventoryDrawing.SelectedItem is not WorkspaceHardware hardware || hardware.Diagram.GenericCapabilities is not null)
             {
                 StatusMessage.Text = "Select the existing controller, its inventory unit and compatible artwork above.";
                 return;
