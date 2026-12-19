@@ -18,11 +18,12 @@ Production generation uses the IPIA bundle and frozen workspace; this audit adds
 
 ## Shared asset drift
 
-**71 of 90 bundled files** match the current pinned Common blobs exactly, including the renamed MIT license. The bundle's earlier commit is retained; matching asset bytes do not mean the remaining Common authored code has migrated.
+**69 of 90 bundled files** match the current pinned Common blobs exactly, including the renamed MIT license. The bundle's earlier commit is retained; matching asset bytes do not mean the remaining Common authored code has migrated.
 
 | Source path | State |
 | --- | --- |
 | `assets/shared/hardware/SOURCES.md` | changed |
+| `assets/shared/hardware/drawio/tm-mfd.drawio` | changed |
 | `assets/shared/hardware/drawio/tm-sol-r-ava-l-buttons.drawio` | missing |
 | `assets/shared/hardware/drawio/tm-sol-r-ava-l-pov.drawio` | missing |
 | `assets/shared/hardware/drawio/tm-sol-r-ava-r-buttons.drawio` | missing |
@@ -37,6 +38,7 @@ Production generation uses the IPIA bundle and frozen workspace; this audit adds
 | `assets/shared/hardware/source/sol-r-grip-front-r.svg` | missing |
 | `assets/shared/hardware/source/sol-r-grip-side-l.svg` | missing |
 | `assets/shared/hardware/source/sol-r-grip-side-r.svg` | missing |
+| `assets/shared/hardware/svg/tm-mfd.svg` | changed |
 | `assets/shared/hardware/svg/tm-sol-r-ava-l-buttons.svg` | missing |
 | `assets/shared/hardware/svg/tm-sol-r-ava-l-pov.svg` | missing |
 | `assets/shared/hardware/svg/tm-sol-r-ava-r-buttons.svg` | missing |
