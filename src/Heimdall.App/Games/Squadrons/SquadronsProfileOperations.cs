@@ -24,11 +24,9 @@ namespace Heimdall.App.Games.Squadrons
         ComboBox ProfilePicker,
         Button NewProfileButton,
         SquadronsAssignmentsView _assignmentsView,
-        Window owner)
+        Window owner) : GameProfileOperationsUiBase(context, owner, context.Backend.SimId, () => controllers().StopLiveInput())
     {
-        /// <summary>Supplies an unattended native configuration-name prompt.</summary>
         #region BEGIN Public
-        internal Func<string, string, string?>? ConfigurationNamePicker { get; set; }
         /// <summary>Native post-commit refresh for the shared save sequence; persistence itself is owned by <see cref="SquadronsProfileSaving"/>.</summary>
         internal void AfterSave()
         {
@@ -53,7 +51,7 @@ namespace Heimdall.App.Games.Squadrons
             _assignmentsView.CommandBrowser.CommandsList.SelectedItem = null;
             _assignmentsView.SelectionEditor.AssignmentDraftStatus.Text = _assignmentsView.DrawingDropFeedback.Text = "";
             context.Session = opened; context.Revision = null; context.SourceDirectory = imported.SourceDirectory;
-            context.Services.Remember(context.Services.Recent() with { BackendId = context.Backend.SimId, WorkspaceId = null, DisplayName = "" });
+            RememberUnsavedProfile();
             ReloadChoices(); refresh(true); StatusText.Text = "Controls imported. Save this profile before exporting.";
         }
 
@@ -71,10 +69,7 @@ namespace Heimdall.App.Games.Squadrons
         internal bool NewProfile(string name)
         {
             if (context.Session is null) throw new InvalidOperationException("Import native Squadrons settings or open a saved profile first.");
-            GameConfigurationName.Validate(name);
-            if (context.Services.Store.List().Any(entry => entry.BackendId == context.Backend.SimId &&
-                string.Equals(entry.Name, name, StringComparison.OrdinalIgnoreCase)))
-                throw new InvalidOperationException("A Squadrons profile with that name already exists.");
+            RequireUniqueName(name, "A Squadrons profile with that name already exists.");
             if (!confirmLeave()) return false;
             var sourceDirectory = context.SourceDirectory;
             var receipt = NewProfileCommand.ExecuteAsync(name, CancellationToken.None).GetAwaiter().GetResult();
@@ -88,7 +83,6 @@ namespace Heimdall.App.Games.Squadrons
         private SquadronsImportCommand? _import;
         private SquadronsExportCommand? _export;
         private SquadronsNewProfileCommand? _newProfile;
-        private IWorkspaceInputLifetime Input => new DelegateInputLifetime(() => controllers().StopLiveInput());
         private SquadronsImportCommand Import => _import ??= new(context, Input, CreateSession, InstallImport);
         private SquadronsExportCommand Export => _export ??= new(context, Input, message => StatusText.Text = message);
         private SquadronsNewProfileCommand NewProfileCommand => _newProfile ??= new(context, Input, LoadProfile);
@@ -112,52 +106,33 @@ namespace Heimdall.App.Games.Squadrons
             Remember(); ReloadChoices(); refresh(true);
         }
 
-        internal void Remember()
-        {
-            if (context.Session is not null) context.Services.Remember(context.Services.Recent() with { BackendId = context.Backend.SimId, WorkspaceId = context.Session.Id, DisplayName = context.Session.Name });
-        }
+        internal void Remember() => RememberCurrentProfile();
 
-        internal void ReloadChoices()
-        {
-            context.Refreshing = true;
-            try
-            {
-                ProfilePicker.ItemsSource = context.Services.Store.List().Where(x => x.BackendId == context.Backend.SimId).ToArray();
-                ProfilePicker.SelectedItem = ProfilePicker.Items.Cast<GameWorkspaceEntry>().FirstOrDefault(x => x.Id == context.Session?.Id);
-            }
-            finally { context.Refreshing = false; }
-        }
+        internal void ReloadChoices() => ReloadProfileChoices(ProfilePicker);
 
         internal void ImportTemplatesClicked(object sender, RoutedEventArgs e) => run(() =>
         {
-            var dialog = new OpenFileDialog { Title = "Import assignment templates from an original Squadrons capture", Filter = "Squadrons controls|ProfileOptions_profile_synced|All files|*.*" };
-            if (dialog.ShowDialog(owner) == true) ImportTemplatesFile(dialog.FileName);
+            if (PickOpenFile("Import assignment templates from an original Squadrons capture", "Squadrons controls|ProfileOptions_profile_synced|All files|*.*") is { } file)
+                ImportTemplatesFile(file);
         });
 
         internal void ImportClicked(object sender, RoutedEventArgs e) => run(() =>
         {
-            var dialog = new OpenFileDialog { Title = "Import Squadrons controls", Filter = "Squadrons controls|ProfileOptions_profile_synced|All files|*.*" };
-            if (dialog.ShowDialog(owner) == true) ImportFile(dialog.FileName);
+            if (PickOpenFile("Import Squadrons controls", "Squadrons controls|ProfileOptions_profile_synced|All files|*.*") is { } file)
+                ImportFile(file);
         });
 
         internal void ExportClicked(object sender, RoutedEventArgs e) => run(() =>
         {
-            var dialog = new OpenFolderDialog { Title = "Choose a folder for a separate Squadrons review copy" };
-            if (dialog.ShowDialog(owner) == true) ExportReview(dialog.FolderName);
+            if (PickFolder("Choose a folder for a separate Squadrons review copy") is { } folder)
+                ExportReview(folder);
         });
 
         internal void NewProfileClicked(object sender, RoutedEventArgs e) => run(() =>
         {
             if (!NewProfileButton.IsEnabled) return;
             controllers().StopLiveInput();
-            string? name;
-            if (ConfigurationNamePicker is not null) name = ConfigurationNamePicker("New", "New Controls");
-            else
-            {
-                var dialog = new GameConfigurationNameWindow(owner, "New", "New Controls");
-                name = dialog.ShowDialog() == true ? dialog.ConfigurationName : null;
-            }
-            if (name is not null) NewProfile(name);
+            if (ChooseConfigurationName("New", "New Controls") is { } name) NewProfile(name);
         });
         #endregion END private helpers
     }

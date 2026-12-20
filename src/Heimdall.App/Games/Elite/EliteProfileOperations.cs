@@ -31,7 +31,7 @@ namespace Heimdall.App.Games.Elite
         Func<Guid, string[]> ReadReplacementInputs,
         Action<GameControllerChange> ReviewControllerChange,
         Action<Action> Run,
-        Action<string> Status)
+        Action<string> Status) : GameProfileOperationsUiBase(context, owner, "elite-dangerous", StopLiveInput)
     {
         private string? _bindingsDirectoryOverride = context.Services.Recent().EliteBindingsDirectory;
         private GameProfileSession? _session => context.Session;
@@ -72,8 +72,9 @@ namespace Heimdall.App.Games.Elite
 
         internal void BrowseBindingsDirectoryClicked(object sender, RoutedEventArgs e) => Run(() =>
         {
-            var picker = new OpenFolderDialog { Title = "Choose Elite bindings export directory", InitialDirectory = BindingsDirectory };
-            var path = BindingsDirectoryPicker is null ? picker.ShowDialog(owner) == true ? picker.FolderName : null : BindingsDirectoryPicker();
+            var path = BindingsDirectoryPicker is null
+                ? PickFolder("Choose Elite bindings export directory", BindingsDirectory)
+                : BindingsDirectoryPicker();
             if (path is not null) SetBindingsDirectory(path);
         });
 
@@ -88,7 +89,7 @@ namespace Heimdall.App.Games.Elite
         internal void ExportClicked(object sender, RoutedEventArgs e) => Run(() =>
         {
             if (_session is null || Pending) return;
-            StopLiveInput();
+            StopInput();
             // Reference repair is a reviewed controller change, a separate operation that must complete before export admission.
             var issues = _session.ReviewGameExport();
             if (issues.Count > 0) { ResolveExportIssue(issues); return; }
@@ -117,38 +118,25 @@ namespace Heimdall.App.Games.Elite
         internal Func<string, bool>? ConfirmPresetReplacement { get; set; }
         internal Func<IReadOnlyList<GameExportIssue>, EliteExportResolution?>? ExportReview { get; set; }
         internal Func<string?>? BindingsDirectoryPicker { get; set; }
-        internal Func<string, string, string?>? ConfigurationNamePicker { get; set; }
         #endregion END Public
         #region BEGIN private helpers
         private EliteImportCommand? _import;
         private EliteExportCommand? _export;
         private EliteCreateConfigurationCommand? _create;
-        private IWorkspaceInputLifetime Input => new DelegateInputLifetime(StopLiveInput);
         private EliteImportCommand Import => _import ??= new(context, Input, CreateSession, InstallSession, Status);
         private EliteCreateConfigurationCommand Create => _create ??= new(context, Input, CreateSession, installed =>
         {
             InstallSession(installed); var workspace = installed.Session.Snapshot; ReloadChoices(workspace.Id); Remember(workspace);
         }, Status);
         private EliteExportCommand Export => _export ??= new(context, Input, () => BindingsDirectory,
-            () => _exportPicker is null ? PickExportFolder() : _exportPicker(),
-            target => ConfirmPresetReplacement?.Invoke(target) ?? ThemeMessageBox.Show(owner,
+            () => _exportPicker is null ? PickFolder("Choose a parent folder for a new review export") : _exportPicker(),
+            target => ConfirmPresetReplacement?.Invoke(target) ?? ThemeMessageBox.Show(Owner,
                 "Replace " + target + "? An exact backup will be created. Close Elite Dangerous before continuing.",
                 "Export preset", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes,
             text => ExportState.Text = text, Status);
-        private string? ChooseConfigurationName(string action, string initial)
-        {
-            if (ConfigurationNamePicker is not null) return ConfigurationNamePicker(action, initial);
-            var dialog = new GameConfigurationNameWindow(owner, action, initial);
-            return dialog.ShowDialog() == true ? dialog.ConfigurationName : null;
-        }
 
-        private void RequireUniqueName(string name, Guid? except = null)
-        {
-            GameConfigurationName.Validate(name);
-            if (_services.Store.List().Any(x => x.Id != except && x.BackendId == "elite-dangerous"
-                && string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)))
-                throw new InvalidOperationException("A configuration with that name already exists. Choose a different name.");
-        }
+        private void RequireUniqueName(string name, Guid? except = null) =>
+            RequireUniqueName(name, "A configuration with that name already exists. Choose a different name.", except);
 
         private void CreateConfiguration(bool clear)
         {
@@ -170,16 +158,7 @@ namespace Heimdall.App.Games.Elite
             Create.ExecuteAsync(new(source, name, clear), CancellationToken.None).GetAwaiter().GetResult();
         }
 
-        private string? PickImport()
-        {
-            var dialog = new OpenFileDialog
-            {
-                Filter = "Elite bindings (*.binds)|*.binds",
-                Title = "Import Elite controls preset",
-                InitialDirectory = BindingsDirectory
-            };
-            return dialog.ShowDialog(owner) == true ? dialog.FileName : null;
-        }
+        private string? PickImport() => PickOpenFile("Import Elite controls preset", "Elite bindings (*.binds)|*.binds", BindingsDirectory);
 
         private void ResolveExportIssue(IReadOnlyList<GameExportIssue> issues)
         {
@@ -188,7 +167,7 @@ namespace Heimdall.App.Games.Elite
             else
             {
                 var connected = _services.Discover().Where(x => x.Connected && EditionAccess.Policy.AllowsDevice(x)).ToArray();
-                var dialog = new EliteExportReviewWindow(owner, issues, connected, guid => _session!.ControllerReferences(guid)
+                var dialog = new EliteExportReviewWindow(Owner, issues, connected, guid => _session!.ControllerReferences(guid)
                     .Select(id => new GameDeviceChoice(id, EliteWorkspaceContext.ControllerName(_session.Snapshot, id))).ToArray(), EditionAccess.Policy.HasPremium);
                 resolution = dialog.ShowDialog() == true ? dialog.Resolution : null;
             }
@@ -199,12 +178,6 @@ namespace Heimdall.App.Games.Elite
                     () => ReadReplacementInputs(resolution.PhysicalGuid), resolution.TargetReference);
             ReviewControllerChange(change);
             if (_session!.HasChanges) Status("Reviewed repair staged; no files exported. Save, then export again to check remaining references.");
-        }
-
-        private string? PickExportFolder()
-        {
-            var picker = new OpenFolderDialog { Title = "Choose a parent folder for a new review export" };
-            return picker.ShowDialog(owner) == true ? picker.FolderName : null;
         }
         #endregion END private helpers
     }
