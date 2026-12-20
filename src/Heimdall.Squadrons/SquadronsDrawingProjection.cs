@@ -1,4 +1,5 @@
 using Heimdall.Application;
+using Heimdall.Application.Games;
 using Heimdall.Domain.MultiSim;
 
 namespace Heimdall.Squadrons
@@ -16,17 +17,13 @@ namespace Heimdall.Squadrons
             ArgumentNullException.ThrowIfNull(rows);
             var assigned = rows.Where(row => row.DeviceId == logicalDeviceId && row.Native.Type == 3
                 && row.Native.Input is not null && (section == "All" || row.Section == section)).ToArray();
-            var labels = diagram.Controls.ToDictionary(control => control.Control, control =>
+            return GameDrawingProjection.CreateComposite(title, "Star Wars: Squadrons · " + section, diagram, control =>
             {
                 var key = SquadronsInputCodec.PhysicalKey(control.InputKey);
                 var inputs = assigned.Where(row =>
                     string.Equals(row.Native.Input!.PhysicalKey, key, StringComparison.Ordinal)).ToArray();
-                return (IReadOnlyList<KneeboardLabelVariant>)Names(inputs)
-                    .Select(name => new KneeboardLabelVariant(
-                        name, KneeboardStateColors.Base, AssignmentLayer.Module, "")).ToArray();
-            }, StringComparer.Ordinal);
-            return new KneeboardComposite(title, "Star Wars: Squadrons · " + section,
-                labels, new Dictionary<string, string>(StringComparer.Ordinal), []);
+                return Names(inputs);
+            });
         }
 
         /// <summary>Explains all commands using one physical callout. Opposite
