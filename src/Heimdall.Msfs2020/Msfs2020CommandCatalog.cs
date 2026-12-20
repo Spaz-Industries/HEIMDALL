@@ -9,28 +9,35 @@ namespace Heimdall.Msfs2020
     {
         private readonly IReadOnlyList<SimCommand> _commands;
 
-        /// <summary>Builds a command catalog from the bindings captured in <paramref name="document"/>.</summary>
+        /// <summary>Builds a command catalog merging the MSFS 2020 master palette with bindings captured in <paramref name="document"/>.</summary>
         public Msfs2020CommandCatalog(Msfs2020NativeDocument document)
         {
             ArgumentNullException.ThrowIfNull(document);
-            _commands = document.Bindings
-                .GroupBy(binding => (binding.ContextName, binding.ActionName))
-                .Select(group =>
+            var merged = new Dictionary<(string Context, string Action), (CommandType Type, bool Known)>();
+            foreach (var known in Msfs2020KnownCommands.All)
+                merged[(known.ContextName, known.ActionName)] = (known.Type, true);
+
+            foreach (var group in document.Bindings.GroupBy(binding => (binding.ContextName, binding.ActionName)))
+            {
+                var sample = group.First();
+                var isAxis = sample.Keys.Any(key => Msfs2020InputCodec.IsAxis(key.Code, sample.Flag));
+                var known = merged.TryGetValue(group.Key, out var existing) && existing.Known;
+                merged[group.Key] = (isAxis ? CommandType.Axis : CommandType.Button, known);
+            }
+
+            _commands = merged
+                .Select(entry => new SimCommand
                 {
-                    var sample = group.First();
-                    var isAxis = sample.Keys.Any(key => Msfs2020InputCodec.IsAxis(key.Code, sample.Flag));
-                    return new SimCommand
+                    Id = CommandId(entry.Key.Context, entry.Key.Action),
+                    DisplayName = FormatActionName(entry.Key.Action),
+                    Category = FormatContextName(entry.Key.Context),
+                    Type = entry.Value.Type,
+                    Metadata = new Dictionary<string, string>(StringComparer.Ordinal)
                     {
-                        Id = CommandId(sample.ContextName, sample.ActionName),
-                        DisplayName = FormatActionName(sample.ActionName),
-                        Category = FormatContextName(sample.ContextName),
-                        Type = isAxis ? CommandType.Axis : CommandType.Button,
-                        Metadata = new Dictionary<string, string>(StringComparer.Ordinal)
-                        {
-                            ["msfs.context"] = sample.ContextName,
-                            ["msfs.action"] = sample.ActionName
-                        }
-                    };
+                        ["msfs.context"] = entry.Key.Context,
+                        ["msfs.action"] = entry.Key.Action,
+                        ["msfs.known"] = entry.Value.Known ? "true" : "false"
+                    }
                 })
                 .OrderBy(command => command.Category, StringComparer.Ordinal)
                 .ThenBy(command => command.DisplayName, StringComparer.Ordinal)

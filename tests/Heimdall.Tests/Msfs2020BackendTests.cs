@@ -37,8 +37,9 @@ namespace Heimdall.Tests
 
             var catalog = backend.GetCatalog(profile);
             Assert.Equal("msfs-2020", catalog.SimId);
-            Assert.Equal(27, catalog.Commands.Count);
+            Assert.True(catalog.Commands.Count >= Msfs2020KnownCommands.All.Count);
             Assert.Equal("Flaps Incr", catalog.Find(Msfs2020CommandCatalog.CommandId("PLANE", "KEY_FLAPS_INCR"))?.DisplayName);
+            Assert.NotNull(catalog.Find(Msfs2020CommandCatalog.CommandId("AUTOPILOT", "KEY_AP_MASTER")));
 
             var validation = backend.Validate(profile, backend.ValidationDefinition);
             Assert.True(validation.IsValid);
@@ -161,6 +162,34 @@ namespace Heimdall.Tests
             Assert.Empty(blocked.Files);
             Assert.NotEmpty(blocked.Diagnostics);
             Assert.Throws<InvalidOperationException>(() => backend.GetCatalog(badProfile));
+        }
+
+        /// <summary>GenericGameCommandFilter projects assigned and unassigned master-palette commands and filters accurately.</summary>
+        [Fact]
+        public void Master_palette_and_command_filters_cover_context_type_status_and_search()
+        {
+            var xml = File.ReadAllText(FixturePath());
+            var backend = new Msfs2020ProfileBackend();
+            var profile = backend.Import("aircraft", new Dictionary<string, string> { ["warthog.xml"] = xml });
+            var catalog = backend.GetCatalog(profile);
+            var rows = GenericGameCommandFilter.BuildRows(profile.Devices[0], catalog.Commands);
+
+            Assert.Equal(catalog.Commands.Count, rows.Count);
+            Assert.Equal(27, GenericGameCommandFilter.Apply(rows, "All", "All types", "Assigned", "").Count);
+            Assert.Equal(catalog.Commands.Count - 27, GenericGameCommandFilter.Apply(rows, "All", "All types", "Unassigned", "").Count);
+
+            var assignedButtons = GenericGameCommandFilter.Apply(rows, "All", "Buttons", "Assigned", "");
+            Assert.Equal(25, assignedButtons.Count);
+            Assert.Contains(assignedButtons, r => r.IsChord);
+
+            var chordsOnly = GenericGameCommandFilter.Apply(rows, "All", "Chords", "Assigned", "");
+            Assert.Equal(2, chordsOnly.Count);
+
+            var assignedAxes = GenericGameCommandFilter.Apply(rows, "Surfaces", "Axes", "Assigned", "");
+            Assert.Equal(2, assignedAxes.Count);
+
+            var autopilotUnassigned = GenericGameCommandFilter.Apply(rows, "Autopilot", "All types", "Unassigned", "master");
+            Assert.Contains(autopilotUnassigned, r => r.Command == "Ap Master" && !r.IsAssigned);
         }
         #endregion END Public
 
