@@ -313,19 +313,7 @@ namespace Heimdall.Dcs
                 throw new InvalidOperationException("Default keyboard modifier definitions cannot be changed.");
             workspace = Prepare(workspace);
             var state = Describe(workspace);
-            var enrolledUiLayer = false;
-            var device = state.Devices.SingleOrDefault(x => x.ProfileId == candidate.ProfileId && x.Layer == candidate.Layer);
-            if (device is null && candidate.Layer == AssignmentLayer.UiLayer &&
-                state.Devices.SingleOrDefault(x => x.ProfileId == candidate.ProfileId && x.Layer == AssignmentLayer.Module) is { } moduleDevice)
-            {
-                device = moduleDevice with { Layer = AssignmentLayer.UiLayer };
-                state = state with { Devices = [.. state.Devices, device] };
-                if (workspace.Sources?.ContainsKey(UiSource(candidate.ProfileId)) != true)
-                    workspace = SetSource(workspace, UiSource(candidate.ProfileId), DcsModuleLuaProfileRenderer.Write([]));
-                enrolledUiLayer = true;
-            }
-            if (device is null)
-                throw new InvalidOperationException("Select a device belonging to this scope.");
+            var device = ResolveModifierDevice(ref workspace, ref state, candidate, out var enrolledUiLayer);
             var diagram = workspace.Diagrams.Single(x => x.ProfileId == candidate.ProfileId);
             if (!diagram.Controls.Any(x => !x.IsAxis && !x.Control.EndsWith("-shifted", StringComparison.Ordinal) && DcsInputKey.SamePhysicalInput(x.InputKey, candidate.Key)))
                 throw new InvalidOperationException("Select a shared digital control on that device.");
@@ -564,6 +552,23 @@ namespace Heimdall.Dcs
         {
             Diagrams = workspace.Diagrams.Select(x => x.ProfileId == id ? x with { SupportsUiLayer = Describe(workspace).Devices.Any(d => d.ProfileId == id && d.Layer == AssignmentLayer.UiLayer) } : x).ToArray()
         };
+        private static DcsWorkspaceDevice ResolveModifierDevice(ref DcsEditorWorkspaceSnapshot workspace, ref DcsWorkspaceManagement state, DcsWorkspaceModifier candidate, out bool enrolledUiLayer)
+        {
+            enrolledUiLayer = false;
+            var device = state.Devices.SingleOrDefault(x => x.ProfileId == candidate.ProfileId && x.Layer == candidate.Layer);
+            if (device is not null) return device;
+            if (candidate.Layer == AssignmentLayer.UiLayer &&
+                state.Devices.SingleOrDefault(x => x.ProfileId == candidate.ProfileId && x.Layer == AssignmentLayer.Module) is { } moduleDevice)
+            {
+                var uiDevice = moduleDevice with { Layer = AssignmentLayer.UiLayer };
+                state = state with { Devices = [.. state.Devices, uiDevice] };
+                if (workspace.Sources?.ContainsKey(UiSource(candidate.ProfileId)) != true)
+                    workspace = SetSource(workspace, UiSource(candidate.ProfileId), DcsModuleLuaProfileRenderer.Write([]));
+                enrolledUiLayer = true;
+                return uiDevice;
+            }
+            throw new InvalidOperationException("Select a device belonging to this scope.");
+        }
         private static DcsEditorWorkspaceSnapshot RenameModifier(DcsEditorWorkspaceSnapshot workspace, AssignmentLayer layer, string oldName, string newName)
         {
             DcsBinding Rename(DcsBinding binding) => new(binding.ProfileId, binding.Section, binding.CommandId, binding.CommandName,
