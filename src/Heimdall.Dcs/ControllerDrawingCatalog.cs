@@ -91,9 +91,9 @@ namespace Heimdall.Dcs
             return option.Kind switch
             {
                 ControllerDrawingOptionKind.GlobalDefault => option.BundledHardware is { } bundled
-                    ? MatchesBundled(diagram, currentDeviceId, bundled.DeviceId)
+                    ? MatchesBundled(diagram, currentDeviceId, bundled)
                     : diagram.GenericCapabilities is not null && diagram.CustomMapping is null,
-                ControllerDrawingOptionKind.Bundled => option.BundledHardware is { } hw && MatchesBundled(diagram, currentDeviceId, hw.DeviceId),
+                ControllerDrawingOptionKind.Bundled => option.BundledHardware is { } hw && MatchesBundled(diagram, currentDeviceId, hw),
                 ControllerDrawingOptionKind.Custom => diagram.CustomMapping is { } active &&
                     !IsBundledArtworkRevision(active) &&
                     string.Equals(active.Id, option.CustomRevision?.Id, StringComparison.Ordinal),
@@ -173,10 +173,11 @@ namespace Heimdall.Dcs
         private static bool IsBundledArtworkRevision(UserMappingRevision revision) =>
             string.Equals(revision.ApplicationVersion, "bundled-artwork", StringComparison.Ordinal);
 
-        private static bool MatchesBundled(UiLayerDiagram diagram, string? currentDeviceId, string targetDeviceId) =>
+        private static bool MatchesBundled(UiLayerDiagram diagram, string? currentDeviceId, WorkspaceHardware target) =>
             (diagram.CustomMapping is null || IsBundledArtworkRevision(diagram.CustomMapping)) &&
             diagram.GenericCapabilities is null &&
-            string.Equals(currentDeviceId, targetDeviceId, StringComparison.Ordinal);
+            string.Equals(currentDeviceId, target.DeviceId, StringComparison.Ordinal) &&
+            (string.IsNullOrWhiteSpace(target.Diagram.Svg) || string.Equals(diagram.Svg, target.Diagram.Svg, StringComparison.Ordinal));
         #endregion END private helpers
     }
 }

@@ -144,6 +144,74 @@ namespace Heimdall.Tests
             Assert.Contains(finalDiagram.MappingHistory ?? [], x => x.Id == customWithDifferentMarkers.Id);
             Assert.Single(backToBundled.Assignments);
         }
+
+        /// <summary>Verifies that stale bundled SVGs are not reported as already active so Apply drawing stays enabled.</summary>
+        [Fact]
+        public void IsAlreadyActive_ReturnsFalse_WhenBundledSvgWasUpdated()
+        {
+            var choice = CreateInventoryChoice("tm-mfd");
+            var updatedBundled = CreateBundledHardware("tm-mfd", "TM MFD", ["JOY_BTN1", "JOY_BTN2"]);
+            var options = ControllerDrawingCatalog.Build(choice, [updatedBundled], new Dictionary<string, string>(), []);
+            var staleDiagram = updatedBundled.Diagram with
+            {
+                Svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" height=\"400\"><rect width=\"1\" height=\"1\"/></svg>"
+            };
+
+            var globalOption = options.Single(x => x.Kind == ControllerDrawingOptionKind.GlobalDefault);
+            var bundledOption = options.Single(x => x.Kind == ControllerDrawingOptionKind.Bundled);
+            Assert.False(ControllerDrawingCatalog.IsAlreadyActive(globalOption, staleDiagram, "tm-mfd"));
+            Assert.False(ControllerDrawingCatalog.IsAlreadyActive(bundledOption, staleDiagram, "tm-mfd"));
+            Assert.True(ControllerDrawingCatalog.IsAlreadyActive(globalOption, updatedBundled.Diagram, "tm-mfd"));
+            Assert.True(ControllerDrawingCatalog.IsAlreadyActive(bundledOption, updatedBundled.Diagram, "tm-mfd"));
+        }
+
+        /// <summary>Verifies that bundled drawing upgrades refresh bundled diagrams while preserving custom and generic layouts.</summary>
+        [Fact]
+        public void BundledDrawingUpgrade_RefreshesBundledAndBundledArtworkDiagrams_WhilePreservingCustomAndGeneric()
+        {
+            var choice = CreateInventoryChoice("tm-mfd");
+            var updatedBundled = CreateBundledHardware("tm-mfd", "TM MFD", ["JOY_BTN1", "JOY_BTN2"]);
+            var oldSvg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"960\" height=\"720\"><rect width=\"1\" height=\"1\"/></svg>";
+
+            var module = new DcsModule(Guid.NewGuid(), "F-100D", "F-100D");
+            var pBundled = new DcsDeviceProfile(Guid.NewGuid(), "tm-mfd", "MFD1", "MFD1", "MFD1.diff.lua");
+            var pBundledRev = new DcsDeviceProfile(Guid.NewGuid(), "tm-mfd", "MFD2", "MFD2", "MFD2.diff.lua");
+            var pCustom = new DcsDeviceProfile(Guid.NewGuid(), "tm-mfd", "MFD3", "MFD3", "MFD3.diff.lua");
+            var pGeneric = new DcsDeviceProfile(Guid.NewGuid(), "generic-1", "GEN", "GEN", "GEN.diff.lua");
+
+            var bundledRev = CreateCustomRevision(choice.Definition, "tm-mfd", "bundled-artwork");
+            var customRev = CreateCustomRevision(choice.Definition, "MyCustomMfd", "1.0.0");
+
+            var dBundled = updatedBundled.Diagram with { ProfileId = pBundled.Id, Svg = oldSvg };
+            var dBundledRev = updatedBundled.Diagram with { ProfileId = pBundledRev.Id, Svg = oldSvg, CustomMapping = bundledRev };
+            var dCustom = updatedBundled.Diagram with { ProfileId = pCustom.Id, Svg = customRev.Svg, CustomMapping = customRev };
+            var dGeneric = GenericHardwareLayout.Create(choice.Definition).Diagram with { ProfileId = pGeneric.Id };
+
+            var snapshot = new DcsEditorWorkspaceSnapshot(
+                new DcsModuleConfiguration(module, [pBundled, pBundledRev, pCustom, pGeneric], [], [], "test"),
+                [], [], [dBundled, dBundledRev, dCustom, dGeneric], [], [], [], new Dictionary<string, string>());
+
+            var upgraded = DcsBundledDrawingUpgrade.Apply(snapshot, [updatedBundled]);
+            Assert.NotSame(snapshot, upgraded);
+
+            var outBundled = upgraded.Diagrams.Single(x => x.ProfileId == pBundled.Id);
+            Assert.Equal(updatedBundled.Diagram.Svg, outBundled.Svg);
+            Assert.Null(outBundled.CustomMapping);
+
+            var outBundledRev = upgraded.Diagrams.Single(x => x.ProfileId == pBundledRev.Id);
+            Assert.Equal(updatedBundled.Diagram.Svg, outBundledRev.Svg);
+            Assert.Null(outBundledRev.CustomMapping);
+
+            var outCustom = upgraded.Diagrams.Single(x => x.ProfileId == pCustom.Id);
+            Assert.Equal(customRev.Svg, outCustom.Svg);
+            Assert.Equal(customRev.Id, outCustom.CustomMapping?.Id);
+
+            var outGeneric = upgraded.Diagrams.Single(x => x.ProfileId == pGeneric.Id);
+            Assert.Same(dGeneric, outGeneric);
+
+            // Second pass is a no-op (reference-equal, avoids redundant DB writes).
+            Assert.Same(upgraded, DcsBundledDrawingUpgrade.Apply(upgraded, [updatedBundled]));
+        }
         #endregion END Public
 
         #region BEGIN private helpers

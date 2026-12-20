@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json;
 using Heimdall.App.Games;
 using System.Windows;
 using Heimdall.Application.Interfaces;
@@ -22,6 +23,7 @@ namespace Heimdall.App
         private FileStream? _dataLease;
         private readonly ILogger<App> _logger;
         private readonly ILoggerFactory _loggerFactory;
+        private readonly Lazy<WorkspaceHardware[]> _bundledHardware = new(LoadBundledHardware);
 
         /// <summary>Uses the Program-owned logger factory throughout the WPF lifetime.</summary>
         /// <param name="logger">Application failure logger.</param>
@@ -131,7 +133,10 @@ namespace Heimdall.App
                     .AddSingleton<IDcsModuleConfigurationRepository>(
                         _ => new DcsSqliteConfigurationRepository(connectionString))
                     .AddSingleton<IDcsEditorWorkspaceRepository>(
-                        _ => new DcsSqliteEditorWorkspaceRepository(connectionString))
+                        _ => new DcsSqliteEditorWorkspaceRepository(
+                            connectionString,
+                            persistReadUpgrades: true,
+                            bundledHardwareUpgrade: UpgradeBundledDiagrams))
                     .AddSingleton<IHardwareInventoryRepository>(_ => new SqliteHardwareInventoryRepository(connectionString))
                     .AddSingleton<WindowsConnectedDeviceDiscovery>()
                     .AddSingleton<IControllerCapabilityDiscovery>(provider => provider.GetRequiredService<WindowsConnectedDeviceDiscovery>())
@@ -200,6 +205,17 @@ namespace Heimdall.App
         }
         #endregion END Public
         #region BEGIN private helpers
+        private DcsEditorWorkspaceSnapshot UpgradeBundledDiagrams(DcsEditorWorkspaceSnapshot snapshot) =>
+            DcsBundledDrawingUpgrade.Apply(snapshot, _bundledHardware.Value);
+        private static WorkspaceHardware[] LoadBundledHardware()
+        {
+            var sources = Task.Run(() => DcsModuleWorkspaceLoader.LoadHardwareAsync(BundledSharedCatalog.Root))
+                .GetAwaiter()
+                .GetResult();
+            return sources.TryGetValue("config/ipia-hardware.json", out var json)
+                ? JsonSerializer.Deserialize<WorkspaceHardware[]>(json) ?? []
+                : [];
+        }
         private void CloseDatabase()
         {
             _services?.Dispose();

@@ -11,7 +11,11 @@ namespace Heimdall.Infrastructure
     /// <summary>Reads and writes complete editor snapshots without consulting source repositories.</summary>
     /// <param name="connectionString">SQLite connection string.</param>
     /// <param name="persistReadUpgrades">Whether opening legacy data writes upgraded snapshots.</param>
-    public sealed class DcsSqliteEditorWorkspaceRepository(string connectionString, bool persistReadUpgrades = true) : IDcsEditorWorkspaceCreationRepository, IDcsEditorWorkspaceUpdateRepository
+    /// <param name="bundledHardwareUpgrade">Optional read-time upgrade that refreshes stale non-custom bundled hardware diagrams.</param>
+    public sealed class DcsSqliteEditorWorkspaceRepository(
+        string connectionString,
+        bool persistReadUpgrades = true,
+        Func<DcsEditorWorkspaceSnapshot, DcsEditorWorkspaceSnapshot>? bundledHardwareUpgrade = null) : IDcsEditorWorkspaceCreationRepository, IDcsEditorWorkspaceUpdateRepository
     {
         private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
         #region BEGIN Public
@@ -48,6 +52,8 @@ namespace Heimdall.Infrastructure
             }
             GenericHardwareLayout.ValidateWorkspace(snapshot);
             var upgraded = DcsMfdCategoryLabelUpgrade.Apply(snapshot);
+            if (bundledHardwareUpgrade is not null)
+                upgraded = bundledHardwareUpgrade(upgraded);
             if (persistReadUpgrades && (payload.Version < 3 || !ReferenceEquals(snapshot, upgraded)))
                 await SaveAsync(upgraded, ct);
             return upgraded;
