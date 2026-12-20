@@ -1,6 +1,7 @@
 using Heimdall.Application;
 using System.Xml;
 using System.Xml.Linq;
+using Heimdall.Application.Games;
 using Heimdall.Application.Interfaces;
 using Heimdall.Domain.MultiSim;
 
@@ -28,15 +29,12 @@ namespace Heimdall.EliteDangerous
         }
         /// <summary>Builds labeled controller artwork and a printable reference sheet from the same projection.</summary>
         public static KneeboardComposite Diagram(string title, UiLayerDiagram diagram,
-            IReadOnlyList<EliteAssignmentRow> rows, string section)
-        {
-            var labels = diagram.Controls.ToDictionary(control => control.Control, control =>
-                (IReadOnlyList<KneeboardLabelVariant>)rows.Where(x => x.Input == EliteInputKeys.FromDiagram(diagram, control)
-                    && (section == "All" || x.Section == section)).Select(x => new KneeboardLabelVariant(
-                        x.CommandName + (x.Slot == "Secondary" ? " [S]" : "") + (x.Mode == BindingMode.Hold ? " [Hold]" : ""),
-                        KneeboardStateColors.Base, AssignmentLayer.Module, "")).DistinctBy(x => x.Text).ToArray(), StringComparer.Ordinal);
-            return new(title, "Elite Dangerous · " + section, labels, Categories(diagram.Svg), []);
-        }
+            IReadOnlyList<EliteAssignmentRow> rows, string section) =>
+            GameDrawingProjection.CreateComposite(title, "Elite Dangerous · " + section, diagram,
+                control => rows.Where(x => x.Input == EliteInputKeys.FromDiagram(diagram, control)
+                    && (section == "All" || x.Section == section)).Select(x =>
+                        x.CommandName + (x.Slot == "Secondary" ? " [S]" : "") + (x.Mode == BindingMode.Hold ? " [Hold]" : "")),
+                Categories(diagram.Svg));
         #endregion END Public
         #region BEGIN private helpers
         private static Dictionary<string, string> Categories(string svg)

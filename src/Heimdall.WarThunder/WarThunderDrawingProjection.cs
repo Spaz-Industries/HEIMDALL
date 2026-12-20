@@ -1,5 +1,6 @@
 using System.Globalization;
 using Heimdall.Application;
+using Heimdall.Application.Games;
 using Heimdall.Domain.MultiSim;
 
 namespace Heimdall.WarThunder
@@ -13,14 +14,11 @@ namespace Heimdall.WarThunder
         {
             var native = WarThunderProfileBackend.ReadDevices(profile).Single(device => device.Id == deviceId);
             var rows = WarThunderWorkspaceProjection.Rows(profile, new WarThunderProfileBackend().GetCatalog(profile).Commands);
-            var labels = drawing.Controls.ToDictionary(control => control.Control, control =>
+            return GameDrawingProjection.CreateComposite(drawing.Title, "War Thunder", drawing, control =>
             {
                 var inputs = map.Inputs.Where(candidate => candidate.Key == control.InputKey).ToArray();
-                return (IReadOnlyList<KneeboardLabelVariant>)(inputs.Length == 0 ? [] : MatchingRows(rows, native, inputs)
-                    .Select(row => row.Name).Distinct(StringComparer.Ordinal).Select(name => new KneeboardLabelVariant(name,
-                        KneeboardStateColors.Base, AssignmentLayer.Module, "")).ToArray());
-            }, StringComparer.Ordinal);
-            return new(drawing.Title, "War Thunder", labels, new Dictionary<string, string>(), []);
+                return inputs.Length == 0 ? [] : MatchingRows(rows, native, inputs).Select(row => row.Name);
+            });
         }
         /// <summary>Returns captured alternatives assigned to one physical callout, using the same ownership rules as its labels.</summary>
         public static IReadOnlyList<WarThunderWorkspaceRow> Assignments(ProfileDocument profile, string deviceId, string key, WarThunderPhysicalMap map)

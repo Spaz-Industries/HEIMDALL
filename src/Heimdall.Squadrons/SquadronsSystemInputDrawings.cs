@@ -1,4 +1,5 @@
 using Heimdall.Application;
+using Heimdall.Application.Games;
 using Heimdall.Domain.MultiSim;
 
 namespace Heimdall.Squadrons
@@ -27,15 +28,9 @@ namespace Heimdall.Squadrons
         }
         /// <summary>Builds captions from the same indexed assignments used for inspection and tooltips.</summary>
         public static KneeboardComposite Diagram(string title, UiLayerDiagram diagram,
-            IReadOnlyDictionary<string, IReadOnlyList<SquadronsWorkspaceRow>> assignments, string section)
-        {
-            var labels = diagram.Controls.ToDictionary(control => control.Control, control =>
-                (IReadOnlyList<KneeboardLabelVariant>)(assignments.GetValueOrDefault(control.InputKey) ?? [])
-                    .Select(row => new KneeboardLabelVariant(Caption(row), KneeboardStateColors.Base, AssignmentLayer.Module, ""))
-                    .Distinct().ToArray(), StringComparer.Ordinal);
-            return new KneeboardComposite(title, "Star Wars: Squadrons · " + section + " · read-only", labels,
-                new Dictionary<string, string>(StringComparer.Ordinal), []);
-        }
+            IReadOnlyDictionary<string, IReadOnlyList<SquadronsWorkspaceRow>> assignments, string section) =>
+            GameDrawingProjection.CreateComposite(title, "Star Wars: Squadrons · " + section + " · read-only", diagram,
+                control => (assignments.GetValueOrDefault(control.InputKey) ?? []).Select(Caption));
         /// <summary>Indexes one controller/context in a single pass, retaining exact unknown input encodings and native row order.</summary>
         public static IReadOnlyDictionary<string, IReadOnlyList<SquadronsWorkspaceRow>> AssignmentsByInput(
             IEnumerable<SquadronsWorkspaceRow> rows, string deviceId, string section)
