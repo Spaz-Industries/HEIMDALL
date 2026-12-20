@@ -18,7 +18,7 @@ Production generation uses the IPIA bundle and frozen workspace; this audit adds
 
 ## Shared asset drift
 
-**69 of 90 bundled files** match the current pinned Common blobs exactly, including the renamed MIT license. The bundle's earlier commit is retained; matching asset bytes do not mean the remaining Common authored code has migrated.
+**67 of 90 bundled files** match the current pinned Common blobs exactly, including the renamed MIT license. The bundle's earlier commit is retained; matching asset bytes do not mean the remaining Common authored code has migrated.
 
 | Source path | State |
 | --- | --- |
@@ -28,6 +28,7 @@ Production generation uses the IPIA bundle and frozen workspace; this audit adds
 | `assets/shared/hardware/drawio/tm-sol-r-ava-l-pov.drawio` | missing |
 | `assets/shared/hardware/drawio/tm-sol-r-ava-r-buttons.drawio` | missing |
 | `assets/shared/hardware/drawio/tm-sol-r-ava-r-pov.drawio` | missing |
+| `assets/shared/hardware/drawio/viper-tqs-mission-pack.drawio` | changed |
 | `assets/shared/hardware/lua/tm-sol-r-ava-l-buttons.lua` | missing |
 | `assets/shared/hardware/lua/tm-sol-r-ava-l-pov.lua` | missing |
 | `assets/shared/hardware/lua/tm-sol-r-ava-r-buttons.lua` | missing |
@@ -43,6 +44,7 @@ Production generation uses the IPIA bundle and frozen workspace; this audit adds
 | `assets/shared/hardware/svg/tm-sol-r-ava-l-pov.svg` | missing |
 | `assets/shared/hardware/svg/tm-sol-r-ava-r-buttons.svg` | missing |
 | `assets/shared/hardware/svg/tm-sol-r-ava-r-pov.svg` | missing |
+| `assets/shared/hardware/svg/viper-tqs-mission-pack.svg` | changed |
 
 ## Capability ownership and gates
 

@@ -17,7 +17,7 @@ The original 12 outputs retain their published SVG bytes. Four IPIA-authored Sol
 | tm-tpr | `699c6526744b18d2c01bef46453bb213e394d97ac58bcf140b911e9bab155041` | `942b1aa95226bd5aa35279be04b4f84069132d716e54c8573728f700df9b37ac` | Exact |
 | tm-warthog-throttle | `068258b329ade81b72595c0d95d33b52977fde1bbcf571aa81d1638ed0715e39` | `38e64e6be0a091e97fe93683c5ecc369cd190d9685ab5fed05c0c2db85b082ce` | Exact |
 | logitech-throttle-quadrant | `ced31703347f0b8d7710635f1d5dda493d262e6543ab67ca8e80a9287c8b21f5` | `83cdd3656d4e0b0ad53fb9859471bc7e136df282a2a68c29fd6f23ae916f814c` | Exact |
-| viper-tqs-mission-pack | `a0ade4270443ded143df8aa5f8dc1c4da3e6c00c9ec3cfdc49d27f54830b03fd` | `a2373b29b21a85abcf94fb55992295740b1f6ebe29272d86fb939f256d07f1b8` | Exact |
+| viper-tqs-mission-pack | `02b1c70fc281dc505f7fc6ce7e4d31c5eb79ef67b1d5ab5b652ff03fbebf0c3c` | `2120872f68c3c90696f5f795b2f2fc54b18d4e55d412ff077ffda6e2f237966b` | Exact (two-section transparent photo layout) |
 
 | tm-sol-r-ava-r-pov | `2ecfa2b0864152ca632c41e558d9f9ed56b0507e51be622ce5f41b14cf002472` | `8ce3b05b9449a2b2be71de224ddcc0ddc0541cd85157a1b5227d6a532e69fac1` | Exact (IPIA-authored; eight verified native axes) |
 | tm-sol-r-ava-r-buttons | `bae4f20bf9b72489d3ea4a1bbba8d57c2fa5e7d79111b35f8ded893e10090985` | `27ea00e19da5283268fae5a30236c865299460278b0ba250df11e89b8b02d9b0` | Exact (IPIA-authored; eight verified native axes) |
