@@ -1,4 +1,5 @@
 using Heimdall.App.Games;
+using Heimdall.Application.Games;
 using Heimdall.Application.Interfaces;
 
 namespace Heimdall.App.Smoke
@@ -14,6 +15,10 @@ namespace Heimdall.App.Smoke
             view.Bind();
             Content = view; Width = 600; Height = 400;
         }
+        #region BEGIN Public
+        /// <inheritdoc/>
+        public override SimulatorDescriptor Simulator => SimulatorCatalog.Dcs;
+        #endregion END Public
         protected override bool HasWorkspaceChanges => _fixture.Context.State.Dirty;
         protected override bool CanSaveWorkspace => _fixture.Context.State.Capabilities.Save.Enabled;
         protected override IGameProfileOperations ProfileOperations => _fixture.Profiles;

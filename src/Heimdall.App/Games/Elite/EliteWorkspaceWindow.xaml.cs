@@ -139,7 +139,7 @@ namespace Heimdall.App.Games.Elite
             BindingsDirectoryText.Text = _profiles.BindingsDirectory;
             ExportToReviewFolder.IsChecked = exportPicker is not null;
             _assignmentsView.AssignmentStatusPicker.SelectedItem = EliteCommandBrowser.AssignmentStatuses.Single(x => x.Status == GameCommandAssignmentStatus.All);
-            GamePicker.SelectedIndex = 1; SectionPicker.SelectedIndex = 0; _assignmentsView.SlotPicker.SelectedIndex = 0; _assignmentsView.ModePicker.SelectedIndex = 0;
+            InitializeSimulatorPicker(GamePicker); SectionPicker.SelectedIndex = 0; _assignmentsView.SlotPicker.SelectedIndex = 0; _assignmentsView.ModePicker.SelectedIndex = 0;
             _assignmentsView.CommandCategoryPicker.ItemsSource = new[] { "All categories" }; _assignmentsView.CommandCategoryPicker.SelectedIndex = 0; _assignmentsView.CommandTypePicker.SelectedItem = EliteCommandBrowser.InputTypes.Single(x => x.Type is null);
             _referenceView.ReferenceLayoutPicker.SelectedIndex = 0; _referenceView.ReferencePaperPicker.SelectedIndex = 0; _referenceView.ReferenceOrientationPicker.SelectedIndex = 0;
             _devicesView.HardwarePicker.ItemsSource = hardware.Where(x => EditionAccess.Policy.AllowsHardware(x.DeviceId)).ToArray();
@@ -161,12 +161,8 @@ namespace Heimdall.App.Games.Elite
             _saving.Dispose(); _context.Dispose();
             GC.SuppressFinalize(this);
         }
-        /// <summary>Gets a guarded request to return to DCS.</summary>
-        public bool DcsRequested { get; private set; }
-        /// <summary>Gets a guarded request to open Squadrons.</summary>
-        public bool SquadronsRequested { get; private set; }
-        /// <summary>Gets a guarded request to open War Thunder.</summary>
-        public bool WarThunderRequested { get; private set; }
+        /// <inheritdoc/>
+        public override SimulatorDescriptor Simulator => SimulatorCatalog.EliteDangerous;
         internal GameProfileSession? Session => _session;
         internal WorkspaceAssignmentWorkflow AssignmentWorkflow => _assignmentsView.AssignmentWorkflow;
         internal GameAssignmentSelection AssignmentSelection => _assignmentsView.AssignmentSelection;
@@ -235,7 +231,7 @@ namespace Heimdall.App.Games.Elite
             ReloadChoices(null);
             var next = ProfilePicker.Items.Cast<GameWorkspaceEntry>().FirstOrDefault();
             if (next is not null) { LoadProfile(next.Id); ReloadChoices(next.Id); }
-            else _services.Remember(_services.Recent() with { BackendId = "elite-dangerous", WorkspaceId = null, DisplayName = "" });
+            else _services.Remember(_services.Recent() with { BackendId = GameBackendId, WorkspaceId = null, DisplayName = "" });
             UpdateAvailability(); Status("HEIMDALL configuration deleted. Exported ED presets remain in place.");
         }
 
@@ -268,7 +264,7 @@ namespace Heimdall.App.Games.Elite
             _refreshing = true;
             try
             {
-                var choices = _services.Store.List().Where(x => x.BackendId == "elite-dangerous").ToArray();
+                var choices = _services.Store.List().Where(x => x.BackendId == GameBackendId).ToArray();
                 ProfilePicker.ItemsSource = choices;
                 ProfilePicker.SelectedItem = choices.FirstOrDefault(x => x.Id == selected);
             }
@@ -286,7 +282,7 @@ namespace Heimdall.App.Games.Elite
             var saved = _services.Store.Load(id); OpenSession(saved.Workspace, saved.Revision); Remember(saved.Workspace);
         }
 
-        private void Remember(GameWorkspace workspace) => _services.Remember(_services.Recent() with { BackendId = "elite-dangerous", WorkspaceId = workspace.Id, DisplayName = workspace.Name });
+        private void Remember(GameWorkspace workspace) => _services.Remember(_services.Recent() with { BackendId = GameBackendId, WorkspaceId = workspace.Id, DisplayName = workspace.Name });
 
         private void Refresh()
         {
@@ -318,9 +314,9 @@ namespace Heimdall.App.Games.Elite
 
         private void GameChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (_refreshing || GamePicker.SelectedIndex is not 0 and not 2 and not 3) return;
-            if (!ConfirmLeave()) { _refreshing = true; GamePicker.SelectedIndex = 1; _refreshing = false; return; }
-            DcsRequested = GamePicker.SelectedIndex == 0; SquadronsRequested = GamePicker.SelectedIndex == 2; WarThunderRequested = GamePicker.SelectedIndex == 3; _allowClose = true; Close();
+            if (_refreshing || ReadRequestedGameSwitch(GamePicker) is not { } game) return;
+            if (!ConfirmLeave()) { _refreshing = true; ResetSimulatorPicker(GamePicker); _refreshing = false; return; }
+            RequestedGame = game; _allowClose = true; Close();
         }
 
         private void ProfileChanged(object sender, SelectionChangedEventArgs e)

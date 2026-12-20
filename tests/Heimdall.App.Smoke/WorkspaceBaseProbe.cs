@@ -29,6 +29,8 @@ namespace Heimdall.App.Smoke
         }
 
         #region BEGIN Public
+        /// <inheritdoc/>
+        public override SimulatorDescriptor Simulator => SimulatorCatalog.Dcs;
         internal ContentControl Surface { get; } = new();
         internal FeatureActionBar Actions { get; } = new();
         internal Button Save { get; } = new();

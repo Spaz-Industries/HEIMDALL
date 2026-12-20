@@ -73,10 +73,7 @@ namespace Heimdall.App
                 _context.RefreshNativeState();
             });
             _changingSelection = true;
-            WorkspaceGamePicker.SelectedIndex = 0;
-            ((ComboBoxItem)WorkspaceGamePicker.Items[1]).IsEnabled = EditionAccess.Policy.AllowsSimulator("elite-dangerous");
-            ((ComboBoxItem)WorkspaceGamePicker.Items[2]).IsEnabled = EditionAccess.Policy.AllowsSimulator("star-wars-squadrons");
-            ((ComboBoxItem)WorkspaceGamePicker.Items[3]).IsEnabled = EditionAccess.Policy.AllowsSimulator("war-thunder");
+            InitializeSimulatorPicker(WorkspaceGamePicker, applyEditionGating: true);
             WorkspaceProfilePicker.ItemsSource = moduleChoices ?? [];
             WorkspaceProfilePicker.SelectedItem = moduleChoices?.FirstOrDefault(choice => choice.Id == Session.Saved?.Configuration.Module.Id);
             GameWorkspaceSelectors.Visibility = allowGameSwitch && training is null ? Visibility.Visible : Visibility.Collapsed;
@@ -87,10 +84,10 @@ namespace Heimdall.App
         }
 
         #region BEGIN Public
+        /// <inheritdoc/>
+        public override SimulatorDescriptor Simulator => SimulatorCatalog.Dcs;
         /// <summary>Releases the single context and all mounted input features when this native workspace is disposed.</summary>
         public void Dispose() { ClearWorkspaceFeatures(); _profiles.Dispose(); _context.Dispose(); GC.SuppressFinalize(this); }
-        /// <summary>Gets the explicit requested game after a guarded close.</summary>
-        public string? RequestedGame { get; private set; }
         /// <summary>Gets an explicit requested saved DCS profile after a guarded close.</summary>
         public Guid? RequestedModule { get; private set; }
         internal DcsWorkspaceSession Session { get; }
@@ -142,10 +139,10 @@ namespace Heimdall.App
 
         private async void WorkspaceGameChanged(object sender, SelectionChangedEventArgs e)
         {
-            var game = WorkspaceGamePicker.SelectedIndex switch { 1 => "elite-dangerous", 2 => "star-wars-squadrons", 3 => "war-thunder", _ => null };
+            var game = ReadRequestedGameSwitch(WorkspaceGamePicker);
             if (_changingSelection || game is null || !EditionAccess.Policy.AllowsSimulator(game)) return;
             if (await ConfirmWorkspaceSwitch()) { RequestedGame = game; Close(); }
-            else { _changingSelection = true; WorkspaceGamePicker.SelectedIndex = 0; _changingSelection = false; }
+            else { _changingSelection = true; ResetSimulatorPicker(WorkspaceGamePicker); _changingSelection = false; }
         }
 
         private async void WorkspaceProfileChanged(object sender, SelectionChangedEventArgs e)
