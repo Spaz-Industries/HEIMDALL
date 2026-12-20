@@ -98,7 +98,7 @@ namespace Heimdall.App
             _games = games;
             InitializeComponent();
             BindMainCommands();
-            _changingGame = true; SimulatorPicker.Populate(LandingGamePicker, "dcs", applyEditionGating: true); _changingGame = false;
+            _changingGame = true; SimulatorPicker.Populate(LandingGamePicker, SimulatorCatalog.Dcs.BackendId, applyEditionGating: true); _changingGame = false;
             GameSelection.GameRequested += (_, game) => SelectGame(game);
             GameSelection.ContinueRequested += (_, _) => ContinueGame();
             if (_games is not null) ShowGameSelection();
@@ -145,14 +145,14 @@ namespace Heimdall.App
         private void LandingGameChanged(object sender, SelectionChangedEventArgs e)
         {
             if (_changingGame) return;
-            if (SimulatorPicker.SelectedBackendId(LandingGamePicker) is { } backendId && backendId != "dcs")
+            if (SimulatorPicker.SelectedBackendId(LandingGamePicker) is { } backendId && backendId != SimulatorCatalog.Dcs.BackendId)
                 OpenSimulator(backendId);
         }
         private void SelectGame(string game)
         {
             if (_simulators.Find(game) is not null) { OpenSimulator(game); return; }
             GameSelection.Visibility = Visibility.Collapsed; DcsLandingPanel.Visibility = Visibility.Visible;
-            _changingGame = true; SimulatorPicker.Select(LandingGamePicker, "dcs"); _changingGame = false;
+            _changingGame = true; SimulatorPicker.Select(LandingGamePicker, SimulatorCatalog.Dcs.BackendId); _changingGame = false;
             if (_games is not null)
             {
                 var recent = _games.Recent();
@@ -169,7 +169,7 @@ namespace Heimdall.App
             {
                 var selection = _games.Recent();
                 if (_simulators.Find(selection.BackendId) is not null) OpenSimulator(selection.BackendId);
-                else { SelectGame("dcs"); if (selection.DcsModuleId is not null) OpenSaved_Click(this, new RoutedEventArgs()); }
+                else { SelectGame(SimulatorCatalog.Dcs.BackendId); if (selection.DcsModuleId is not null) OpenSaved_Click(this, new RoutedEventArgs()); }
             }
             catch (Exception error) { ShowImportError("Unable to reopen recent workspace: " + error.Message); }
         }
@@ -193,7 +193,7 @@ namespace Heimdall.App
             catch (Exception error) { ShowImportError($"Unable to open {registration.Descriptor.DisplayName} workspace: " + error.Message); }
             finally
             {
-                _changingGame = true; SimulatorPicker.Select(LandingGamePicker, "dcs"); _changingGame = false;
+                _changingGame = true; SimulatorPicker.Select(LandingGamePicker, SimulatorCatalog.Dcs.BackendId); _changingGame = false;
                 SetModuleOperationBusy(false);
                 if (registration.OfferDcsHardwareSetupAfterClose && DcsLandingPanel.Visibility == Visibility.Visible) OfferHardwareSetup();
             }
@@ -201,7 +201,7 @@ namespace Heimdall.App
         private void RememberDcs(Guid? id, string name)
         {
             if (_games is null) return;
-            try { _games.Remember(_games.Recent() with { BackendId = "dcs", DcsModuleId = id, DisplayName = name.Length > 200 ? name[..200] : name }); }
+            try { _games.Remember(_games.Recent() with { BackendId = SimulatorCatalog.Dcs.BackendId, DcsModuleId = id, DisplayName = name.Length > 200 ? name[..200] : name }); }
             catch (Exception error) { ImportStatus.Text = "Recent selection could not be saved: " + error.Message; }
         }
         private void ExecuteMainQuickAction(object sender, RoutedEventArgs e)

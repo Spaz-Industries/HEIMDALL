@@ -73,7 +73,7 @@ namespace Heimdall.App
                 _context.RefreshNativeState();
             });
             _changingSelection = true;
-            SimulatorPicker.Populate(WorkspaceGamePicker, "dcs", applyEditionGating: true);
+            InitializeSimulatorPicker(WorkspaceGamePicker, applyEditionGating: true);
             WorkspaceProfilePicker.ItemsSource = moduleChoices ?? [];
             WorkspaceProfilePicker.SelectedItem = moduleChoices?.FirstOrDefault(choice => choice.Id == Session.Saved?.Configuration.Module.Id);
             GameWorkspaceSelectors.Visibility = allowGameSwitch && training is null ? Visibility.Visible : Visibility.Collapsed;
@@ -84,6 +84,8 @@ namespace Heimdall.App
         }
 
         #region BEGIN Public
+        /// <inheritdoc/>
+        public override SimulatorDescriptor Simulator => SimulatorCatalog.Dcs;
         /// <summary>Releases the single context and all mounted input features when this native workspace is disposed.</summary>
         public void Dispose() { ClearWorkspaceFeatures(); _profiles.Dispose(); _context.Dispose(); GC.SuppressFinalize(this); }
         /// <summary>Gets an explicit requested saved DCS profile after a guarded close.</summary>
@@ -137,10 +139,10 @@ namespace Heimdall.App
 
         private async void WorkspaceGameChanged(object sender, SelectionChangedEventArgs e)
         {
-            var game = SimulatorPicker.SelectedBackendId(WorkspaceGamePicker);
-            if (_changingSelection || game is null or "dcs" || !EditionAccess.Policy.AllowsSimulator(game)) return;
+            var game = ReadRequestedGameSwitch(WorkspaceGamePicker);
+            if (_changingSelection || game is null || !EditionAccess.Policy.AllowsSimulator(game)) return;
             if (await ConfirmWorkspaceSwitch()) { RequestedGame = game; Close(); }
-            else { _changingSelection = true; SimulatorPicker.Select(WorkspaceGamePicker, "dcs"); _changingSelection = false; }
+            else { _changingSelection = true; ResetSimulatorPicker(WorkspaceGamePicker); _changingSelection = false; }
         }
 
         private async void WorkspaceProfileChanged(object sender, SelectionChangedEventArgs e)

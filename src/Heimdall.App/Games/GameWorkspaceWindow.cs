@@ -31,11 +31,29 @@ namespace Heimdall.App.Games
         private Button? _sharedDevices;
 
         #region BEGIN Public
+        /// <summary>Gets the registered simulator descriptor owned by this workspace window.</summary>
+        public abstract SimulatorDescriptor Simulator { get; }
+        /// <summary>Gets the user-facing simulator display name derived from <see cref="Simulator"/>.</summary>
+        public string GameName => Simulator.DisplayName;
         /// <summary>Gets the selected registered feature, or null before first navigation.</summary>
         public string? CurrentFeatureKey { get; private set; }
         /// <summary>Gets the backend identifier of another simulator requested before this workspace closed, if any.</summary>
         public string? RequestedGame { get; protected set; }
         #endregion END Public
+
+        /// <summary>Gets the persisted backend identifier derived from <see cref="Simulator"/>.</summary>
+        protected string GameBackendId => Simulator.BackendId;
+        /// <summary>Populates a workspace simulator switcher from <see cref="SimulatorCatalog.Default"/> and selects this window's simulator.</summary>
+        protected void InitializeSimulatorPicker(ComboBox picker, bool applyEditionGating = false) =>
+            SimulatorPicker.Populate(picker, GameBackendId, applyEditionGating);
+        /// <summary>Reads the requested target simulator backend ID from <paramref name="picker"/>, or null if this window's simulator remains selected.</summary>
+        protected string? ReadRequestedGameSwitch(ComboBox picker)
+        {
+            var selected = SimulatorPicker.SelectedBackendId(picker);
+            return selected is not null && !string.Equals(selected, GameBackendId, StringComparison.Ordinal) ? selected : null;
+        }
+        /// <summary>Restores <paramref name="picker"/> to this window's simulator after a cancelled switch.</summary>
+        protected void ResetSimulatorPicker(ComboBox picker) => SimulatorPicker.Select(picker, GameBackendId);
 
         /// <summary>Opens the same profile-owned device manager from every game without changing game assignments.</summary>
         protected void ConfigureSharedDevices(HardwareInventoryManager? inventory, Func<Task> refresh)

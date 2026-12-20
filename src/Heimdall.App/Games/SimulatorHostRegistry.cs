@@ -25,14 +25,14 @@ namespace Heimdall.App.Games
             var resolved = catalog ?? SimulatorCatalog.Default;
             return new(
             [
-                new(resolved.Find("elite-dangerous")!, async (owner, services, initial) =>
+                new(resolved.Find(SimulatorCatalog.EliteDangerous.BackendId) ?? SimulatorCatalog.EliteDangerous, async (owner, services, initial) =>
                 {
                     var hardware = await GameWorkspaceServices.HardwareAsync();
                     return new EliteWorkspaceWindow(services, hardware, initial) { Owner = owner };
                 }, OfferDcsHardwareSetupAfterClose: true),
-                new(resolved.Find("star-wars-squadrons")!, (owner, services, initial) =>
+                new(resolved.Find(SimulatorCatalog.Squadrons.BackendId) ?? SimulatorCatalog.Squadrons, (owner, services, initial) =>
                     Task.FromResult<GameWorkspaceWindow>(new SquadronsWorkspaceWindow(services, initial) { Owner = owner })),
-                new(resolved.Find("war-thunder")!, (owner, services, initial) =>
+                new(resolved.Find(SimulatorCatalog.WarThunder.BackendId) ?? SimulatorCatalog.WarThunder, (owner, services, initial) =>
                     Task.FromResult<GameWorkspaceWindow>(new WarThunderWorkspaceWindow(services, initial) { Owner = owner }))
             ]);
         }

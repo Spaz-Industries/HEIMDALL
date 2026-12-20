@@ -23,14 +23,24 @@ namespace Heimdall.Application.Games
         }
 
         #region BEGIN Public
+        /// <summary>Gets the built-in DCS World simulator descriptor.</summary>
+        public static SimulatorDescriptor Dcs { get; } =
+            new("dcs", "DCS World", "DCS", "Dcs", "ModuleWorkspaceWindow", "DCS module workspace", 0);
+
+        /// <summary>Gets the built-in Elite Dangerous simulator descriptor.</summary>
+        public static SimulatorDescriptor EliteDangerous { get; } =
+            new("elite-dangerous", "Elite Dangerous", "Elite", "Elite", "EliteWorkspaceWindow", "Elite Dangerous workspace", 1);
+
+        /// <summary>Gets the built-in Star Wars: Squadrons simulator descriptor.</summary>
+        public static SimulatorDescriptor Squadrons { get; } =
+            new("star-wars-squadrons", "Star Wars: Squadrons", "Squadrons", "Squadrons", "SquadronsWorkspaceWindow", "Star Wars: Squadrons workspace", 2);
+
+        /// <summary>Gets the built-in War Thunder simulator descriptor.</summary>
+        public static SimulatorDescriptor WarThunder { get; } =
+            new("war-thunder", "War Thunder", "WarThunder", "WarThunder", "WarThunderWorkspaceWindow", "War Thunder workspace", 3);
+
         /// <summary>Gets the built-in HEIMDALL simulator catalog.</summary>
-        public static SimulatorCatalog Default { get; } = new(
-        [
-            new("dcs", "DCS World", "DCS", "Dcs", "ModuleWorkspaceWindow", "DCS module workspace", 0),
-            new("elite-dangerous", "Elite Dangerous", "Elite", "Elite", "EliteWorkspaceWindow", "Elite Dangerous workspace", 1),
-            new("star-wars-squadrons", "Star Wars: Squadrons", "Squadrons", "Squadrons", "SquadronsWorkspaceWindow", "Star Wars: Squadrons workspace", 2),
-            new("war-thunder", "War Thunder", "WarThunder", "WarThunder", "WarThunderWorkspaceWindow", "War Thunder workspace", 3)
-        ]);
+        public static SimulatorCatalog Default { get; } = new([Dcs, EliteDangerous, Squadrons, WarThunder]);
 
         /// <summary>Gets all registered simulator descriptors in declaration order.</summary>
         public IReadOnlyList<SimulatorDescriptor> All => _all;

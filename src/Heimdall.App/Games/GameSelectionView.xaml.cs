@@ -19,10 +19,10 @@ namespace Heimdall.App.Games
         public void SetRecent(GameSelectionState recent)
         {
             _recent = recent;
-            ApplyCard(EliteCard, EliteAccessText, "elite-dangerous", recent.BackendId);
-            ApplyCard(SquadronsCard, SquadronsAccessText, "star-wars-squadrons", recent.BackendId);
-            ApplyCard(WarThunderCard, WarThunderAccessText, "war-thunder", recent.BackendId);
-            DcsCard.BorderThickness = recent.BackendId == "dcs" ? new Thickness(2) : new Thickness(1);
+            ApplyCard(EliteCard, EliteAccessText, SimulatorCatalog.EliteDangerous.BackendId, recent.BackendId);
+            ApplyCard(SquadronsCard, SquadronsAccessText, SimulatorCatalog.Squadrons.BackendId, recent.BackendId);
+            ApplyCard(WarThunderCard, WarThunderAccessText, SimulatorCatalog.WarThunder.BackendId, recent.BackendId);
+            DcsCard.BorderThickness = recent.BackendId == SimulatorCatalog.Dcs.BackendId ? new Thickness(2) : new Thickness(1);
             ContinueButton.IsEnabled = EditionAccess.Policy.AllowsSimulator(recent.BackendId);
             RecentText.Text = SimulatorCatalog.Default.DisplayNameFor(recent.BackendId) +
                 (recent.DisplayName.Length == 0 ? " · Choose a profile" : " · " + recent.DisplayName);
@@ -37,15 +37,15 @@ namespace Heimdall.App.Games
             card.BorderThickness = recentBackendId == backendId ? new Thickness(2) : new Thickness(1);
         }
 
-        private void RequestSimulator(string backendId)
+        private void RequestSimulator(SimulatorDescriptor simulator)
         {
-            if (EditionAccess.Policy.AllowsSimulator(backendId)) GameRequested?.Invoke(this, backendId);
+            if (EditionAccess.Policy.AllowsSimulator(simulator.BackendId)) GameRequested?.Invoke(this, simulator.BackendId);
         }
 
-        private void DcsClicked(object sender, RoutedEventArgs e) => GameRequested?.Invoke(this, "dcs");
-        private void EliteClicked(object sender, RoutedEventArgs e) => RequestSimulator("elite-dangerous");
-        private void SquadronsClicked(object sender, RoutedEventArgs e) => RequestSimulator("star-wars-squadrons");
-        private void WarThunderClicked(object sender, RoutedEventArgs e) => RequestSimulator("war-thunder");
+        private void DcsClicked(object sender, RoutedEventArgs e) => GameRequested?.Invoke(this, SimulatorCatalog.Dcs.BackendId);
+        private void EliteClicked(object sender, RoutedEventArgs e) => RequestSimulator(SimulatorCatalog.EliteDangerous);
+        private void SquadronsClicked(object sender, RoutedEventArgs e) => RequestSimulator(SimulatorCatalog.Squadrons);
+        private void WarThunderClicked(object sender, RoutedEventArgs e) => RequestSimulator(SimulatorCatalog.WarThunder);
         private void ContinueClicked(object sender, RoutedEventArgs e)
         { if (EditionAccess.Policy.AllowsSimulator(_recent.BackendId)) ContinueRequested?.Invoke(this, EventArgs.Empty); }
         #endregion END private helpers

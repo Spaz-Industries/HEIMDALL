@@ -133,7 +133,7 @@ namespace Heimdall.App.Games.Squadrons
             }, id => id.StartsWith("squadrons.joystick.", StringComparison.Ordinal));
             StartInputButton.Click += _controllers.StartInputClicked;
             StopInputButton.Click += _controllers.StopInputClicked;
-            SimulatorPicker.Populate(GamePicker, "star-wars-squadrons");
+            InitializeSimulatorPicker(GamePicker);
             SectionPicker.ItemsSource = new[] { "All", "Flight", "Menus & General", "Hangar & Briefing Room", "Other" }; SectionPicker.SelectedIndex = 0;
             TypePicker.ItemsSource = new[] { "All inputs", "Supported physical inputs", "Axes", "Buttons and hats", "Preserved inputs" }; TypePicker.SelectedIndex = 0;
             CommandBrowser.Configure(
@@ -178,6 +178,8 @@ namespace Heimdall.App.Games.Squadrons
             Run(_controllers.RescanControllers);
             FeaturePicker.SelectedIndex = 0;
         }
+        /// <inheritdoc/>
+        public override SimulatorDescriptor Simulator => SimulatorCatalog.Squadrons;
         /// <summary>Supplies the shared name prompt in unattended workspace smoke tests.</summary>
         internal Func<string, string, string?>? ConfigurationNamePicker { get => _profiles.ConfigurationNamePicker; set => _profiles.ConfigurationNamePicker = value; }
         internal GameProfileSession? Session => _context.Session;
@@ -312,8 +314,8 @@ namespace Heimdall.App.Games.Squadrons
 
         private void GameChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (_context.Refreshing || SimulatorPicker.SelectedBackendId(GamePicker) is not { } game || game == "star-wars-squadrons") return;
-            if (!ConfirmLeave()) { _context.Refreshing = true; SimulatorPicker.Select(GamePicker, "star-wars-squadrons"); _context.Refreshing = false; return; }
+            if (_context.Refreshing || ReadRequestedGameSwitch(GamePicker) is not { } game) return;
+            if (!ConfirmLeave()) { _context.Refreshing = true; ResetSimulatorPicker(GamePicker); _context.Refreshing = false; return; }
             RequestedGame = game; _allowClose = true; Close();
         }
 

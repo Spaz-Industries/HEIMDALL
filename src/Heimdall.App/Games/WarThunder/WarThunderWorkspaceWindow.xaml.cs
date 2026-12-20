@@ -36,7 +36,7 @@ namespace Heimdall.App.Games.WarThunder
             Func<MessageBoxResult>? pendingChoice = null, Func<GameControllerChange, bool>? reviewChange = null,
             IReadOnlyList<WorkspaceHardware>? drawings = null, Func<nint, IReadOnlyList<Guid>, IDeviceInputSource>? inputFactory = null)
         {
-            EditionAccess.Policy.RequireSimulator("war-thunder");
+            EditionAccess.Policy.RequireSimulator(GameBackendId);
             _pendingChoice = pendingChoice;
             _context = new(services);
             InitializeComponent(); AppearanceManager.Attach(this);
@@ -92,12 +92,12 @@ namespace Heimdall.App.Games.WarThunder
                 var selected = Profiles.SelectedItem as GameWorkspaceEntry;
                 if (selected is not null) Run(() => { if (ConfirmLeave()) LoadWorkspace(selected.Id); else _profiles.RefreshEntries(); });
             };
-            SimulatorPicker.Populate(GamePicker, "war-thunder");
+            InitializeSimulatorPicker(GamePicker);
             GamePicker.SelectionChanged += (_, _) =>
             {
-                if (_context.Refreshing || SimulatorPicker.SelectedBackendId(GamePicker) is not { } game || game == "war-thunder") return;
+                if (_context.Refreshing || ReadRequestedGameSwitch(GamePicker) is not { } game) return;
                 if (ConfirmLeave()) { RequestedGame = game; _allowClose = true; Close(); }
-                else { _context.Refreshing = true; SimulatorPicker.Select(GamePicker, "war-thunder"); _context.Refreshing = false; }
+                else { _context.Refreshing = true; ResetSimulatorPicker(GamePicker); _context.Refreshing = false; }
             };
             Loaded += async (_, _) =>
             {
@@ -116,6 +116,8 @@ namespace Heimdall.App.Games.WarThunder
             _context.Refreshing = false;
             RefreshChrome();
         }
+        /// <inheritdoc/>
+        public override SimulatorDescriptor Simulator => SimulatorCatalog.WarThunder;
         internal GameProfileSession? Session => _context.Session;
         internal WarThunderAssignmentsView AssignmentView => _assignments;
         internal WarThunderDevicesView DeviceView => _devices;
