@@ -33,11 +33,11 @@ namespace Heimdall.Application.Games
 
         /// <summary>Gets the built-in Star Wars: Squadrons simulator descriptor.</summary>
         public static SimulatorDescriptor Squadrons { get; } =
-            new("star-wars-squadrons", "Star Wars: Squadrons", "Squadrons", "Squadrons", "SquadronsWorkspaceWindow", "Star Wars: Squadrons workspace", 2);
+            new("star-wars-squadrons", "Star Wars: Squadrons", "Squadrons", "Squadrons", "SquadronsWorkspaceWindow", "Star Wars: Squadrons workspace", 2, RequiresNativeHardwareLinks: true);
 
         /// <summary>Gets the built-in War Thunder simulator descriptor.</summary>
         public static SimulatorDescriptor WarThunder { get; } =
-            new("war-thunder", "War Thunder", "WarThunder", "WarThunder", "WarThunderWorkspaceWindow", "War Thunder workspace", 3);
+            new("war-thunder", "War Thunder", "WarThunder", "WarThunder", "WarThunderWorkspaceWindow", "War Thunder workspace", 3, RequiresNativeHardwareLinks: true);
 
         /// <summary>Gets the built-in HEIMDALL simulator catalog.</summary>
         public static SimulatorCatalog Default { get; } = new([Dcs, EliteDangerous, Squadrons, WarThunder]);

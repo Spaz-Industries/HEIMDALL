@@ -30,6 +30,10 @@ namespace Heimdall.Tests
             Assert.Null(catalog.FindByPickerIndex(99));
 
             Assert.Equal("Shared", catalog.TraceComponentFor(typeof(SimulatorCatalogTests)));
+            Assert.False(SimulatorCatalog.Dcs.RequiresNativeHardwareLinks);
+            Assert.False(SimulatorCatalog.EliteDangerous.RequiresNativeHardwareLinks);
+            Assert.True(SimulatorCatalog.Squadrons.RequiresNativeHardwareLinks);
+            Assert.True(SimulatorCatalog.WarThunder.RequiresNativeHardwareLinks);
             Assert.All(catalog.All, sim => Assert.True(AppearanceTargets.All.ContainsKey(sim.WorkspaceWindowKey)));
         }
 

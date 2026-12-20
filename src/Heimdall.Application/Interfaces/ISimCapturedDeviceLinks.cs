@@ -13,6 +13,10 @@ namespace Heimdall.Application.Interfaces
         ProfileDocument ClearCapturedAssignments(ProfileDocument profile, string logicalDeviceId);
         /// <summary>Clears a single native joystick binding record.</summary>
         ProfileDocument ClearCapturedRecord(ProfileDocument profile, string recordId);
+        /// <summary>Gets logical device IDs in ascending native slot order.</summary>
+        IReadOnlyList<string> OrderedCapturedSlotIds(ProfileDocument profile);
+        /// <summary>Formats the logical device identifier for a one-based native slot index.</summary>
+        string CapturedSlotId(int oneBasedSlot);
         /// <summary>Renumbers all declared native slots and matching input references.</summary>
         ProfileDocument ReorderCapturedSlots(ProfileDocument profile, IReadOnlyList<string> order);
         #endregion END Public

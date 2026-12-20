@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Heimdall.Application.Games;
 
 namespace Heimdall.Application.Validation
 {
@@ -16,7 +17,7 @@ namespace Heimdall.Application.Validation
         /// <summary>Reads one supported packaged contract; assembly resources are copied from versioned JSON files.</summary>
         public static ProfileValidationDefinition BuiltIn(string backendId)
         {
-            if (backendId is not ("dcs" or "elite-dangerous" or "star-wars-squadrons" or "war-thunder"))
+            if (SimulatorCatalog.Default.Find(backendId) is null)
                 throw new InvalidDataException("No validation definition is registered for this backend.");
             using var stream = typeof(ProfileValidationDefinitions).Assembly.GetManifestResourceStream("Heimdall.Validation." + backendId + ".v1.json")
                 ?? throw new InvalidDataException("Packaged validation definition is missing.");
