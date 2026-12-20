@@ -85,6 +85,7 @@ namespace Heimdall.App.Games
                 catch (Exception error) { _statusText.Text = "Unable to load bundled controller drawings: " + error.Message; }
             };
             RefreshView();
+            _context.Refreshing = false;
         }
 
         /// <inheritdoc/>
@@ -320,6 +321,7 @@ namespace Heimdall.App.Games
             _context.Revision = revision;
             ReloadProfiles(workspace.Id);
             RefreshView();
+            _context.Refreshing = false;
         }
 
         private void RememberSavedWorkspace(GameWorkspace workspace)
