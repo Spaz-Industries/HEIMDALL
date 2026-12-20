@@ -58,6 +58,9 @@ class WorkspaceArchitectureTests(unittest.TestCase):
             self.assertNotIn('Heimdall.EliteDangerous', text, str(source))
             self.assertNotIn('IEliteWorkspaceServices', text, str(source))
         # One command type per file (C# layout gate); each still derives from the shared command base.
+        for shared_base in ('GameImportCommandBase', 'GameExportCommandBase'):
+            base_source = (application / 'Games' / f'{shared_base}.cs').read_text(encoding='utf-8-sig')
+            self.assertRegex(base_source, rf'class {shared_base}\b[^{{]*:\s*GameProfileCommandBase<')
         commands = {f'{game}/{name}.cs': (name,) for game, names in {
             'Dcs': ('DcsOutputCommand',),
             'Elite': ('EliteImportCommand', 'EliteCreateConfigurationCommand', 'EliteDeleteConfigurationCommand', 'EliteExportCommand'),
@@ -67,7 +70,7 @@ class WorkspaceArchitectureTests(unittest.TestCase):
         for path, names in commands.items():
             source = (APP / 'Games' / path).read_text(encoding='utf-8-sig')
             for name in names:
-                self.assertRegex(source, rf'class {name}\b[^{{]*:\s*GameProfileCommandBase<')
+                self.assertRegex(source, rf'class {name}\b[^{{]*:\s*Game(Profile|Import|Export)CommandBase<')
             self.assertNotRegex(source, r'throw new NotImplementedException|throw new NotSupportedException')
         self.assertIn('interface IEliteWorkspaceServices', (APP / 'Games/Elite/IEliteWorkspaceServices.cs').read_text(encoding='utf-8-sig'))
 
