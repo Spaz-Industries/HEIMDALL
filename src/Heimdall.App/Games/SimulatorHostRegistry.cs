@@ -24,7 +24,7 @@ namespace Heimdall.App.Games
         public static SimulatorHostRegistry CreateDefault(SimulatorCatalog? catalog = null)
         {
             var resolved = catalog ?? SimulatorCatalog.Default;
-            return new(
+            return new SimulatorHostRegistry(
             [
                 new(resolved.Find(SimulatorCatalog.EliteDangerous.BackendId) ?? SimulatorCatalog.EliteDangerous, async (owner, services, initial) =>
                 {
@@ -35,7 +35,7 @@ namespace Heimdall.App.Games
                     Task.FromResult<GameWorkspaceWindow>(new SquadronsWorkspaceWindow(services, initial) { Owner = owner })),
                 new(resolved.Find(SimulatorCatalog.WarThunder.BackendId) ?? SimulatorCatalog.WarThunder, (owner, services, initial) =>
                     Task.FromResult<GameWorkspaceWindow>(new WarThunderWorkspaceWindow(services, initial) { Owner = owner }))
-            ]);
+            ]).WithModule(new Msfs2020SimulatorModule());
         }
 
         /// <summary>Finds the host registration for a simulator backend identifier, if registered.</summary>

@@ -14,11 +14,12 @@ namespace Heimdall.Tests
         {
             var catalog = SimulatorCatalog.Default;
 
-            Assert.Equal(4, catalog.All.Count);
+            Assert.Equal(5, catalog.All.Count);
             Assert.Equal("DCS World", catalog.DisplayNameFor("dcs"));
             Assert.Equal("Elite Dangerous", catalog.DisplayNameFor("elite-dangerous"));
             Assert.Equal("Star Wars: Squadrons", catalog.DisplayNameFor("star-wars-squadrons"));
             Assert.Equal("War Thunder", catalog.DisplayNameFor("war-thunder"));
+            Assert.Equal("MSFS 2020", catalog.DisplayNameFor("msfs-2020"));
             Assert.Equal("Elite Dangerous", catalog.DisplayNameFor("unknown-sim"));
             Assert.Equal("Fallback", catalog.DisplayNameFor(null, "Fallback"));
 
@@ -26,6 +27,7 @@ namespace Heimdall.Tests
             Assert.Equal("elite-dangerous", catalog.FindByPickerIndex(1)?.BackendId);
             Assert.Equal("star-wars-squadrons", catalog.FindByPickerIndex(2)?.BackendId);
             Assert.Equal("war-thunder", catalog.FindByPickerIndex(3)?.BackendId);
+            Assert.Equal("msfs-2020", catalog.FindByPickerIndex(4)?.BackendId);
             Assert.Null(catalog.FindByPickerIndex(-1));
             Assert.Null(catalog.FindByPickerIndex(99));
 
@@ -41,17 +43,17 @@ namespace Heimdall.Tests
         [Fact]
         public void With_extends_catalog_immutably_and_replaces_existing_backend_ids()
         {
-            var msfs = new SimulatorDescriptor("msfs-2020", "Microsoft Flight Simulator 2020", "MSFS", "Msfs", "MsfsWorkspaceWindow", "MSFS 2020 workspace", 4);
-            var extended = SimulatorCatalog.Default.With(msfs);
+            var il2 = new SimulatorDescriptor("il2-sturmovik", "IL-2 Sturmovik", "IL2", "Il2", "Il2WorkspaceWindow", "IL-2 workspace", 5);
+            var extended = SimulatorCatalog.Default.With(il2);
 
-            Assert.Null(SimulatorCatalog.Default.Find("msfs-2020"));
-            Assert.Equal(5, extended.All.Count);
-            Assert.Equal("Microsoft Flight Simulator 2020", extended.DisplayNameFor("msfs-2020"));
-            Assert.Equal("msfs-2020", extended.FindByPickerIndex(4)?.BackendId);
+            Assert.Null(SimulatorCatalog.Default.Find("il2-sturmovik"));
+            Assert.Equal(6, extended.All.Count);
+            Assert.Equal("IL-2 Sturmovik", extended.DisplayNameFor("il2-sturmovik"));
+            Assert.Equal("il2-sturmovik", extended.FindByPickerIndex(5)?.BackendId);
 
-            var renamed = extended.With(msfs with { DisplayName = "MSFS 2020" });
-            Assert.Equal(5, renamed.All.Count);
-            Assert.Equal("MSFS 2020", renamed.DisplayNameFor("msfs-2020"));
+            var renamed = extended.With(il2 with { DisplayName = "IL-2 Great Battles" });
+            Assert.Equal(6, renamed.All.Count);
+            Assert.Equal("IL-2 Great Battles", renamed.DisplayNameFor("il2-sturmovik"));
         }
 
         /// <summary>Catalog constructor and lookup methods validate required arguments.</summary>
