@@ -162,11 +162,11 @@ namespace Heimdall.App.Games.Elite
             GC.SuppressFinalize(this);
         }
         /// <summary>Gets a guarded request to return to DCS.</summary>
-        public bool DcsRequested { get; private set; }
+        public bool DcsRequested => RequestedGame == "dcs";
         /// <summary>Gets a guarded request to open Squadrons.</summary>
-        public bool SquadronsRequested { get; private set; }
+        public bool SquadronsRequested => RequestedGame == "star-wars-squadrons";
         /// <summary>Gets a guarded request to open War Thunder.</summary>
-        public bool WarThunderRequested { get; private set; }
+        public bool WarThunderRequested => RequestedGame == "war-thunder";
         internal GameProfileSession? Session => _session;
         internal WorkspaceAssignmentWorkflow AssignmentWorkflow => _assignmentsView.AssignmentWorkflow;
         internal GameAssignmentSelection AssignmentSelection => _assignmentsView.AssignmentSelection;
@@ -320,7 +320,7 @@ namespace Heimdall.App.Games.Elite
         {
             if (_refreshing || GamePicker.SelectedIndex is not 0 and not 2 and not 3) return;
             if (!ConfirmLeave()) { _refreshing = true; GamePicker.SelectedIndex = 1; _refreshing = false; return; }
-            DcsRequested = GamePicker.SelectedIndex == 0; SquadronsRequested = GamePicker.SelectedIndex == 2; WarThunderRequested = GamePicker.SelectedIndex == 3; _allowClose = true; Close();
+            RequestedGame = SimulatorCatalog.Default.FindByPickerIndex(GamePicker.SelectedIndex)?.BackendId; _allowClose = true; Close();
         }
 
         private void ProfileChanged(object sender, SelectionChangedEventArgs e)

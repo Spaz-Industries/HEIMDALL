@@ -8,7 +8,7 @@ using Heimdall.Application;
 namespace Heimdall.App.Games
 {
     /// <summary>Owns reusable feature navigation, guarded closing and lifetime cleanup without native game state.</summary>
-    public abstract class GameWorkspaceWindow : Window
+    public abstract class GameWorkspaceWindow : Window, IGameWorkspaceWindow
     {
         private readonly Dictionary<string, WorkspaceFeature> _features = new(StringComparer.Ordinal);
         private readonly Dictionary<string, UserControl> _views = new(StringComparer.Ordinal);
@@ -33,6 +33,8 @@ namespace Heimdall.App.Games
         #region BEGIN Public
         /// <summary>Gets the selected registered feature, or null before first navigation.</summary>
         public string? CurrentFeatureKey { get; private set; }
+        /// <summary>Gets the backend identifier of another simulator requested before this workspace closed, if any.</summary>
+        public string? RequestedGame { get; protected set; }
         #endregion END Public
 
         /// <summary>Opens the same profile-owned device manager from every game without changing game assignments.</summary>

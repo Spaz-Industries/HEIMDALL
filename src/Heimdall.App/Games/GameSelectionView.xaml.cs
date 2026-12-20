@@ -19,29 +19,33 @@ namespace Heimdall.App.Games
         public void SetRecent(GameSelectionState recent)
         {
             _recent = recent;
-            EliteCard.IsEnabled = EditionAccess.Policy.AllowsSimulator("elite-dangerous");
-            EliteAccessText.Text = EliteCard.IsEnabled ? "Select controls profile →" : "Requires Premium";
-            SquadronsCard.IsEnabled = EditionAccess.Policy.AllowsSimulator("star-wars-squadrons");
-            SquadronsAccessText.Text = SquadronsCard.IsEnabled ? "Select controls profile →" : "Requires Premium";
-            SquadronsCard.BorderThickness = recent.BackendId == "star-wars-squadrons" ? new Thickness(2) : new Thickness(1);
-            WarThunderCard.IsEnabled = EditionAccess.Policy.AllowsSimulator("war-thunder");
-            WarThunderAccessText.Text = WarThunderCard.IsEnabled ? "Select controls profile →" : "Requires Premium";
-            WarThunderCard.BorderThickness = recent.BackendId == "war-thunder" ? new Thickness(2) : new Thickness(1);
-            ContinueButton.IsEnabled = EditionAccess.Policy.AllowsSimulator(recent.BackendId);
-            RecentText.Text = (recent.BackendId switch { "dcs" => "DCS World", "war-thunder" => "War Thunder", "star-wars-squadrons" => "Star Wars: Squadrons", _ => "Elite Dangerous" }) +
-                (recent.DisplayName.Length == 0 ? " · Choose a profile" : " · " + recent.DisplayName);
+            ApplyCard(EliteCard, EliteAccessText, "elite-dangerous", recent.BackendId);
+            ApplyCard(SquadronsCard, SquadronsAccessText, "star-wars-squadrons", recent.BackendId);
+            ApplyCard(WarThunderCard, WarThunderAccessText, "war-thunder", recent.BackendId);
             DcsCard.BorderThickness = recent.BackendId == "dcs" ? new Thickness(2) : new Thickness(1);
-            EliteCard.BorderThickness = recent.BackendId == "elite-dangerous" ? new Thickness(2) : new Thickness(1);
+            ContinueButton.IsEnabled = EditionAccess.Policy.AllowsSimulator(recent.BackendId);
+            RecentText.Text = SimulatorCatalog.Default.DisplayNameFor(recent.BackendId) +
+                (recent.DisplayName.Length == 0 ? " · Choose a profile" : " · " + recent.DisplayName);
         }
         #endregion END Public
         #region BEGIN private helpers
+        private static void ApplyCard(Button card, TextBlock accessText, string backendId, string recentBackendId)
+        {
+            var allowed = EditionAccess.Policy.AllowsSimulator(backendId);
+            card.IsEnabled = allowed;
+            accessText.Text = allowed ? "Select controls profile →" : "Requires Premium";
+            card.BorderThickness = recentBackendId == backendId ? new Thickness(2) : new Thickness(1);
+        }
+
+        private void RequestSimulator(string backendId)
+        {
+            if (EditionAccess.Policy.AllowsSimulator(backendId)) GameRequested?.Invoke(this, backendId);
+        }
+
         private void DcsClicked(object sender, RoutedEventArgs e) => GameRequested?.Invoke(this, "dcs");
-        private void EliteClicked(object sender, RoutedEventArgs e)
-        { if (EditionAccess.Policy.AllowsSimulator("elite-dangerous")) GameRequested?.Invoke(this, "elite-dangerous"); }
-        private void SquadronsClicked(object sender, RoutedEventArgs e)
-        { if (EditionAccess.Policy.AllowsSimulator("star-wars-squadrons")) GameRequested?.Invoke(this, "star-wars-squadrons"); }
-        private void WarThunderClicked(object sender, RoutedEventArgs e)
-        { if (EditionAccess.Policy.AllowsSimulator("war-thunder")) GameRequested?.Invoke(this, "war-thunder"); }
+        private void EliteClicked(object sender, RoutedEventArgs e) => RequestSimulator("elite-dangerous");
+        private void SquadronsClicked(object sender, RoutedEventArgs e) => RequestSimulator("star-wars-squadrons");
+        private void WarThunderClicked(object sender, RoutedEventArgs e) => RequestSimulator("war-thunder");
         private void ContinueClicked(object sender, RoutedEventArgs e)
         { if (EditionAccess.Policy.AllowsSimulator(_recent.BackendId)) ContinueRequested?.Invoke(this, EventArgs.Empty); }
         #endregion END private helpers

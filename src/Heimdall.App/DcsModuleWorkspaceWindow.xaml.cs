@@ -89,8 +89,6 @@ namespace Heimdall.App
         #region BEGIN Public
         /// <summary>Releases the single context and all mounted input features when this native workspace is disposed.</summary>
         public void Dispose() { ClearWorkspaceFeatures(); _profiles.Dispose(); _context.Dispose(); GC.SuppressFinalize(this); }
-        /// <summary>Gets the explicit requested game after a guarded close.</summary>
-        public string? RequestedGame { get; private set; }
         /// <summary>Gets an explicit requested saved DCS profile after a guarded close.</summary>
         public Guid? RequestedModule { get; private set; }
         internal DcsWorkspaceSession Session { get; }

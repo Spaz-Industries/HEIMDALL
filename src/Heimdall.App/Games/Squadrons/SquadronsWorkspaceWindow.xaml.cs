@@ -180,8 +180,6 @@ namespace Heimdall.App.Games.Squadrons
         }
         /// <summary>Supplies the shared name prompt in unattended workspace smoke tests.</summary>
         internal Func<string, string, string?>? ConfigurationNamePicker { get => _profiles.ConfigurationNamePicker; set => _profiles.ConfigurationNamePicker = value; }
-        /// <summary>Gets the requested game after the common leave guard accepts the switch.</summary>
-        public string? RequestedGame { get; private set; }
         internal GameProfileSession? Session => _context.Session;
         internal WorkspaceAssignmentWorkflow AssignmentWorkflow => _assignmentsView.AssignmentWorkflow;
         internal GameAssignmentSelection AssignmentSelection => _assignmentsView.AssignmentSelection;

@@ -1,6 +1,3 @@
-using Heimdall.App.Games.WarThunder;
-using Heimdall.App.Games.Squadrons;
-using Heimdall.App.Games.Elite;
 using System.Text.Json;
 using Heimdall.App.Games;
 using Heimdall.Application.Games;
@@ -21,6 +18,7 @@ namespace Heimdall.App
     public partial class MainWindow : Window
     {
         private readonly GameWorkspaceServices? _games;
+        private readonly SimulatorHostRegistry _simulators = SimulatorHostRegistry.CreateDefault();
         private bool _changingGame;
         private readonly IDcsModuleWorkspaceLoader _loader;
         private readonly IDcsFolderImporter _folderImporter;
@@ -147,12 +145,14 @@ namespace Heimdall.App
         }
         private void ShowGamesClicked(object sender, RoutedEventArgs e) => ShowGameSelection();
         private void LandingGameChanged(object sender, SelectionChangedEventArgs e)
-        { if (!_changingGame && LandingGamePicker.SelectedIndex == 1) OpenElite(); else if (!_changingGame && LandingGamePicker.SelectedIndex == 2) OpenSquadrons(); else if (!_changingGame && LandingGamePicker.SelectedIndex == 3) OpenWarThunder(); }
+        {
+            if (_changingGame) return;
+            if (SimulatorCatalog.Default.FindByPickerIndex(LandingGamePicker.SelectedIndex) is { BackendId: not "dcs" } sim)
+                OpenSimulator(sim.BackendId);
+        }
         private void SelectGame(string game)
         {
-            if (game == "elite-dangerous") { OpenElite(); return; }
-            if (game == "war-thunder") { OpenWarThunder(); return; }
-            if (game == "star-wars-squadrons") { OpenSquadrons(); return; }
+            if (_simulators.Find(game) is not null) { OpenSimulator(game); return; }
             GameSelection.Visibility = Visibility.Collapsed; DcsLandingPanel.Visibility = Visibility.Visible;
             _changingGame = true; LandingGamePicker.SelectedIndex = 0; _changingGame = false;
             if (_games is not null)
@@ -170,67 +170,35 @@ namespace Heimdall.App
             try
             {
                 var selection = _games.Recent();
-                if (selection.BackendId == "elite-dangerous") OpenElite();
-                else if (selection.BackendId == "war-thunder") OpenWarThunder();
-                else if (selection.BackendId == "star-wars-squadrons") OpenSquadrons();
+                if (_simulators.Find(selection.BackendId) is not null) OpenSimulator(selection.BackendId);
                 else { SelectGame("dcs"); if (selection.DcsModuleId is not null) OpenSaved_Click(this, new RoutedEventArgs()); }
             }
             catch (Exception error) { ShowImportError("Unable to reopen recent workspace: " + error.Message); }
         }
-        private async void OpenElite()
+        private async void OpenSimulator(string backendId)
         {
             if (_games is null || _moduleOperationBusy) return;
+            var registration = _simulators.Find(backendId);
+            if (registration is null) { ShowGameSelection(); return; }
             SetModuleOperationBusy(true);
             try
             {
-                EditionAccess.Policy.RequireSimulator("elite-dangerous");
-                var hardware = await GameWorkspaceServices.HardwareAsync();
+                EditionAccess.Policy.RequireSimulator(backendId);
                 var selection = _games.Recent();
-                _games.Remember(selection with { BackendId = "elite-dangerous", WorkspaceId = selection.BackendId == "elite-dangerous" ? selection.WorkspaceId : null, DisplayName = selection.BackendId == "elite-dangerous" ? selection.DisplayName : "" });
-                var window = new EliteWorkspaceWindow(_games, hardware, selection.BackendId == "elite-dangerous" ? selection.WorkspaceId : null) { Owner = this };
+                var initial = selection.BackendId == backendId ? selection.WorkspaceId : null;
+                _games.Remember(selection with { BackendId = backendId, WorkspaceId = initial, DisplayName = initial is null ? "" : selection.DisplayName });
+                var window = await registration.CreateWindowAsync(this, _games, initial);
                 window.ShowDialog();
-                if (window.WarThunderRequested) _ = Dispatcher.BeginInvoke(new Action(OpenWarThunder));
-                else if (window.SquadronsRequested) _ = Dispatcher.BeginInvoke(new Action(OpenSquadrons));
-                else if (window.DcsRequested) SelectGame("dcs"); else ShowGameSelection();
-            }
-            catch (Exception error) { ShowImportError("Unable to open Elite workspace: " + error.Message); }
-            finally { _changingGame = true; LandingGamePicker.SelectedIndex = 0; _changingGame = false; SetModuleOperationBusy(false); if (DcsLandingPanel.Visibility == Visibility.Visible) OfferHardwareSetup(); }
-        }
-        private void OpenWarThunder()
-        {
-            if (_games is null || _moduleOperationBusy) return;
-            SetModuleOperationBusy(true);
-            try
-            {
-                EditionAccess.Policy.RequireSimulator("war-thunder");
-                var selection = _games.Recent();
-                var initial = selection.BackendId == "war-thunder" ? selection.WorkspaceId : null;
-                _games.Remember(selection with { BackendId = "war-thunder", WorkspaceId = initial, DisplayName = initial is null ? "" : selection.DisplayName });
-                var window = new WarThunderWorkspaceWindow(_games, initial) { Owner = this };
-                window.ShowDialog();
-                if (window.RequestedGame is { } game) _ = Dispatcher.BeginInvoke(new Action(() => SelectGame(game)));
+                if (window.RequestedGame is { } next) _ = Dispatcher.BeginInvoke(new Action(() => SelectGame(next)));
                 else ShowGameSelection();
             }
-            catch (Exception error) { ShowImportError("Unable to open War Thunder workspace: " + error.Message); }
-            finally { _changingGame = true; LandingGamePicker.SelectedIndex = 0; _changingGame = false; SetModuleOperationBusy(false); }
-        }
-        private void OpenSquadrons()
-        {
-            if (_games is null || _moduleOperationBusy) return;
-            SetModuleOperationBusy(true);
-            try
+            catch (Exception error) { ShowImportError($"Unable to open {registration.Descriptor.DisplayName} workspace: " + error.Message); }
+            finally
             {
-                EditionAccess.Policy.RequireSimulator("star-wars-squadrons");
-                var selection = _games.Recent();
-                var initial = selection.BackendId == "star-wars-squadrons" ? selection.WorkspaceId : null;
-                _games.Remember(selection with { BackendId = "star-wars-squadrons", WorkspaceId = initial, DisplayName = initial is null ? "" : selection.DisplayName });
-                var window = new SquadronsWorkspaceWindow(_games, initial) { Owner = this };
-                window.ShowDialog();
-                if (window.RequestedGame is { } game) _ = Dispatcher.BeginInvoke(new Action(() => SelectGame(game)));
-                else ShowGameSelection();
+                _changingGame = true; LandingGamePicker.SelectedIndex = 0; _changingGame = false;
+                SetModuleOperationBusy(false);
+                if (registration.OfferDcsHardwareSetupAfterClose && DcsLandingPanel.Visibility == Visibility.Visible) OfferHardwareSetup();
             }
-            catch (Exception error) { ShowImportError("Unable to open Squadrons workspace: " + error.Message); }
-            finally { _changingGame = true; LandingGamePicker.SelectedIndex = 0; _changingGame = false; SetModuleOperationBusy(false); }
         }
         private void RememberDcs(Guid? id, string name)
         {
@@ -822,9 +790,8 @@ namespace Heimdall.App
             if (_games is not null && _lastViewModel.Workspace is { } workspace)
                 RememberDcs(workspace.Configuration.Module.Id, workspace.Configuration.Module.DisplayName);
             window.ShowDialog();
-            if (window.RequestedGame == "elite-dangerous") OpenElite();
-            else if (window.RequestedGame == "war-thunder") OpenWarThunder();
-            else if (window.RequestedGame == "star-wars-squadrons") OpenSquadrons();
+            if (window.RequestedGame is { } requestedGame && _simulators.Find(requestedGame) is not null)
+                OpenSimulator(requestedGame);
             else if (window.RequestedModule is { } id)
             {
                 SavedModules.SelectedItem = SavedModules.Items.Cast<DcsSavedModuleChoice>().FirstOrDefault(x => x.Id == id);

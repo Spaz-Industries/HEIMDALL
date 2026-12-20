@@ -116,8 +116,6 @@ namespace Heimdall.App.Games.WarThunder
             _context.Refreshing = false;
             RefreshChrome();
         }
-        /// <summary>Gets an explicitly requested cross-game navigation target.</summary>
-        public string? RequestedGame { get; private set; }
         internal GameProfileSession? Session => _context.Session;
         internal WarThunderAssignmentsView AssignmentView => _assignments;
         internal WarThunderDevicesView DeviceView => _devices;
