@@ -115,10 +115,8 @@ namespace Heimdall.Application.Games
         {
             RequireAccess();
             var editor = _backend as INativeRecordEditor ?? throw new InvalidOperationException("This game does not support native record editing.");
-            var pin = _current.Hardware.GetValueOrDefault(logicalDeviceId);
-            var keys = GameControllerInputs.VerifiedKeys(pin, _controllerInputs());
-            if (!GameInputReadiness.Ready(pin, _observed()) || keys?.Contains(editor.PhysicalInputKey(key), StringComparer.Ordinal) != true)
-                throw new InvalidOperationException("Choose an input verified on this linked controller. Link its captured slot and rescan connected hardware; buttons and hats absent from the device cannot be assigned.");
+            RequireVerifiedPhysicalInput(logicalDeviceId, editor.PhysicalInputKey(key),
+                "Choose an input verified on this linked controller. Link its captured slot and rescan connected hardware; buttons and hats absent from the device cannot be assigned.");
             var profile = editor.RebindNative(Snapshot.Profile, recordId, logicalDeviceId, key, type, direction);
             StageNativeProfile(profile, "The native edit changed the owning game or profile identity.");
         }
@@ -130,11 +128,8 @@ namespace Heimdall.Application.Games
             RequireAccess();
             if (_backend is not INativeAxisPairEditor editor)
                 throw new InvalidOperationException("This game does not support bidirectional native axis editing.");
-            var pin = _current.Hardware.GetValueOrDefault(logicalDeviceId);
-            var keys = GameControllerInputs.VerifiedKeys(pin, _controllerInputs());
-            if (!GameInputReadiness.Ready(pin, _observed()) ||
-                keys?.Contains(editor.PhysicalInputKey(axisKey), StringComparer.Ordinal) != true)
-                throw new InvalidOperationException("Link and verify this physical axis before assigning it.");
+            RequireVerifiedPhysicalInput(logicalDeviceId, editor.PhysicalInputKey(axisKey),
+                "Link and verify this physical axis before assigning it.");
             var profile = editor.RebindAxisPair(Snapshot.Profile, positiveRecordId,
                 negativeRecordId, logicalDeviceId, axisKey);
             StageNativeProfile(profile, "The native axis edit changed the owning game or profile identity.");
@@ -146,28 +141,22 @@ namespace Heimdall.Application.Games
             RequireAccess();
             if (_backend is not INativeAxisPairEditor editor)
                 throw new InvalidOperationException("This game does not support bidirectional native axis editing.");
-            var pin = _current.Hardware.GetValueOrDefault(logicalDeviceId);
-            var keys = GameControllerInputs.VerifiedKeys(pin, _controllerInputs());
-            if (!GameInputReadiness.Ready(pin, _observed()) ||
-                keys?.Contains(editor.PhysicalInputKey(axisKey), StringComparer.Ordinal) != true)
-                throw new InvalidOperationException("Link and verify this physical axis before reversing it.");
+            RequireVerifiedPhysicalInput(logicalDeviceId, editor.PhysicalInputKey(axisKey),
+                "Link and verify this physical axis before reversing it.");
             var profile = editor.ReverseAxisPair(Snapshot.Profile, positiveRecordId,
                 negativeRecordId, logicalDeviceId, axisKey);
             StageNativeProfile(profile, "The native axis reversal changed the owning game or profile identity.");
         }
-        /// <summary>Stages a new captured Squadrons record only after the same physical
+        /// <summary>Stages a new captured native binding record only after the same physical
         /// device and verified key checks used for edits to existing records.</summary>
-        public void AddSquadronsNativeBinding(string concept, string logicalDeviceId,
+        public void AddNativeBinding(string concept, string logicalDeviceId,
             string key, CommandType type, int direction)
         {
             RequireAccess();
             if (_backend is not INativeRecordCreator backend)
                 throw new InvalidOperationException("This game does not support native record creation.");
-            var pin = _current.Hardware.GetValueOrDefault(logicalDeviceId);
-            var keys = GameControllerInputs.VerifiedKeys(pin, _controllerInputs());
-            if (!GameInputReadiness.Ready(pin, _observed()) ||
-                keys?.Contains(backend.PhysicalInputKey(key), StringComparer.Ordinal) != true)
-                throw new InvalidOperationException("Choose an input verified on this linked controller before creating the record.");
+            RequireVerifiedPhysicalInput(logicalDeviceId, backend.PhysicalInputKey(key),
+                "Choose an input verified on this linked controller before creating the record.");
             var profile = backend.AddNativeBinding(Snapshot.Profile, concept, logicalDeviceId, key, type, direction);
             StageNativeProfile(profile, "Native creation changed game or profile identity.");
         }
@@ -235,7 +224,7 @@ namespace Heimdall.Application.Games
             return new(this, JsonSerializer.Serialize(_current), candidate,
                 "Update game device name on " + logicalId + "\nPrevious: " + previous + "\nNew: " + nativeName +
                 "\n\nThe native slot, assignments, physical link and drawing stay with this controller." +
-                "\nDevice declarations are grouped in the settings block. Save and export, then verify recognition in Squadrons.", logicalId);
+                "\nDevice declarations are grouped in the settings block. Save and export, then verify recognition in " + SimulatorCatalog.Default.DisplayNameFor(_backend.SimId) + ".", logicalId);
         }
         /// <summary>Reviews a new or replacement physical link without altering native slots or bindings.</summary>
         public GameControllerChange PreviewCapturedDeviceLink(string logicalId, Guid physicalGuid)
@@ -342,12 +331,10 @@ namespace Heimdall.Application.Games
             if (_backend is not ISimCapturedDeviceLinks adapter)
                 throw new InvalidOperationException("Native slot renumbering is unavailable for this simulator.");
             if (source == target) throw new InvalidOperationException("Choose a different destination slot.");
-            var order = _current.Profile.Devices
-                .OrderBy(x => int.Parse(x.Identity!.SimSpecificIds["squadrons.slot"], System.Globalization.CultureInfo.InvariantCulture))
-                .Select(x => x.LogicalId).ToList();
+            var order = adapter.OrderedCapturedSlotIds(_current.Profile).ToList();
             order.Remove(source);
             order.Insert(order.IndexOf(target) + (after ? 1 : 0), source);
-            var oldSlots = order.Select((old, index) => (old, next: "squadrons.joystick." + (index + 1)))
+            var oldSlots = order.Select((old, index) => (old, next: adapter.CapturedSlotId(index + 1)))
                 .ToDictionary(x => x.old, x => x.next, StringComparer.Ordinal);
             var candidate = Snapshot;
             var profile = adapter.ReorderCapturedSlots(candidate.Profile, order);
@@ -362,7 +349,7 @@ namespace Heimdall.Application.Games
             ValidateControllerCandidate(candidate);
             var moves = order.Select((id, index) => id + " → Slot " + (index + 1));
             return new(this, JsonSerializer.Serialize(_current), candidate,
-                "Renumber Squadrons native joystick slots:\n" + string.Join("\n", moves) +
+                "Renumber " + SimulatorCatalog.Default.DisplayNameFor(_backend.SimId) + " native joystick slots:\n" + string.Join("\n", moves) +
                 "\nAll joystick binding device IDs and physical links follow the original units." +
                 "\nSave profile and export a review copy; game-side recognition still needs validation.", oldSlots[source]);
         }
@@ -776,6 +763,14 @@ namespace Heimdall.Application.Games
             if (physicalGuid == Guid.Empty || matches.Length != 1 || !_policy.AllowsDevice(matches[0]))
                 throw new InvalidOperationException("Choose one connected controller eligible for your edition. Device names cannot establish manufacturer eligibility.");
             return matches[0];
+        }
+        private void RequireVerifiedPhysicalInput(string logicalDeviceId, string physicalKey, string message)
+        {
+            var pin = _current.Hardware.GetValueOrDefault(logicalDeviceId);
+            var keys = GameControllerInputs.VerifiedKeys(pin, _controllerInputs());
+            if (!GameInputReadiness.Ready(pin, _observed()) ||
+                keys?.Contains(physicalKey, StringComparer.Ordinal) != true)
+                throw new InvalidOperationException(message);
         }
         private void RequireDrawing(string? hardwareId)
         {

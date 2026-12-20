@@ -86,7 +86,7 @@ namespace Heimdall.Tests
             var notifications = 0;
             session.Changed += (_, _) => notifications++;
 
-            session.AddSquadronsNativeBinding("IncomStarshipInputConcepts.ConceptMenu",
+            session.AddNativeBinding("IncomStarshipInputConcepts.ConceptMenu",
                 Slot, "JOY_BTN1", CommandType.Button, 0);
 
             Assert.True(session.HasChanges);
@@ -102,7 +102,7 @@ namespace Heimdall.Tests
             Assert.Equal(new SquadronsInput("JOY_BTN1", CommandType.Button, 0), added.Input);
             Assert.Equal(rows.Count, backend.ReadBindings(backend.Import("controls", session.Export().Files)).Count);
             var frozen = JsonSerializer.Serialize(session.Snapshot);
-            Assert.Throws<InvalidOperationException>(() => session.AddSquadronsNativeBinding(
+            Assert.Throws<InvalidOperationException>(() => session.AddNativeBinding(
                 added.Concept, Slot, "JOY_BTN1", CommandType.Button, 0));
             Assert.Equal(frozen, JsonSerializer.Serialize(session.Snapshot));
             Assert.Equal(1, notifications);
@@ -123,7 +123,7 @@ namespace Heimdall.Tests
             session.Changed += (_, _) => notifications++;
             Assert.Throws<InvalidOperationException>(() =>
                 session.RebindNativeAxisPair(Throttle + "5", Throttle + "4", Slot, "JOY_Y"));
-            Assert.Throws<InvalidOperationException>(() => session.AddSquadronsNativeBinding(
+            Assert.Throws<InvalidOperationException>(() => session.AddNativeBinding(
                 "IncomStarshipInputConcepts.ConceptMenu", Slot, "JOY_BTN1", CommandType.Button, 0));
             Assert.Equal(frozen, JsonSerializer.Serialize(session.Snapshot));
             Assert.False(session.HasChanges);
@@ -139,11 +139,11 @@ namespace Heimdall.Tests
             var (session, _, source) = Open(issuer.Policy, true, true);
             Assert.Throws<InvalidOperationException>(() =>
                 session.RebindNativeAxisPair(Throttle + "5", Throttle + "4", Slot, "JOY_X"));
-            Assert.Throws<InvalidOperationException>(() => session.AddSquadronsNativeBinding(
+            Assert.Throws<InvalidOperationException>(() => session.AddNativeBinding(
                 "IncomStarshipInputConcepts.ConceptMenu", Slot, "JOY_BTN2", CommandType.Button, 0));
             Assert.Throws<InvalidOperationException>(() =>
                 session.RebindNativeAxisPair(Throttle + "5", Throttle + "4", "squadrons.joystick.5", "JOY_Y"));
-            Assert.Throws<InvalidOperationException>(() => session.AddSquadronsNativeBinding(
+            Assert.Throws<InvalidOperationException>(() => session.AddNativeBinding(
                 "IncomStarshipInputConcepts.ConceptMenu", "squadrons.joystick.5", "JOY_BTN1", CommandType.Button, 0));
             Assert.False(session.HasChanges);
             Assert.Equal(source, session.Export().Files[SquadronsProfileBackend.FileName]);

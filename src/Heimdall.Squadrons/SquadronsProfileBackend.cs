@@ -311,6 +311,12 @@ namespace Heimdall.Squadrons
                 throw new InvalidOperationException("Native assignment clearing failed validation.");
             return Edited(evidence, updated.Text);
         }
+        /// <summary>Gets logical device IDs in ascending native Squadrons slot order.</summary>
+        public IReadOnlyList<string> OrderedCapturedSlotIds(ProfileDocument profile) =>
+            profile.Devices.OrderBy(x => int.Parse(x.Identity!.SimSpecificIds["squadrons.slot"], System.Globalization.CultureInfo.InvariantCulture))
+                .Select(x => x.LogicalId).ToArray();
+        /// <summary>Formats the logical device identifier for a one-based Squadrons joystick slot.</summary>
+        public string CapturedSlotId(int oneBasedSlot) => "squadrons.joystick." + oneBasedSlot;
         /// <summary>Reindexes every captured slot and joystick binding atomically without changing input codes.</summary>
         public ProfileDocument ReorderCapturedSlots(ProfileDocument profile, IReadOnlyList<string> order)
         {

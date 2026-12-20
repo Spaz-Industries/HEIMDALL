@@ -15,7 +15,7 @@ namespace Heimdall.Application.Games
             ValidateProfile(workspace);
             ValidatePresentation(workspace);
             ValidateHardware(workspace);
-            if (workspace.Profile.BackendId is "star-wars-squadrons" or "war-thunder") ValidateNativeLinks(workspace);
+            if (SimulatorCatalog.Default.Find(workspace.Profile.BackendId)?.RequiresNativeHardwareLinks == true) ValidateNativeLinks(workspace);
         }
         /// <summary>Creates an independent snapshot, including JSON-valued native extensions.</summary>
         public static GameWorkspace Clone(GameWorkspace workspace) =>
@@ -35,7 +35,7 @@ namespace Heimdall.Application.Games
             if (selection.EliteBindingsDirectory is { } directory && (string.IsNullOrWhiteSpace(directory)
                 || directory.Length > 32767 || !Path.IsPathFullyQualified(directory)))
                 throw new InvalidDataException("An ED bindings override must be an absolute directory.");
-            if (selection.BackendId is not "dcs" and not "elite-dangerous" and not "star-wars-squadrons" and not "war-thunder" || selection.WorkspaceId == Guid.Empty
+            if (SimulatorCatalog.Default.Find(selection.BackendId) is null || selection.WorkspaceId == Guid.Empty
                 || selection.DcsModuleId == Guid.Empty || selection.DisplayName is null || selection.DisplayName.Length > 200)
                 throw new InvalidDataException("Invalid game selection.");
         }
@@ -49,7 +49,9 @@ namespace Heimdall.Application.Games
         }
         private static void ValidateProfile(GameWorkspace workspace)
         {
-            if (workspace.Profile.BackendId is not "elite-dangerous" and not "star-wars-squadrons" and not "war-thunder" || workspace.Profile.Devices is null
+            if (SimulatorCatalog.Default.Find(workspace.Profile.BackendId) is not { } simulator
+                || string.Equals(simulator.BackendId, SimulatorCatalog.Dcs.BackendId, StringComparison.Ordinal)
+                || workspace.Profile.Devices is null
                 || workspace.Profile.Devices.Any(x => x is null))
                 throw new InvalidDataException("Unsupported game workspace backend or device collection.");
         }
@@ -77,9 +79,8 @@ namespace Heimdall.Application.Games
         {
             if (workspace.Hardware.Values.Any(pin => pin.Device.ProductGuid == Guid.Empty)
                 || workspace.Hardware.Values.Select(pin => pin.Device.PhysicalGuid).Distinct().Count() != workspace.Hardware.Count)
-                throw new InvalidDataException(workspace.Profile.BackendId == "star-wars-squadrons"
-                    ? "Squadrons links require a native product identity and a different physical instance for each captured slot."
-                    : "War Thunder links require native product identity and distinct physical instances.");
+                throw new InvalidDataException(SimulatorCatalog.Default.DisplayNameFor(workspace.Profile.BackendId)
+                    + " links require native product identity and distinct physical instances.");
         }
         #endregion END private helpers
     }
