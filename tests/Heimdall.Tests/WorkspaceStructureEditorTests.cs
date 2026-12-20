@@ -258,6 +258,24 @@ namespace Heimdall.Tests
             }
             finally { File.Delete(path); }
         }
+        /// <summary>Adding a UI Layer modifier on a module-only controller automatically enrolls that controller into UI Layer.</summary>
+        [Fact]
+        public void SetModifier_for_ui_layer_auto_enrolls_module_device()
+        {
+            var saved = Workspace();
+            var hardware = new WorkspaceHardware("vkb-f14", "VKB F-14", "VKB.diff.lua", saved.Diagrams[0]);
+            saved = DcsWorkspaceStructureEditor.AddDevice(saved, hardware, AssignmentLayer.Module, "VKB.diff.lua", "STICK", null);
+            var added = DcsWorkspaceStructureEditor.Describe(saved).Devices.Single(x => x.FileName == "VKB.diff.lua");
+            Assert.False(saved.Diagrams.Single(x => x.ProfileId == added.ProfileId).SupportsUiLayer);
+
+            saved = DcsWorkspaceStructureEditor.SetModifier(saved, null,
+                new(AssignmentLayer.UiLayer, added.ProfileId, "VKB_UI_SHIFT", "JOY_BTN1", "VKB_UI_SHIFT", ModifierMode.Hold, ""));
+
+            var state = DcsWorkspaceStructureEditor.Describe(saved);
+            Assert.True(saved.Diagrams.Single(x => x.ProfileId == added.ProfileId).SupportsUiLayer);
+            Assert.Contains(state.Devices, x => x.ProfileId == added.ProfileId && x.Layer == AssignmentLayer.UiLayer);
+            Assert.Contains(state.Modifiers, x => x.ProfileId == added.ProfileId && x.Layer == AssignmentLayer.UiLayer && x.Name == "VKB_UI_SHIFT");
+        }
         /// <summary>Export rejects a saved assignment whose device membership was removed outside the editor.</summary>
         [Fact]
         public void RejectsMembershipDriftRatherThanDroppingAssignments()
