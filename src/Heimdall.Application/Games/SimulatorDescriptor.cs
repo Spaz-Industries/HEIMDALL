@@ -9,6 +9,8 @@ namespace Heimdall.Application.Games
     /// <param name="WorkspaceWindowTitle">User-facing appearance target label for the simulator's workspace window.</param>
     /// <param name="PickerIndex">Stable zero-based index in the shell game switcher, or -1 if unlisted.</param>
     /// <param name="RequiresNativeHardwareLinks">Whether saved hardware links require non-empty product GUIDs and distinct physical instances.</param>
+    /// <param name="CardSubtitle">Short descriptive subtitle shown on the game selection tile.</param>
+    /// <param name="CardActionLabel">Action prompt shown at the bottom of the game selection tile.</param>
     public sealed record SimulatorDescriptor(
         string BackendId,
         string DisplayName,
@@ -17,5 +19,7 @@ namespace Heimdall.Application.Games
         string WorkspaceWindowKey,
         string WorkspaceWindowTitle,
         int PickerIndex = -1,
-        bool RequiresNativeHardwareLinks = false);
+        bool RequiresNativeHardwareLinks = false,
+        string CardSubtitle = "Controls profile",
+        string CardActionLabel = "Select controls profile →");
 }

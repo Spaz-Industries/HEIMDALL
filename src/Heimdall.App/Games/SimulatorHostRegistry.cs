@@ -3,6 +3,7 @@ using Heimdall.App.Games.Elite;
 using Heimdall.App.Games.Squadrons;
 using Heimdall.App.Games.WarThunder;
 using Heimdall.Application.Games;
+using Heimdall.Application.Interfaces;
 
 namespace Heimdall.App.Games
 {
@@ -40,6 +41,19 @@ namespace Heimdall.App.Games
         /// <summary>Finds the host registration for a simulator backend identifier, if registered.</summary>
         public SimulatorHostRegistration? Find(string? backendId) =>
             backendId is not null && _byBackendId.TryGetValue(backendId, out var registration) ? registration : null;
+
+        /// <summary>Returns a new registry that hosts <paramref name="module"/> in <see cref="GenericGameWorkspaceWindow"/>.</summary>
+        public SimulatorHostRegistry WithModule(IGameSimulatorModule module)
+        {
+            ArgumentNullException.ThrowIfNull(module);
+            var registration = new SimulatorHostRegistration(
+                module.Descriptor,
+                (owner, services, initial) => Task.FromResult<GameWorkspaceWindow>(new GenericGameWorkspaceWindow(module, services, initial) { Owner = owner }));
+            var updated = _byBackendId.Values
+                .Where(existing => !string.Equals(existing.Descriptor.BackendId, module.Descriptor.BackendId, StringComparison.Ordinal))
+                .Append(registration);
+            return new(updated);
+        }
         #endregion END Public
     }
 }
