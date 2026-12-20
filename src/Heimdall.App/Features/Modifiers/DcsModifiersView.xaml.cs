@@ -53,8 +53,18 @@ namespace Heimdall.App.Features.Modifiers
             var state = DcsWorkspaceStructureEditor.Describe(_context.Working);
             var modifiers = state.Modifiers.Where(x => x.Layer == CurrentLayer).ToArray();
             ManagedModifiers.ItemsSource = modifiers;
-            ModifierDevice.ItemsSource = state.Devices.Where(x => x.Layer == CurrentLayer).ToArray();
+            ModifierDevice.ItemsSource = DevicesForCurrentLayer(state);
             StatusText.Text = $"{modifiers.Length} modifiers in {CurrentLayer}";
+        }
+
+        private DcsWorkspaceDevice[] DevicesForCurrentLayer(DcsWorkspaceManagement state)
+        {
+            if (CurrentLayer == AssignmentLayer.Module)
+                return state.Devices.Where(x => x.Layer == AssignmentLayer.Module).ToArray();
+            return state.Devices
+                .GroupBy(x => x.ProfileId)
+                .Select(group => group.FirstOrDefault(x => x.Layer == AssignmentLayer.UiLayer) ?? group.First())
+                .ToArray();
         }
 
         private void ManagedModifierSelected(object sender, SelectionChangedEventArgs e)
@@ -73,8 +83,7 @@ namespace Heimdall.App.Features.Modifiers
             ModifierSemantic.Text = modifier.SemanticLayer;
             ModifierModeChoice.SelectedItem = modifier.Mode;
 
-            var devices = DcsWorkspaceStructureEditor.Describe(_context.Working).Devices
-                .Where(x => x.Layer == CurrentLayer).ToArray();
+            var devices = DevicesForCurrentLayer(DcsWorkspaceStructureEditor.Describe(_context.Working));
             ModifierDevice.ItemsSource = devices;
             ModifierDevice.SelectedItem = devices.FirstOrDefault(x => x.ProfileId == modifier.ProfileId);
 
@@ -97,7 +106,8 @@ namespace Heimdall.App.Features.Modifiers
             var mode = ModifierModeChoice.SelectedItem is ModifierMode value
                 ? value
                 : throw new InvalidOperationException("Select Hold or Toggle.");
-            return new(CurrentLayer, device.ProfileId, ModifierName.Text, control.InputKey, ModifierSemantic.Text, mode, "");
+            var semantic = string.IsNullOrWhiteSpace(ModifierSemantic.Text) ? ModifierName.Text.Trim() : ModifierSemantic.Text;
+            return new(CurrentLayer, device.ProfileId, ModifierName.Text, control.InputKey, semantic, mode, "");
         }
 
         private void UpdateModifierClicked(object sender, RoutedEventArgs e)
