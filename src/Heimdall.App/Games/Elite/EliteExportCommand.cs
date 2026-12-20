@@ -10,13 +10,10 @@ namespace Heimdall.App.Games.Elite
     /// <summary>ED preset export through the shared command sequence; replacement requires review and writes an exact backup.</summary>
     internal sealed class EliteExportCommand(EliteWorkspaceContext context, IWorkspaceInputLifetime input, Func<string> bindingsDirectory,
         Func<string?> pickReviewParent, Func<string, bool> confirmReplacement, Action<string> exportState, Action<string> status)
-        : GameProfileCommandBase<EliteExportRequest, EliteExportPlan, ProfileCommandReceipt>(context, input)
+        : GameExportCommandBase<EliteExportRequest, EliteExportPlan>(context, input)
     {
         /// <inheritdoc/>
-        protected override WorkspaceOperationKind Kind => WorkspaceOperationKind.Export;
-        /// <inheritdoc/>
-        protected override WorkspaceAvailability ReadAvailability() =>
-            context.Session is null || context.Chrome.Pending ? new(false, "Save the configuration before exporting.") : new(true, "");
+        protected override string SaveRequiredMessage => "Save the configuration before exporting.";
         /// <inheritdoc/>
         protected override EliteExportPlan Prepare(EliteExportRequest request)
         {
@@ -56,10 +53,6 @@ namespace Heimdall.App.Games.Elite
             return Task.FromResult(new ProfileCommandReceipt(ProfileCommandOutcome.Succeeded, complete, "Exported: " + Path.Combine(install.Directory, install.FileName)
                 + (backup is null ? "" : "\nBackup: " + backup) + "\nRestart ED and select " + name + ". Existing preset selectors are unchanged."));
         }
-        /// <inheritdoc/>
-        protected override ProfileCommandEffects ReadEffects(ProfileCommandReceipt result) => ProfileCommandEffects.OutputWrite;
-        /// <inheritdoc/>
-        protected override bool IsSuccessful(ProfileCommandReceipt result) => result?.Succeeded == true;
         /// <inheritdoc/>
         protected override void Accept(ProfileCommandReceipt result, IWorkspaceOperationLease lease) { exportState(result.Detail); status(result.Message); }
     }
