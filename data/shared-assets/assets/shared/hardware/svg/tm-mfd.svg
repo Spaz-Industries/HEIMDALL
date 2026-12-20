@@ -121,18 +121,18 @@
   <!-- box:mfd-osb-l1-shifted -->
   <rect x="348" y="191" width="50" height="42" rx="4" fill="#0c1322" stroke="#475569" stroke-width="1.5"/>
   <text id="lbl-mfd-osb-l1-shifted" x="373" y="216" text-anchor="middle" font-family="Arial,sans-serif" font-size="8" fill="#cbd5e1">OSB20</text>
-  <!-- box:mfd-rocker-sym -->
-  <rect x="20" y="23" width="156" height="64" rx="4" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
-  <text id="lbl-mfd-rocker-sym" x="98" y="59" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" fill="#f8fafc">SYM up</text>
-  <!-- box:mfd-rocker-int -->
-  <rect x="22" y="93" width="156" height="64" rx="4" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
-  <text id="lbl-mfd-rocker-int" x="100" y="129" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" fill="#f8fafc">INT down</text>
   <!-- box:mfd-rocker-gain -->
-  <rect x="782" y="24" width="156" height="64" rx="4" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
-  <text id="lbl-mfd-rocker-gain" x="860" y="60" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" fill="#f8fafc">GAIN up</text>
+  <rect x="20" y="23" width="156" height="64" rx="4" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
+  <text id="lbl-mfd-rocker-gain" x="98" y="59" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" fill="#f8fafc">GAIN up</text>
   <!-- box:mfd-rocker-lvl -->
+  <rect x="22" y="93" width="156" height="64" rx="4" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
+  <text id="lbl-mfd-rocker-lvl" x="100" y="129" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" fill="#f8fafc">LVL down</text>
+  <!-- box:mfd-rocker-sym -->
+  <rect x="782" y="24" width="156" height="64" rx="4" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
+  <text id="lbl-mfd-rocker-sym" x="860" y="60" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" fill="#f8fafc">SYM up</text>
+  <!-- box:mfd-rocker-int -->
   <rect x="782" y="93" width="156" height="64" rx="4" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
-  <text id="lbl-mfd-rocker-lvl" x="860" y="129" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" fill="#f8fafc">LVL down</text>
+  <text id="lbl-mfd-rocker-int" x="860" y="129" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" fill="#f8fafc">INT down</text>
   <!-- box:mfd-rocker-brt-up -->
   <rect x="22" y="413" width="156" height="64" rx="4" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
   <text id="lbl-mfd-rocker-brt-up" x="100" y="449" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" fill="#f8fafc">BRT up</text>
