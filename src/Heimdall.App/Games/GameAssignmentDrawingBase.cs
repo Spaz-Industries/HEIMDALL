@@ -61,12 +61,6 @@ namespace Heimdall.App.Games
         protected void RefreshDiagramActions(HardwareDiagramInteractions interactions) => Presenter.RefreshActions(interactions);
 
         /// <summary>Executes UI updates while temporarily suppressing user-change handlers on the workspace context.</summary>
-        protected static void WithRefreshing(GameProfileWorkspaceContextBase context, Action action)
-        {
-            var previous = context.Refreshing;
-            context.Refreshing = true;
-            try { action(); }
-            finally { context.Refreshing = previous; }
-        }
+        protected static void WithRefreshing(GameProfileWorkspaceContextBase context, Action action) => context.WithRefreshing(action);
     }
 }

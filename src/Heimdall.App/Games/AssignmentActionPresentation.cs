@@ -16,6 +16,15 @@ namespace Heimdall.App.Games
             control.ToolTip = state.Enabled ? null : state.Reason;
             ToolTipService.SetShowOnDisabled(control, true);
         }
+
+        /// <summary>Updates live input test Start/Stop buttons and toggles their alternate visibility consistently across simulators.</summary>
+        internal static void ShowInputTest(Button startButton, Button stopButton, GameAssignmentEditingBase editing, bool ready, bool running)
+        {
+            Show(startButton, editing.AssignmentAction(WorkspaceAssignmentAction.StartInput,
+                ready, "Select one linked, connected controller for input testing."));
+            Show(stopButton, editing.AssignmentAction(WorkspaceAssignmentAction.StopInput, true));
+            FeatureActionBar.ShowAlternate(startButton, stopButton, running);
+        }
         #endregion END Public
     }
 }

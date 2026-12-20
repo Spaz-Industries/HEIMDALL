@@ -244,11 +244,8 @@ namespace Heimdall.App.Games.Squadrons
         {
             if (_input is null) return;
             var pin = context.SelectedController is { } slot ? context.Session?.HardwarePin(slot) : null;
-            AssignmentActionPresentation.Show(_assignmentsView.StartInputButton, editing().AssignmentAction(WorkspaceAssignmentAction.StartInput,
-                FeaturePicker.SelectedIndex == 1 && pin is not null && GameInputReadiness.Ready(pin, context.Services.Discover()),
-                "Select one linked, connected controller for input testing."));
-            AssignmentActionPresentation.Show(_assignmentsView.StopInputButton, editing().AssignmentAction(WorkspaceAssignmentAction.StopInput, true));
-            FeatureActionBar.ShowAlternate(_assignmentsView.StartInputButton, _assignmentsView.StopInputButton, _input.Running);
+            AssignmentActionPresentation.ShowInputTest(_assignmentsView.StartInputButton, _assignmentsView.StopInputButton, editing(),
+                FeaturePicker.SelectedIndex == 1 && pin is not null && GameInputReadiness.Ready(pin, context.Services.Discover()), _input.Running);
         }
 
         internal void StartInputClicked(object sender, RoutedEventArgs e) => run(() =>

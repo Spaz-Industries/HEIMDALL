@@ -77,6 +77,11 @@ namespace Heimdall.Tests
             Assert.Contains("not supported", unsupported.Message, StringComparison.Ordinal);
             editing.Supported = true;
             Assert.True(editing.ActionState(WorkspaceAssignmentAction.TuneAxis, new(true, true)).Enabled);
+            Assert.True(editing.AssignmentAction(WorkspaceAssignmentAction.Apply, true).Enabled);
+            var disabled = editing.AssignmentAction(WorkspaceAssignmentAction.Apply, false, "Nothing selected.");
+            Assert.True(disabled.Supported);
+            Assert.False(disabled.Enabled);
+            Assert.Equal("Nothing selected.", disabled.Reason);
             var stale = editing.Execute(WorkspaceAssignmentAction.TuneAxis, operation);
             Assert.Equal(DraftOutcome.Blocked, stale.Outcome);
             Assert.Contains("selection changed", stale.Message, StringComparison.OrdinalIgnoreCase);

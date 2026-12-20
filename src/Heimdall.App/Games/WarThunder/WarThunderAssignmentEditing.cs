@@ -62,10 +62,8 @@ namespace Heimdall.App.Games.WarThunder
         internal void RefreshInputState()
         {
             var pin = context.SelectedDevice is { } id ? context.Session?.HardwarePin(id) : null;
-            AssignmentActionPresentation.Show(_assignments.Start, AssignmentAction(WorkspaceAssignmentAction.StartInput,
-                pin is not null && GameInputReadiness.Ready(pin, context.Observed), "Select one linked, connected controller for input testing."));
-            AssignmentActionPresentation.Show(_assignments.Stop, AssignmentAction(WorkspaceAssignmentAction.StopInput, true));
-            FeatureActionBar.ShowAlternate(_assignments.Start, _assignments.Stop, controllers().Input.Running);
+            AssignmentActionPresentation.ShowInputTest(_assignments.Start, _assignments.Stop, this,
+                pin is not null && GameInputReadiness.Ready(pin, context.Observed), controllers().Input.Running);
             _assignments.Fit.IsEnabled = drawing().Presenter.Regions.Count > 0;
             refreshChrome(); RefreshAvailability();
         }
@@ -262,20 +260,15 @@ namespace Heimdall.App.Games.WarThunder
             var selected = rows.Count > 0 ? rows[0] : null;
             browser.SelectCommand(selected?.Command.Id);
             browser.SelectRecord(selected?.RecordId);
-            context.Refreshing = true;
-            try
+            context.WithRefreshing(() =>
             {
                 _assignments.Records.ItemsSource = rows;
                 _assignments.Records.SelectedItem = rows.Count > 0 ? rows[0] : null;
                 _assignments.CapturedAssignments.IsExpanded = true;
-            }
-            finally { context.Refreshing = false; }
+            });
             RefreshEditor();
             _assignments.Artwork.Feedback.Text = rows.Count == 0 ? "No captured assignment on " + control.Label + "." : "Showing assignments on " + control.Label + ".";
         });
-
-        private WorkspaceAssignmentActionState AssignmentAction(WorkspaceAssignmentAction action, bool ready, string reason = "") =>
-            ActionState(action, new(true, ready, reason));
 
         internal WorkspaceAssignmentActionState ControlAction(HardwareGraphicControl control, WorkspaceAssignmentAction action) =>
             AssignmentAction(action, action switch
@@ -300,9 +293,9 @@ namespace Heimdall.App.Games.WarThunder
                 () => session.ReviewNativeEdit(edit), () => session.ApplyNativeEdit(edit));
         }
         protected override WorkspaceAssignmentActionSupport ReadNativeSupport(WorkspaceAssignmentAction action) =>
-            new(action is WorkspaceAssignmentAction.Apply or WorkspaceAssignmentAction.AddAlternative or WorkspaceAssignmentAction.Clear
+            SupportedWhen(action is WorkspaceAssignmentAction.Apply or WorkspaceAssignmentAction.AddAlternative or WorkspaceAssignmentAction.Clear
                 or WorkspaceAssignmentAction.TuneAxis or WorkspaceAssignmentAction.Inspect
-                or WorkspaceAssignmentAction.StartInput or WorkspaceAssignmentAction.StopInput, true);
+                or WorkspaceAssignmentAction.StartInput or WorkspaceAssignmentAction.StopInput);
         protected override void RefreshNativeEditor() => RefreshAvailability();
         protected override void ReportNativeResult(DraftResult result) =>
             Status.Text = _assignments.Artwork.Feedback.Text = _assignments.Editor.Frame.AssignmentDraftStatus.Text = result.Message;

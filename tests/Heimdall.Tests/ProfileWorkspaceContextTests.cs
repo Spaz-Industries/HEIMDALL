@@ -128,6 +128,13 @@ namespace Heimdall.Tests
             context.NotifyChanged();
             Assert.Equal(0, events);
 
+            var observedRefreshing = false;
+            context.WithRefreshing(() => observedRefreshing = context.Refreshing);
+            Assert.True(observedRefreshing);
+            Assert.False(context.Refreshing);
+            Assert.Throws<InvalidOperationException>(() => context.WithRefreshing(() => throw new InvalidOperationException("boom")));
+            Assert.False(context.Refreshing);
+
             context.Dispose();
             Assert.True(context.Disposed);
         }
