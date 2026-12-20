@@ -122,8 +122,9 @@
     {
       "path": "assets/shared/hardware/drawio/viper-tqs-mission-pack.drawio",
       "originalPath": "assets/shared/hardware/drawio/viper-tqs-mission-pack.drawio",
-      "size": 712486,
-      "gitBlob": "d969c8a300858e2197ef85617fb5c0ad22ed05f7"
+      "size": 714922,
+      "gitBlob": "c10199bd11b7e3f0b301bd933b5a8f9bda6354ac",
+      "upstreamGitBlob": "d969c8a300858e2197ef85617fb5c0ad22ed05f7"
     },
     {
       "path": "assets/shared/hardware/drawio/vkb-f14-gunfighter.drawio",
@@ -515,8 +516,9 @@
     {
       "path": "assets/shared/hardware/svg/viper-tqs-mission-pack.svg",
       "originalPath": "assets/shared/hardware/svg/viper-tqs-mission-pack.svg",
-      "size": 671988,
-      "gitBlob": "642e804192af1edfbc42356a95854cb1a9307733"
+      "size": 681966,
+      "gitBlob": "fa2e2f786f400d095c6c22d666252cdd8fbfcdaa",
+      "upstreamGitBlob": "642e804192af1edfbc42356a95854cb1a9307733"
     },
     {
       "path": "assets/shared/hardware/svg/vkb-f14-gunfighter.svg",
