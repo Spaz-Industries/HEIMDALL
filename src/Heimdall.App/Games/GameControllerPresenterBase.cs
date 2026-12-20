@@ -60,13 +60,7 @@ namespace Heimdall.App.Games
         protected void AttachIdentification(GameControllerIdentification identification) => IdentificationCore = identification;
 
         /// <summary>Executes UI picker updates while temporarily suppressing user-change handlers.</summary>
-        protected void WithRefreshing(Action action)
-        {
-            var refreshing = context.Refreshing;
-            context.Refreshing = true;
-            try { action(); }
-            finally { context.Refreshing = refreshing; }
-        }
+        protected void WithRefreshing(Action action) => context.WithRefreshing(action);
 
         /// <summary>Runs a guarded controller-input discovery scan through <see cref="GameControllerScanRunner"/>.</summary>
         protected Task RunInputScanAsync(

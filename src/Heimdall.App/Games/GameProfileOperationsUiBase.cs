@@ -82,12 +82,6 @@ namespace Heimdall.App.Games
         }
 
         /// <summary>Executes UI updates while temporarily suppressing user-change handlers on the workspace context.</summary>
-        protected void WithRefreshing(Action action)
-        {
-            var previous = context.Refreshing;
-            context.Refreshing = true;
-            try { action(); }
-            finally { context.Refreshing = previous; }
-        }
+        protected void WithRefreshing(Action action) => context.WithRefreshing(action);
     }
 }

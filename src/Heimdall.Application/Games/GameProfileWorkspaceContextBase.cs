@@ -50,6 +50,15 @@ namespace Heimdall.Application.Games
         public WorkspaceAssignmentContext AssignmentContext => Context;
         /// <summary>Recomputes native workspace state through the shared notification owner.</summary>
         public void NotifyChanged() => RefreshNativeState();
+        /// <summary>Executes UI synchronization while temporarily setting <see cref="Refreshing"/> and restoring its previous value.</summary>
+        public void WithRefreshing(Action action)
+        {
+            ArgumentNullException.ThrowIfNull(action);
+            var previous = Refreshing;
+            Refreshing = true;
+            try { action(); }
+            finally { Refreshing = previous; }
+        }
         /// <summary>Gets shared profile chrome from the authoritative context state.</summary>
         public GameWorkspaceChromeState Chrome => new(State.Open, State.Dirty,
             State.Dirty && State.Capabilities.Save.Enabled, State.Dirty && State.Capabilities.Discard.Enabled,

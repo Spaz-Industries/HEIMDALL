@@ -15,6 +15,9 @@ namespace Heimdall.Application.Games
         /// <inheritdoc/>
         public WorkspaceAssignmentActionState ActionState(WorkspaceAssignmentAction action, WorkspaceAssignmentActionSupport target) =>
             WorkspaceAssignmentActionState.For(action, CurrentContext(), target);
+        /// <summary>Evaluates a supported native assignment action with explicit readiness and unavailable reason.</summary>
+        public WorkspaceAssignmentActionState AssignmentAction(WorkspaceAssignmentAction action, bool ready, string reason = "") =>
+            ActionState(action, new(true, ready, reason));
         /// <inheritdoc/>
         public DraftResult Execute(WorkspaceAssignmentAction action, IWorkspaceAssignmentOperation operation)
         {
@@ -76,6 +79,8 @@ namespace Heimdall.Application.Games
 
         /// <summary>Reads the adapter capability without applying a mutation.</summary>
         protected abstract WorkspaceAssignmentActionSupport ReadNativeSupport(WorkspaceAssignmentAction action);
+        /// <summary>Builds a capability support descriptor whose availability is governed by the shared context.</summary>
+        protected static WorkspaceAssignmentActionSupport SupportedWhen(bool supported) => new(supported, true);
         /// <summary>Refreshes native editor availability after the workflow.</summary>
         protected abstract void RefreshNativeEditor();
         /// <summary>Displays the authoritative result.</summary>

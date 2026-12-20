@@ -145,13 +145,10 @@ namespace Heimdall.App.Games.Elite
                 review.Valid && review.Changed, review.Valid ? "Assignment unchanged." : review.Message));
             AssignmentActionPresentation.Show(_assignmentsView.ClearAssignmentButton, AssignmentAction(WorkspaceAssignmentAction.Clear,
                 assigned, "No editable assignment in the selected slot."));
-            AssignmentActionPresentation.Show(_assignmentsView.StopInputButton, AssignmentAction(WorkspaceAssignmentAction.StopInput, true));
             _assignmentsView.CommandSlotSummary.Text = Command is null ? "" : EliteCommandSlots.Summary(_rows, Command.Id, Command.Type == CommandType.Axis, deviceNames);
             _assignmentsView.AssignmentDraftStatus.Text = editor.Feedback;
             _assignmentsView.FitDiagramButton.IsEnabled = drawing is not null;
-            AssignmentActionPresentation.Show(_assignmentsView.StartInputButton, AssignmentAction(WorkspaceAssignmentAction.StartInput,
-                ready, "Select one linked, connected controller for input testing."));
-            FeatureActionBar.ShowAlternate(_assignmentsView.StartInputButton, _assignmentsView.StopInputButton, context.Testing);
+            AssignmentActionPresentation.ShowInputTest(_assignmentsView.StartInputButton, _assignmentsView.StopInputButton, this, ready, context.Testing);
             _assignmentsView.ExportSheetButton.Visibility = Visibility.Collapsed;
             _assignmentsView.ExportSheetButton.IsEnabled = opened && drawing is not null && (_session?.AccessMessage ?? "No profile").Length == 0;
         }
@@ -195,11 +192,9 @@ namespace Heimdall.App.Games.Elite
                 .DistinctBy(choice => choice.Key, StringComparer.Ordinal).ToArray();
         }
 
-        private WorkspaceAssignmentActionState AssignmentAction(WorkspaceAssignmentAction action, bool ready, string reason = "") =>
-            ActionState(action, new(true, ready, reason));
         protected override WorkspaceAssignmentActionSupport ReadNativeSupport(WorkspaceAssignmentAction action) =>
-            new(action is WorkspaceAssignmentAction.Apply or WorkspaceAssignmentAction.Clear or WorkspaceAssignmentAction.TuneAxis
-                or WorkspaceAssignmentAction.StartInput or WorkspaceAssignmentAction.StopInput or WorkspaceAssignmentAction.Fit, true);
+            SupportedWhen(action is WorkspaceAssignmentAction.Apply or WorkspaceAssignmentAction.Clear or WorkspaceAssignmentAction.TuneAxis
+                or WorkspaceAssignmentAction.StartInput or WorkspaceAssignmentAction.StopInput or WorkspaceAssignmentAction.Fit);
         protected override void RefreshNativeEditor() => refreshAvailability();
         protected override void ReportNativeResult(DraftResult result)
         {

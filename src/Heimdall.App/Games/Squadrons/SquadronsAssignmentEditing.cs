@@ -46,9 +46,7 @@ namespace Heimdall.App.Games.Squadrons
         {
             var pin = _assignmentsView.TargetDevice.SelectedItem is GameDeviceChoice target ? context.Session?.HardwarePin(target.Id) : null;
             var keys = context.ScanningInputs ? null : GameControllerInputs.VerifiedKeys(pin, context.ControllerInputs);
-            var oldRefreshing = context.Refreshing;
-            context.Refreshing = true;
-            try
+            context.WithRefreshing(() =>
             {
                 // One picker entry per physical control, just like a drawing callout.
                 var drawing = context.Drawings.FirstOrDefault(item => item.DeviceId == pin?.HardwareId)?.Diagram;
@@ -61,8 +59,7 @@ namespace Heimdall.App.Games.Squadrons
                 _assignmentsView.InputPicker.SelectedItem = _assignmentsView.InputPicker.Items.Cast<SquadronsInput>()
                     .FirstOrDefault(x => x.PhysicalKey == SquadronsInputCodec.PhysicalKey(context.Selection.InputKey ?? ""));
                 _assignmentsView.InputPicker.IsEnabled = _assignmentsView.TargetDevice.IsEnabled && keys is not null;
-            }
-            finally { context.Refreshing = oldRefreshing; }
+            });
             _assignmentsView.AssignmentHint.Text = _assignmentsView.BindingsGrid.SelectedItem is SquadronsWorkspaceRow { Editable: false } ||
                 context.AssignmentSource?.StartsWith("system.", StringComparison.Ordinal) == true
                 ? "This native system or combination record is read-only."
@@ -168,13 +165,11 @@ namespace Heimdall.App.Games.Squadrons
                 if (showRecords) _assignmentsView.CapturedAssignments.IsExpanded = true;
                 var preferred = matches.FirstOrDefault(x => x.Native.Concept ==
                     (_assignmentsView.CommandBrowser.CommandsList.SelectedItem as Heimdall.Domain.MultiSim.SimCommand)?.Metadata["squadrons.concept"]) ?? matches[0];
-                context.Refreshing = true;
-                try
+                context.WithRefreshing(() =>
                 {
                     _assignmentsView.BindingsGrid.SelectedItem = _assignmentsView.BindingsGrid.Items.Cast<SquadronsWorkspaceRow>()
                         .FirstOrDefault(row => row.RecordId == preferred.RecordId);
-                }
-                finally { context.Refreshing = false; }
+                });
                 browser().SelectRecord(preferred);
                 if (_assignmentsView.BindingsGrid.SelectedItem is not null) _assignmentsView.BindingsGrid.ScrollIntoView(_assignmentsView.BindingsGrid.SelectedItem);
             }
@@ -210,9 +205,7 @@ namespace Heimdall.App.Games.Squadrons
             context.FocusedConcept = null;
             context.InspectedControl = null;
             browser().SelectCommand(commandId);
-            context.Refreshing = true;
-            try { _assignmentsView.TargetDevice.SelectedItem = _assignmentsView.TargetDevice.Items.Cast<GameDeviceChoice>().FirstOrDefault(x => x.Id == slot); }
-            finally { context.Refreshing = false; }
+            context.WithRefreshing(() => _assignmentsView.TargetDevice.SelectedItem = _assignmentsView.TargetDevice.Items.Cast<GameDeviceChoice>().FirstOrDefault(x => x.Id == slot));
             refresh(false);
             // The native content refresh may have rebuilt the picker before the dropped input was selected.
             // Publish this explicit input choice after that refresh, without reloading another native baseline.
@@ -232,9 +225,6 @@ namespace Heimdall.App.Games.Squadrons
             var records = SquadronsDrawingProjection.ForControl(control, context.Rows, slot, context.DrawingSection);
             controllers().ReviewNativeChange(context.Session!.PreviewClearCapturedRecords(records.Select(row => row.RecordId).ToArray()));
         });
-
-        internal WorkspaceAssignmentActionState AssignmentAction(WorkspaceAssignmentAction action, bool ready, string reason = "") =>
-            ActionState(action, new(true, ready, reason));
 
         private WorkspaceAssignmentActionState ControlAction(HardwareGraphicControl control, WorkspaceAssignmentAction action)
         {
@@ -317,8 +307,8 @@ namespace Heimdall.App.Games.Squadrons
             ExecuteNative(action, command, input, alternative, review, apply);
 
         protected override WorkspaceAssignmentActionSupport ReadNativeSupport(WorkspaceAssignmentAction action) =>
-            new(action is WorkspaceAssignmentAction.Apply or WorkspaceAssignmentAction.Clear or WorkspaceAssignmentAction.TuneAxis
-                or WorkspaceAssignmentAction.ReverseAxis or WorkspaceAssignmentAction.Inspect, true);
+            SupportedWhen(action is WorkspaceAssignmentAction.Apply or WorkspaceAssignmentAction.Clear or WorkspaceAssignmentAction.TuneAxis
+                or WorkspaceAssignmentAction.ReverseAxis or WorkspaceAssignmentAction.Inspect);
         protected override void RefreshNativeEditor() => UpdateApplyAvailability();
         protected override void ReportNativeResult(DraftResult result) => AssignmentFeedback(result);
 

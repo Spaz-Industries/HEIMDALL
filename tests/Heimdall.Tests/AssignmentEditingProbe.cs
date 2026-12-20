@@ -18,7 +18,8 @@ namespace Heimdall.Tests
         public DraftResult? Feedback { get; private set; }
         #endregion END Public
         /// <inheritdoc/>
-        protected override WorkspaceAssignmentActionSupport ReadNativeSupport(WorkspaceAssignmentAction action) => new(Supported, Ready);
+        protected override WorkspaceAssignmentActionSupport ReadNativeSupport(WorkspaceAssignmentAction action) =>
+            Ready ? SupportedWhen(Supported) : new(Supported, false);
         /// <inheritdoc/>
         protected override void RefreshNativeEditor() => Refreshes++;
         /// <inheritdoc/>
