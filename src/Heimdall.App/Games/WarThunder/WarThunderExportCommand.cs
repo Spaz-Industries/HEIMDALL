@@ -11,13 +11,8 @@ namespace Heimdall.App.Games.WarThunder
 {
     /// <summary>Writes a separate source-preserving review copy; the source capture directory is protected from overwrite.</summary>
     internal sealed class WarThunderExportCommand(WarThunderWorkspaceContext context, IWorkspaceInputLifetime input, Action<string> status)
-        : GameProfileCommandBase<string, WarThunderExportPlan, ProfileCommandReceipt>(context, input)
+        : GameExportCommandBase<string, WarThunderExportPlan>(context, input)
     {
-        /// <inheritdoc/>
-        protected override WorkspaceOperationKind Kind => WorkspaceOperationKind.Export;
-        /// <inheritdoc/>
-        protected override WorkspaceAvailability ReadAvailability() =>
-            context.Session is null || context.Chrome.Pending ? new(false, "Save the profile before exporting.") : new(true, "");
         /// <inheritdoc/>
         protected override WarThunderExportPlan Prepare(string request)
         {
@@ -31,10 +26,6 @@ namespace Heimdall.App.Games.WarThunder
             var directory = GameReviewExport.Write(prepared.Parent, prepared.Plan.Files, prepared.SourceDirectory is { } source ? [source] : [], "war-thunder");
             return Task.FromResult(new ProfileCommandReceipt(ProfileCommandOutcome.Succeeded, "Review copy: " + directory, directory));
         }
-        /// <inheritdoc/>
-        protected override ProfileCommandEffects ReadEffects(ProfileCommandReceipt result) => ProfileCommandEffects.OutputWrite;
-        /// <inheritdoc/>
-        protected override bool IsSuccessful(ProfileCommandReceipt result) => result?.Succeeded == true;
         /// <inheritdoc/>
         protected override void Accept(ProfileCommandReceipt result, IWorkspaceOperationLease lease) => status(result.Message);
     }

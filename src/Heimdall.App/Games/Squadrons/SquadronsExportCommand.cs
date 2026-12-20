@@ -8,13 +8,10 @@ namespace Heimdall.App.Games.Squadrons
 {
     /// <summary>Writes a separate Squadrons review copy; active game settings folders and the import source are protected.</summary>
     internal sealed class SquadronsExportCommand(SquadronsWorkspaceContext context, IWorkspaceInputLifetime input, Action<string> status)
-        : GameProfileCommandBase<string, SquadronsExportPlan, ProfileCommandReceipt>(context, input)
+        : GameExportCommandBase<string, SquadronsExportPlan>(context, input)
     {
         /// <inheritdoc/>
-        protected override WorkspaceOperationKind Kind => WorkspaceOperationKind.Export;
-        /// <inheritdoc/>
-        protected override WorkspaceAvailability ReadAvailability() =>
-            context.Session is null || context.Chrome.Pending ? new(false, "Save the Squadrons profile before exporting.") : new(true, "");
+        protected override string SaveRequiredMessage => "Save the Squadrons profile before exporting.";
         /// <inheritdoc/>
         protected override SquadronsExportPlan Prepare(string request)
         {
@@ -36,10 +33,6 @@ namespace Heimdall.App.Games.Squadrons
             return Task.FromResult(new ProfileCommandReceipt(ProfileCommandOutcome.Succeeded,
                 "Review copy with preserved native names and records exported to " + directory + ". Close Squadrons and back up its settings before manually installing this copy.", directory));
         }
-        /// <inheritdoc/>
-        protected override ProfileCommandEffects ReadEffects(ProfileCommandReceipt result) => ProfileCommandEffects.OutputWrite;
-        /// <inheritdoc/>
-        protected override bool IsSuccessful(ProfileCommandReceipt result) => result?.Succeeded == true;
         /// <inheritdoc/>
         protected override void Accept(ProfileCommandReceipt result, IWorkspaceOperationLease lease) => status(result.Message);
     }

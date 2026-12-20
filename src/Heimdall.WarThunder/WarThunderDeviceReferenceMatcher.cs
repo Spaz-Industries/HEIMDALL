@@ -12,10 +12,8 @@ namespace Heimdall.WarThunder
         public bool Matches(PhysicalDeviceIdentity reference, DetectedDcsDevice observed)
         {
             ArgumentNullException.ThrowIfNull(reference); ArgumentNullException.ThrowIfNull(observed);
-            if (!observed.ProductGuid.ToString("D").EndsWith("504944564944", StringComparison.OrdinalIgnoreCase)) return false;
-            var bytes = observed.ProductGuid.ToByteArray();
-            return reference.VendorId != 0 && reference.ProductId != 0
-                && reference.VendorId == (bytes[0] | bytes[1] << 8) && reference.ProductId == (bytes[2] | bytes[3] << 8);
+            return DirectInputProductIdentity.TryGetVidPid(observed.ProductGuid, out var vendorId, out var productId)
+                && reference.VendorId == vendorId && reference.ProductId == productId;
         }
         #endregion END Public
     }

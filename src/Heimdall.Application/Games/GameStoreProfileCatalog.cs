@@ -32,6 +32,21 @@ namespace Heimdall.Application.Games
                 throw new InvalidOperationException(duplicateMessage);
         }
 
+        /// <summary>Allocates a unique display name by appending a numeric suffix when the base name already exists.</summary>
+        public static string UniqueImportName(IGameWorkspaceStore store, string baseName, string? backendId = null)
+        {
+            ArgumentNullException.ThrowIfNull(store);
+            ArgumentException.ThrowIfNullOrWhiteSpace(baseName);
+            var used = (backendId is null ? store.List() : ListEntries(store, backendId))
+                .Select(entry => entry.Name)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var candidate = baseName;
+            var suffix = 2;
+            while (used.Contains(candidate))
+                candidate = baseName + " " + suffix++;
+            return candidate;
+        }
+
         /// <summary>Builds the updated recent-selection record for a saved or unsaved simulator workspace.</summary>
         public static GameSelectionState WithRecentSelection(
             GameSelectionState current,
