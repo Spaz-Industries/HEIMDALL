@@ -243,19 +243,14 @@ namespace Heimdall.App.Games
                 : commands.Where(command => command.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
         }
 
-        private bool ConfirmLeave()
-        {
-            if (!HasWorkspaceChanges) return true;
-            var result = MessageBox.Show(this, "Save pending changes before leaving?", GameName, MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-            if (result == MessageBoxResult.Cancel) return false;
-            if (result == MessageBoxResult.Yes)
-            {
-                _operations.SaveAsync(CancellationToken.None).GetAwaiter().GetResult();
-                return !HasWorkspaceChanges;
-            }
-            _operations.DiscardAsync(CancellationToken.None).GetAwaiter().GetResult();
-            return true;
-        }
+        private bool ConfirmLeave() =>
+            ConfirmWorkspaceLeaveAsync(() =>
+                ThemeMessageBox.Show(this, $"Save changes to this {GameName} profile?", "Unsaved changes", MessageBoxButton.YesNoCancel, MessageBoxImage.Question) switch
+                {
+                    MessageBoxResult.Yes => GameWorkspaceLeaveDecision.Save,
+                    MessageBoxResult.No => GameWorkspaceLeaveDecision.Discard,
+                    _ => GameWorkspaceLeaveDecision.Cancel
+                }).GetAwaiter().GetResult();
         #endregion END private helpers
     }
 }
