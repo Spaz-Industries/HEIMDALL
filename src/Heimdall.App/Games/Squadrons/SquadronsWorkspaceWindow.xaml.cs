@@ -254,6 +254,16 @@ namespace Heimdall.App.Games.Squadrons
         private string DrawingSection => CommandContextFilter.SelectedItem as string ?? "All";
         private void ImportTemplatesClicked(object sender, RoutedEventArgs e) => _profiles.ImportTemplatesClicked(sender, e);
         private void ImportClicked(object sender, RoutedEventArgs e) => _profiles.ImportClicked(sender, e);
+        private void DeleteConfigurationClicked(object sender, RoutedEventArgs e) => Run(() =>
+        {
+            var name = _context.Session?.Name ?? "";
+            if (GameProfileOperationsUiBase.DeleteSavedProfile(_context, this, GameBackendId, GameName, _controllers.StopLiveInput, () =>
+            {
+                _profiles.ReloadChoices();
+                Refresh();
+            }))
+                StatusText.Text = $"Deleted configuration \"{name}\".";
+        });
         private void ExportClicked(object sender, RoutedEventArgs e) => _profiles.ExportClicked(sender, e);
         private void NewProfileClicked(object sender, RoutedEventArgs e) => _profiles.NewProfileClicked(sender, e);
         private void FilterChanged(object sender, SelectionChangedEventArgs e)
@@ -299,6 +309,7 @@ namespace Heimdall.App.Games.Squadrons
             _controllers.UpdateControllerAvailability();
             ExportButton.IsEnabled = !WorkspaceActionRunning && _context.Chrome.CanExport;
             ImportButton.IsEnabled = !WorkspaceActionRunning;
+            DeleteConfigurationButton.IsEnabled = !WorkspaceActionRunning && _context.Session is not null && _context.Revision is not null;
             ImportTemplatesButton.IsEnabled = !WorkspaceActionRunning && _context.Session?.AccessMessage.Length == 0;
             NewProfileButton.IsEnabled = !WorkspaceActionRunning && _context.Session?.AccessMessage.Length == 0 && !_context.ScanningInputs;
             ProfileName.IsEnabled = WorkspaceEditable && _context.Session is not null;

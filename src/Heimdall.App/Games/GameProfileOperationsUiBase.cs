@@ -18,6 +18,37 @@ namespace Heimdall.App.Games
         #region BEGIN Public
         /// <summary>Supplies an optional unattended configuration-name prompt for tests.</summary>
         internal Func<string, string, string?>? ConfigurationNamePicker { get; set; }
+
+        /// <summary>Confirms and deletes the currently open saved profile revision from the local store without touching exported game files.</summary>
+        internal static bool DeleteSavedProfile(
+            GameProfileAppWorkspaceContextBase context,
+            Window owner,
+            string backendId,
+            string gameName,
+            Action stopLiveInput,
+            Action afterDeleted)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            ArgumentNullException.ThrowIfNull(owner);
+            if (context.Session is not { } session || context.Revision is not { } revision) return false;
+            var confirmed = ThemeMessageBox.Show(
+                owner,
+                $"Delete HEIMDALL configuration \"{session.Name}\"? Pending edits will also be discarded. Exported {gameName} files remain in place.",
+                "Delete configuration",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning,
+                MessageBoxResult.No) == MessageBoxResult.Yes;
+            if (!confirmed) return false;
+            stopLiveInput();
+            context.Services.Store.Delete(session.Id, revision);
+            var recent = context.Services.Recent();
+            if (recent.BackendId == backendId && recent.WorkspaceId == session.Id)
+                context.Services.Remember(GameStoreProfileCatalog.WithRecentSelection(recent, backendId, null, ""));
+            context.Session = null;
+            context.Revision = null;
+            afterDeleted();
+            return true;
+        }
         #endregion END Public
 
         /// <summary>Gets the shared workspace context.</summary>

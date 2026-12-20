@@ -25,14 +25,18 @@ namespace Heimdall.App.Games
         private readonly Button _saveButton = new() { Content = "Save", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0) };
         private readonly Button _discardButton = new() { Content = "Discard", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0) };
         private readonly Button _exportButton = new() { Content = "Export…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0) };
-        private readonly Button _exportPngButton = new() { Content = "Export PNG…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 12, 0), IsEnabled = false };
+        private readonly Button _exportPngButton = new() { Content = "Export PNG…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false };
+        private readonly Button _deleteButton = new() { Content = "Delete…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 12, 0), IsEnabled = false, ToolTip = "Delete this saved HEIMDALL configuration. Exported simulator files remain in place." };
         private readonly TextBlock _profileBadge = new() { VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 12, 0) };
         private readonly TextBlock _pendingText = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
         private readonly TextBlock _statusText = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
         private readonly ListBox _devicesList = new() { DisplayMemberPath = "Label" };
         private readonly ComboBox _drawingPicker = new() { DisplayMemberPath = "Label", Margin = new Thickness(0, 4, 0, 0) };
-        private readonly ComboBox _contextFilter = new() { Width = 170, Margin = new Thickness(0, 0, 8, 0) };
-        private readonly TextBox _searchBox = new() { MinWidth = 180 };
+        private readonly ComboBox _contextFilter = new() { Width = 150, Margin = new Thickness(0, 0, 6, 0) };
+        private readonly ComboBox _typeFilter = new() { Width = 110, Margin = new Thickness(0, 0, 6, 0), ItemsSource = new[] { "All types", "Buttons", "Axes", "Chords" }, SelectedIndex = 0 };
+        private readonly TextBox _searchBox = new() { MinWidth = 140, Margin = new Thickness(0, 0, 6, 0), ToolTip = "Filter commands by name, bound input, or context." };
+        private readonly Button _clearFiltersButton = new() { Content = "Clear", Padding = new Thickness(10, 2, 10, 2) };
+        private readonly TextBlock _bindingsCountText = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
         private readonly DataGrid _bindingsGrid = BuildBindingsGrid();
         private readonly Image _diagramImage = new() { Stretch = Stretch.Uniform };
         private readonly TextBlock _diagramHint = new() { Text = "Select a controller and drawing to preview bindings.", VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16) };
@@ -139,6 +143,7 @@ namespace Heimdall.App.Games
             toolbar.Children.Add(_discardButton);
             toolbar.Children.Add(_exportButton);
             toolbar.Children.Add(_exportPngButton);
+            toolbar.Children.Add(_deleteButton);
             toolbar.Children.Add(_profileBadge);
             toolbar.Children.Add(_pendingText);
             header.Children.Add(toolbar);
@@ -168,13 +173,22 @@ namespace Heimdall.App.Games
 
             var middlePanel = new DockPanel();
             var filterRow = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            var filterLabel = new TextBlock { Text = "Filter:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+            DockPanel.SetDock(filterLabel, Dock.Left);
             DockPanel.SetDock(_contextFilter, Dock.Left);
+            DockPanel.SetDock(_typeFilter, Dock.Left);
+            DockPanel.SetDock(_clearFiltersButton, Dock.Right);
+            filterRow.Children.Add(filterLabel);
             filterRow.Children.Add(_contextFilter);
+            filterRow.Children.Add(_typeFilter);
+            filterRow.Children.Add(_clearFiltersButton);
             filterRow.Children.Add(_searchBox);
-            var bindingsHeader = new TextBlock { Text = "Bindings", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) };
-            DockPanel.SetDock(bindingsHeader, Dock.Top);
+            var bindingsHeaderRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+            bindingsHeaderRow.Children.Add(new TextBlock { Text = "Bindings", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+            bindingsHeaderRow.Children.Add(_bindingsCountText);
+            DockPanel.SetDock(bindingsHeaderRow, Dock.Top);
             DockPanel.SetDock(filterRow, Dock.Top);
-            middlePanel.Children.Add(bindingsHeader);
+            middlePanel.Children.Add(bindingsHeaderRow);
             middlePanel.Children.Add(filterRow);
             middlePanel.Children.Add(_bindingsGrid);
             Grid.SetColumn(middlePanel, 2);
@@ -218,9 +232,12 @@ namespace Heimdall.App.Games
             _devicesList.SelectionChanged += (_, _) => { if (!_context.Refreshing) { AutoSelectDrawing(); RefreshBindings(); RenderSelectedDiagram(); } };
             _drawingPicker.SelectionChanged += (_, _) => { if (!_context.Refreshing) RenderSelectedDiagram(); };
             _contextFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) { RefreshBindings(); RenderSelectedDiagram(); } };
+            _typeFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) RefreshBindings(); };
+            _clearFiltersButton.Click += (_, _) => ClearFiltersClicked();
             _importButton.Click += (_, _) => ImportClicked();
             _exportButton.Click += (_, _) => ExportClicked();
             _exportPngButton.Click += (_, _) => ExportPngClicked();
+            _deleteButton.Click += (_, _) => DeleteClicked();
             _searchBox.TextChanged += (_, _) => RefreshBindings();
         }
 
@@ -343,6 +360,7 @@ namespace Heimdall.App.Games
                 _contextFilter.SelectedItem = contexts.Contains(previousContext) ? previousContext : "All";
             });
             _exportButton.IsEnabled = _context.Session is not null && _context.Revision is not null && !HasWorkspaceChanges;
+            _deleteButton.IsEnabled = _context.Session is not null && _context.Revision is not null;
             AutoSelectDrawing();
             RefreshBindings();
             RenderSelectedDiagram();
@@ -372,15 +390,44 @@ namespace Heimdall.App.Games
                 .FirstOrDefault();
         }
 
+        private void ClearFiltersClicked()
+        {
+            _context.WithRefreshing(() =>
+            {
+                _contextFilter.SelectedItem = "All";
+                _typeFilter.SelectedIndex = 0;
+                _searchBox.Text = "";
+            });
+            RefreshBindings();
+            RenderSelectedDiagram();
+        }
+
+        private void DeleteClicked()
+        {
+            var name = _context.Session?.Name ?? "";
+            try
+            {
+                if (GameProfileOperationsUiBase.DeleteSavedProfile(_context, this, GameBackendId, GameName, () => { }, () =>
+                {
+                    ReloadProfiles(null);
+                    RefreshView();
+                }))
+                    _statusText.Text = $"Deleted configuration \"{name}\".";
+            }
+            catch (Exception error) { _statusText.Text = "Unable to delete configuration: " + error.Message; }
+        }
+
         private void RefreshBindings()
         {
             if (_context.Session is null || _devicesList.SelectedItem is not GenericGameDeviceItem item)
             {
                 _bindingsGrid.ItemsSource = Array.Empty<GenericGameBindingRow>();
+                _bindingsCountText.Text = "";
                 return;
             }
             var commands = _context.Backend.GetCatalog(_context.Session.Snapshot.Profile).Commands.ToDictionary(c => c.Id, StringComparer.Ordinal);
             var selectedContext = _contextFilter.SelectedItem as string ?? "All";
+            var selectedType = _typeFilter.SelectedItem as string ?? "All types";
             var query = _searchBox.Text.Trim();
             var rows = new List<GenericGameBindingRow>();
             foreach (var button in item.Device.Buttons)
@@ -398,15 +445,26 @@ namespace Heimdall.App.Games
                 var command = commands.GetValueOrDefault(axis.CommandId);
                 rows.Add(new(command?.Category ?? "", command?.DisplayName ?? axis.CommandId, axis.SourceAxis, "Axis"));
             }
-            _bindingsGrid.ItemsSource = rows
+            var filtered = rows
                 .Where(row => (selectedContext == "All" || row.Context == selectedContext)
+                    && MatchesTypeFilter(row, selectedType)
                     && (query.Length == 0 || row.Command.Contains(query, StringComparison.OrdinalIgnoreCase)
                         || row.Input.Contains(query, StringComparison.OrdinalIgnoreCase)
                         || row.Context.Contains(query, StringComparison.OrdinalIgnoreCase)))
                 .OrderBy(row => row.Context, StringComparer.Ordinal)
                 .ThenBy(row => row.Command, StringComparer.Ordinal)
                 .ToArray();
+            _bindingsGrid.ItemsSource = filtered;
+            _bindingsCountText.Text = $"({filtered.Length} of {rows.Count})";
         }
+
+        private static bool MatchesTypeFilter(GenericGameBindingRow row, string selectedType) => selectedType switch
+        {
+            "Buttons" => row.Mode is "Press" or "Hold",
+            "Axes" => row.Mode == "Axis",
+            "Chords" => row.Mode == "Chord",
+            _ => true
+        };
 
         private void RenderSelectedDiagram()
         {

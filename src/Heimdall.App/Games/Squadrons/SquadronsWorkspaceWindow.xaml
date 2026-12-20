@@ -20,6 +20,7 @@
    <StackPanel Margin="0,6,0,0">
     <WrapPanel><Button x:Name="ImportTemplatesButton" Style="{StaticResource ToolbarActionButton}" Content="Import templates…" Click="ImportTemplatesClicked" ToolTip="Recover cleared-command metadata from an original Squadrons capture without replacing this configuration’s bindings or controller links."/>
     <Button x:Name="ImportButton" Style="{StaticResource ToolbarActionButton}" Content="Add / Import…" Click="ImportClicked"/>
+    <Button x:Name="DeleteConfigurationButton" Style="{StaticResource ToolbarActionButton}" Content="Delete…" Click="DeleteConfigurationClicked" ToolTip="Delete this saved HEIMDALL configuration. Exported Squadrons files remain in place."/>
      <TextBlock Style="{StaticResource AppLabel}" Text="Profile name:" VerticalAlignment="Center" Margin="8,0"/>
      <TextBox x:Name="ProfileName" Style="{StaticResource AppTextBox}" Width="250" MaxLength="100" TextChanged="NameChanged" AutomationProperties.Name="Squadrons configuration name"/>
     </WrapPanel>
