@@ -5,7 +5,7 @@
  <games:GameWorkspaceShell x:Name="WorkspaceRoot" Margin="10">
   <WrapPanel Margin="0,0,0,6">
    <WrapPanel VerticalAlignment="Center">
-   <ComboBox x:Name="GamePicker" Style="{StaticResource AppComboBox}" Width="180" SelectionChanged="GameChanged" AutomationProperties.Name="Game selection"><ComboBoxItem Content="DCS World" Tag="dcs"/><ComboBoxItem Content="Elite Dangerous" Tag="elite-dangerous"/><ComboBoxItem Content="Star Wars: Squadrons" Tag="star-wars-squadrons"/><ComboBoxItem Content="War Thunder" Tag="war-thunder"/></ComboBox>
+   <ComboBox x:Name="GamePicker" Style="{StaticResource AppComboBox}" Width="180" SelectionChanged="GameChanged" AutomationProperties.Name="Game selection"/>
    <ComboBox x:Name="ProfilePicker" Style="{StaticResource AppComboBox}" Width="220" Margin="8,0" DisplayMemberPath="Name" SelectionChanged="ProfileChanged" AutomationProperties.Name="Squadrons saved profile"/>
    </WrapPanel>
    <WrapPanel VerticalAlignment="Center">

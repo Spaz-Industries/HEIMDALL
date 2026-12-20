@@ -418,7 +418,7 @@ namespace Heimdall.App.Smoke
             if (!window.IsVisible || Box<ComboBox>(window, "GamePicker").SelectedIndex != 1)
                 throw new InvalidOperationException("Cancel did not retain the ED game selector and draft.");
             choice = MessageBoxResult.Yes; Box<ComboBox>(window, "GamePicker").SelectedIndex = 0;
-            if (window.IsVisible || !window.DcsRequested || !services.Store.Load(id).Workspace.Profile.Devices.SelectMany(x => x.Buttons).Any(x => x.SourceButton == "Joy_23"))
+            if (window.IsVisible || window.RequestedGame != "dcs" || !services.Store.Load(id).Workspace.Profile.Devices.SelectMany(x => x.Buttons).Any(x => x.SourceButton == "Joy_23"))
                 throw new InvalidOperationException("Save-and-switch did not persist the ED draft before returning to DCS.");
         }
         private static T Box<T>(FrameworkElement window, string name) where T : FrameworkElement => (T)window.FindName(name);

@@ -98,7 +98,7 @@ namespace Heimdall.App
             _games = games;
             InitializeComponent();
             BindMainCommands();
-            _changingGame = true; LandingGamePicker.SelectedIndex = 0; _changingGame = false;
+            _changingGame = true; SimulatorPicker.Populate(LandingGamePicker, "dcs", applyEditionGating: true); _changingGame = false;
             GameSelection.GameRequested += (_, game) => SelectGame(game);
             GameSelection.ContinueRequested += (_, _) => ContinueGame();
             if (_games is not null) ShowGameSelection();
@@ -113,8 +113,6 @@ namespace Heimdall.App
             ThemeManager.Apply(_settings.Current.Theme.ToString());
             ThemePicker.SelectedIndex = (int)EditionAccess.Policy.EffectiveTheme(_settings.Current.Theme);
             ThemePicker.IsEnabled = EditionAccess.Policy.HasPremium;
-            ((ComboBoxItem)LandingGamePicker.Items[1]).IsEnabled = EditionAccess.Policy.AllowsSimulator("elite-dangerous");
-            ((ComboBoxItem)LandingGamePicker.Items[2]).IsEnabled = EditionAccess.Policy.AllowsSimulator("star-wars-squadrons");
             EditionStatus.Text = EditionAccess.Policy.Label;
             ThemeSaveStatus.Text = _settings.LastError ?? AppearanceManager.LastError ?? string.Empty;
             Loaded += async (_, _) =>
@@ -147,14 +145,14 @@ namespace Heimdall.App
         private void LandingGameChanged(object sender, SelectionChangedEventArgs e)
         {
             if (_changingGame) return;
-            if (SimulatorCatalog.Default.FindByPickerIndex(LandingGamePicker.SelectedIndex) is { BackendId: not "dcs" } sim)
-                OpenSimulator(sim.BackendId);
+            if (SimulatorPicker.SelectedBackendId(LandingGamePicker) is { } backendId && backendId != "dcs")
+                OpenSimulator(backendId);
         }
         private void SelectGame(string game)
         {
             if (_simulators.Find(game) is not null) { OpenSimulator(game); return; }
             GameSelection.Visibility = Visibility.Collapsed; DcsLandingPanel.Visibility = Visibility.Visible;
-            _changingGame = true; LandingGamePicker.SelectedIndex = 0; _changingGame = false;
+            _changingGame = true; SimulatorPicker.Select(LandingGamePicker, "dcs"); _changingGame = false;
             if (_games is not null)
             {
                 var recent = _games.Recent();
@@ -195,7 +193,7 @@ namespace Heimdall.App
             catch (Exception error) { ShowImportError($"Unable to open {registration.Descriptor.DisplayName} workspace: " + error.Message); }
             finally
             {
-                _changingGame = true; LandingGamePicker.SelectedIndex = 0; _changingGame = false;
+                _changingGame = true; SimulatorPicker.Select(LandingGamePicker, "dcs"); _changingGame = false;
                 SetModuleOperationBusy(false);
                 if (registration.OfferDcsHardwareSetupAfterClose && DcsLandingPanel.Visibility == Visibility.Visible) OfferHardwareSetup();
             }

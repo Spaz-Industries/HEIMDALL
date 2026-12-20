@@ -133,7 +133,7 @@ namespace Heimdall.App.Games.Squadrons
             }, id => id.StartsWith("squadrons.joystick.", StringComparison.Ordinal));
             StartInputButton.Click += _controllers.StartInputClicked;
             StopInputButton.Click += _controllers.StopInputClicked;
-            GamePicker.SelectedIndex = 2;
+            SimulatorPicker.Populate(GamePicker, "star-wars-squadrons");
             SectionPicker.ItemsSource = new[] { "All", "Flight", "Menus & General", "Hangar & Briefing Room", "Other" }; SectionPicker.SelectedIndex = 0;
             TypePicker.ItemsSource = new[] { "All inputs", "Supported physical inputs", "Axes", "Buttons and hats", "Preserved inputs" }; TypePicker.SelectedIndex = 0;
             CommandBrowser.Configure(
@@ -312,8 +312,8 @@ namespace Heimdall.App.Games.Squadrons
 
         private void GameChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (_context.Refreshing || GamePicker.SelectedItem is not ComboBoxItem { Tag: string game } || game == "star-wars-squadrons") return;
-            if (!ConfirmLeave()) { _context.Refreshing = true; GamePicker.SelectedIndex = 2; _context.Refreshing = false; return; }
+            if (_context.Refreshing || SimulatorPicker.SelectedBackendId(GamePicker) is not { } game || game == "star-wars-squadrons") return;
+            if (!ConfirmLeave()) { _context.Refreshing = true; SimulatorPicker.Select(GamePicker, "star-wars-squadrons"); _context.Refreshing = false; return; }
             RequestedGame = game; _allowClose = true; Close();
         }
 

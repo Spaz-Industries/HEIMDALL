@@ -92,12 +92,12 @@ namespace Heimdall.App.Games.WarThunder
                 var selected = Profiles.SelectedItem as GameWorkspaceEntry;
                 if (selected is not null) Run(() => { if (ConfirmLeave()) LoadWorkspace(selected.Id); else _profiles.RefreshEntries(); });
             };
-            GamePicker.SelectedIndex = 3;
+            SimulatorPicker.Populate(GamePicker, "war-thunder");
             GamePicker.SelectionChanged += (_, _) =>
             {
-                if (_context.Refreshing || GamePicker.SelectedIndex == 3) return;
-                if (ConfirmLeave()) { RequestedGame = (GamePicker.SelectedItem as ComboBoxItem)?.Tag as string; _allowClose = true; Close(); }
-                else { _context.Refreshing = true; GamePicker.SelectedIndex = 3; _context.Refreshing = false; }
+                if (_context.Refreshing || SimulatorPicker.SelectedBackendId(GamePicker) is not { } game || game == "war-thunder") return;
+                if (ConfirmLeave()) { RequestedGame = game; _allowClose = true; Close(); }
+                else { _context.Refreshing = true; SimulatorPicker.Select(GamePicker, "war-thunder"); _context.Refreshing = false; }
             };
             Loaded += async (_, _) =>
             {

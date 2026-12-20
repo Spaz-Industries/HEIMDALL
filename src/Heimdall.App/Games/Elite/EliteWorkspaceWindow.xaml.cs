@@ -139,7 +139,7 @@ namespace Heimdall.App.Games.Elite
             BindingsDirectoryText.Text = _profiles.BindingsDirectory;
             ExportToReviewFolder.IsChecked = exportPicker is not null;
             _assignmentsView.AssignmentStatusPicker.SelectedItem = EliteCommandBrowser.AssignmentStatuses.Single(x => x.Status == GameCommandAssignmentStatus.All);
-            GamePicker.SelectedIndex = 1; SectionPicker.SelectedIndex = 0; _assignmentsView.SlotPicker.SelectedIndex = 0; _assignmentsView.ModePicker.SelectedIndex = 0;
+            SimulatorPicker.Populate(GamePicker, "elite-dangerous"); SectionPicker.SelectedIndex = 0; _assignmentsView.SlotPicker.SelectedIndex = 0; _assignmentsView.ModePicker.SelectedIndex = 0;
             _assignmentsView.CommandCategoryPicker.ItemsSource = new[] { "All categories" }; _assignmentsView.CommandCategoryPicker.SelectedIndex = 0; _assignmentsView.CommandTypePicker.SelectedItem = EliteCommandBrowser.InputTypes.Single(x => x.Type is null);
             _referenceView.ReferenceLayoutPicker.SelectedIndex = 0; _referenceView.ReferencePaperPicker.SelectedIndex = 0; _referenceView.ReferenceOrientationPicker.SelectedIndex = 0;
             _devicesView.HardwarePicker.ItemsSource = hardware.Where(x => EditionAccess.Policy.AllowsHardware(x.DeviceId)).ToArray();
@@ -161,12 +161,6 @@ namespace Heimdall.App.Games.Elite
             _saving.Dispose(); _context.Dispose();
             GC.SuppressFinalize(this);
         }
-        /// <summary>Gets a guarded request to return to DCS.</summary>
-        public bool DcsRequested => RequestedGame == "dcs";
-        /// <summary>Gets a guarded request to open Squadrons.</summary>
-        public bool SquadronsRequested => RequestedGame == "star-wars-squadrons";
-        /// <summary>Gets a guarded request to open War Thunder.</summary>
-        public bool WarThunderRequested => RequestedGame == "war-thunder";
         internal GameProfileSession? Session => _session;
         internal WorkspaceAssignmentWorkflow AssignmentWorkflow => _assignmentsView.AssignmentWorkflow;
         internal GameAssignmentSelection AssignmentSelection => _assignmentsView.AssignmentSelection;
@@ -318,9 +312,9 @@ namespace Heimdall.App.Games.Elite
 
         private void GameChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (_refreshing || GamePicker.SelectedIndex is not 0 and not 2 and not 3) return;
-            if (!ConfirmLeave()) { _refreshing = true; GamePicker.SelectedIndex = 1; _refreshing = false; return; }
-            RequestedGame = SimulatorCatalog.Default.FindByPickerIndex(GamePicker.SelectedIndex)?.BackendId; _allowClose = true; Close();
+            if (_refreshing || SimulatorPicker.SelectedBackendId(GamePicker) is not { } game || game == "elite-dangerous") return;
+            if (!ConfirmLeave()) { _refreshing = true; SimulatorPicker.Select(GamePicker, "elite-dangerous"); _refreshing = false; return; }
+            RequestedGame = game; _allowClose = true; Close();
         }
 
         private void ProfileChanged(object sender, SelectionChangedEventArgs e)
