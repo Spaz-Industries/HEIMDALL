@@ -83,6 +83,28 @@ test('MFD has separate primary and shifted OSB fields plus eight rocker position
   assert.equal((xml.match(/id="label-mfd-rocker-/g) ?? []).length, 8);
   assert.equal((xml.match(/id="presentation-mfd-category-(?:top|right|bottom|left)"/g) ?? []).length, 4);
   assert.equal((xml.match(/id="(?:anchor|connector)-mfd-/g) ?? []).length, 0);
+
+  const rockerPos = (id, key) => {
+    const match = xml.match(new RegExp(`id="${id}"[^>]*inputKey="${key}"[\\s\\S]*?x="(\\d+)"\\s+y="(\\d+)"`));
+    assert.ok(match, `Missing ${id} (${key}) in tm-mfd.drawio`);
+    return { x: Number(match[1]), y: Number(match[2]) };
+  };
+  for (const [id, key] of [['label-mfd-rocker-gain', 'JOY_BTN27'], ['label-mfd-rocker-lvl', 'JOY_BTN28']]) {
+    const pos = rockerPos(id, key);
+    assert.ok(pos.x < 200 && pos.y < 200, `${id} (${key}) must be top-left, got (${pos.x}, ${pos.y})`);
+  }
+  for (const [id, key] of [['label-mfd-rocker-sym', 'JOY_BTN21'], ['label-mfd-rocker-int', 'JOY_BTN22']]) {
+    const pos = rockerPos(id, key);
+    assert.ok(pos.x > 700 && pos.y < 200, `${id} (${key}) must be top-right, got (${pos.x}, ${pos.y})`);
+  }
+  for (const [id, key] of [['label-mfd-rocker-brt-up', 'JOY_BTN25'], ['label-mfd-rocker-brt-down', 'JOY_BTN26']]) {
+    const pos = rockerPos(id, key);
+    assert.ok(pos.x < 200 && pos.y > 350, `${id} (${key}) must be bottom-left, got (${pos.x}, ${pos.y})`);
+  }
+  for (const [id, key] of [['label-mfd-rocker-con-up', 'JOY_BTN23'], ['label-mfd-rocker-con-down', 'JOY_BTN24']]) {
+    const pos = rockerPos(id, key);
+    assert.ok(pos.x > 700 && pos.y > 350, `${id} (${key}) must be bottom-right, got (${pos.x}, ${pos.y})`);
+  }
 });
 
 test('MFD definition masks the legacy artwork captions', () => {
