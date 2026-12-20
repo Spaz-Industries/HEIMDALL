@@ -145,6 +145,7 @@ namespace Heimdall.Tests
             Assert.Single(backToBundled.Assignments);
         }
 
+        /// <summary>Verifies that stale bundled SVGs are not reported as already active so Apply drawing stays enabled.</summary>
         [Fact]
         public void IsAlreadyActive_ReturnsFalse_WhenBundledSvgWasUpdated()
         {
@@ -164,6 +165,7 @@ namespace Heimdall.Tests
             Assert.True(ControllerDrawingCatalog.IsAlreadyActive(bundledOption, updatedBundled.Diagram, "tm-mfd"));
         }
 
+        /// <summary>Verifies that bundled drawing upgrades refresh bundled diagrams while preserving custom and generic layouts.</summary>
         [Fact]
         public void BundledDrawingUpgrade_RefreshesBundledAndBundledArtworkDiagrams_WhilePreservingCustomAndGeneric()
         {
