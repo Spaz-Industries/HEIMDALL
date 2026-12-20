@@ -352,8 +352,8 @@ namespace Heimdall.App.Smoke
             VerifyDcsSelectorLayout(gameWindow);
             if (!Box<WrapPanel>(gameWindow, "GameWorkspaceSelectors").IsVisible)
                 throw new InvalidOperationException("The production DCS game/profile selectors are unavailable.");
-            if (((ComboBox)gameWindow.FindName("WorkspaceGamePicker")).Items.Count != 4)
-                throw new InvalidOperationException("DCS must offer all four game choices.");
+            if (((ComboBox)gameWindow.FindName("WorkspaceGamePicker")).Items.Count != SimulatorCatalog.Default.All.Count)
+                throw new InvalidOperationException($"DCS must offer all {SimulatorCatalog.Default.All.Count} registered game choices.");
             var squadronsWindow = new DcsModuleWorkspaceWindow(new DcsModuleWorkspaceViewModel(preview), persistLayout: false,
                 allowGameSwitch: true, moduleChoices: [choice]);
             squadronsWindow.Show(); ThemeControlSmoke.Pump(squadronsWindow);
