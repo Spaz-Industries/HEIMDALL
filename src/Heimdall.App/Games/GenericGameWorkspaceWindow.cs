@@ -62,7 +62,11 @@ namespace Heimdall.App.Games
         private readonly ComboBox _modePicker = new() { Width = 78, Margin = new Thickness(0, 0, 6, 0), ItemsSource = new[] { "Press", "Hold" }, SelectedIndex = 0, ToolTip = "Button trigger mode." };
         private readonly Button _assignButton = new() { Content = "Assign", Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false };
         private readonly Button _clearBindingButton = new() { Content = "Clear", Padding = new Thickness(12, 3, 12, 3), IsEnabled = false, ToolTip = "Clear the selected binding." };
-        private readonly TextBlock _liveActivityBar = new() { TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 0), Visibility = Visibility.Collapsed };
+        private readonly RadioButton _assignModeRadio = new() { Content = "Assign", IsChecked = true, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+        private readonly RadioButton _testModeRadio = new() { Content = "Test inputs", Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+        private readonly StackPanel _testActionBar = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6), Visibility = Visibility.Collapsed };
+        private readonly DockPanel _commandsPane = new();
+        private readonly InputTestEventsPanel _eventsPanel = new() { Visibility = Visibility.Collapsed };
         private const string GenericCommandDragFormat = "heimdall.generic.command";
         private readonly Button _fitDiagramButton = new() { Content = "Fit", Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Fit the controller drawing to the viewport." };
         private readonly GameDrawingView _drawingView = new();
@@ -273,12 +277,26 @@ namespace Heimdall.App.Games
 
         private UserControl BuildAssignmentsView()
         {
+            var outer = new DockPanel();
+            var modeRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+            var modeHint = new TextBlock { Text = "Select a controller, then a command and input.", VerticalAlignment = VerticalAlignment.Center };
+            ApplyStyle(modeHint, "Hint");
+            modeRow.Children.Add(_assignModeRadio);
+            modeRow.Children.Add(_testModeRadio);
+            modeRow.Children.Add(modeHint);
+            DockPanel.SetDock(modeRow, Dock.Top);
+
+            _startTestButton.Margin = new Thickness(0, 0, 6, 0);
+            _stopTestButton.Margin = new Thickness(0);
+            _testActionBar.Children.Add(_startTestButton);
+            _testActionBar.Children.Add(_stopTestButton);
+            DockPanel.SetDock(_testActionBar, Dock.Top);
+
             var split = new Grid();
             split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.15, GridUnitType.Star), MinWidth = 420 });
             split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
             split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.05, GridUnitType.Star), MinWidth = 360 });
 
-            var leftPanel = new DockPanel();
             var bindingsHeaderRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
             bindingsHeaderRow.Children.Add(new TextBlock { Text = "Commands & Bindings", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
             bindingsHeaderRow.Children.Add(_bindingsCountText);
@@ -304,8 +322,8 @@ namespace Heimdall.App.Games
 
             DockPanel.SetDock(bindingsHeaderRow, Dock.Top);
             DockPanel.SetDock(filterBlock, Dock.Top);
-            leftPanel.Children.Add(bindingsHeaderRow);
-            leftPanel.Children.Add(filterBlock);
+            _commandsPane.Children.Add(bindingsHeaderRow);
+            _commandsPane.Children.Add(filterBlock);
             if (_context.Backend is IGenericBindingEditor editor)
             {
                 _slotPicker.ItemsSource = editor.AvailableSlots;
@@ -334,11 +352,15 @@ namespace Heimdall.App.Games
                 editorPanel.Children.Add(editorRow1);
                 editorPanel.Children.Add(editorRow2);
                 DockPanel.SetDock(editorPanel, Dock.Bottom);
-                leftPanel.Children.Add(editorPanel);
+                _commandsPane.Children.Add(editorPanel);
             }
-            leftPanel.Children.Add(_bindingsGrid);
-            Grid.SetColumn(leftPanel, 0);
-            split.Children.Add(leftPanel);
+            _commandsPane.Children.Add(_bindingsGrid);
+
+            var leftHost = new Grid();
+            leftHost.Children.Add(_commandsPane);
+            leftHost.Children.Add(_eventsPanel);
+            Grid.SetColumn(leftHost, 0);
+            split.Children.Add(leftHost);
 
             var splitter = new GridSplitter { Width = 6, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Stretch, Background = Brushes.Transparent, ResizeBehavior = GridResizeBehavior.PreviousAndNext };
             Grid.SetColumn(splitter, 1);
@@ -346,22 +368,20 @@ namespace Heimdall.App.Games
 
             var rightPanel = new DockPanel();
             var diagramHeaderRow = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-            var diagramControls = new StackPanel { Orientation = Orientation.Horizontal };
-            diagramControls.Children.Add(_fitDiagramButton);
-            diagramControls.Children.Add(_startTestButton);
-            diagramControls.Children.Add(_stopTestButton);
-            DockPanel.SetDock(diagramControls, Dock.Right);
-            diagramHeaderRow.Children.Add(diagramControls);
+            DockPanel.SetDock(_fitDiagramButton, Dock.Right);
+            diagramHeaderRow.Children.Add(_fitDiagramButton);
             diagramHeaderRow.Children.Add(new TextBlock { Text = "Interactive diagram", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
             DockPanel.SetDock(diagramHeaderRow, Dock.Top);
-            DockPanel.SetDock(_liveActivityBar, Dock.Bottom);
             _drawingView.Hint.Text = "Select a controller and drawing on the Controllers tab to inspect, drag-and-drop, or test inputs.";
             rightPanel.Children.Add(diagramHeaderRow);
-            rightPanel.Children.Add(_liveActivityBar);
             rightPanel.Children.Add(_drawingView);
             Grid.SetColumn(rightPanel, 2);
             split.Children.Add(rightPanel);
-            return new UserControl { Content = split };
+
+            outer.Children.Add(modeRow);
+            outer.Children.Add(_testActionBar);
+            outer.Children.Add(split);
+            return new UserControl { Content = outer };
         }
 
         private void WireControls()
@@ -393,6 +413,8 @@ namespace Heimdall.App.Games
             _rescanPhysicalButton.Click += (_, _) => RescanPhysicalDevices();
             _startTestButton.Click += (_, _) => StartInputTestClicked();
             _stopTestButton.Click += (_, _) => _inputFeedback.Stop();
+            _assignModeRadio.Checked += (_, _) => SetTestMode(false);
+            _testModeRadio.Checked += (_, _) => SetTestMode(true);
             _contextFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) { RefreshBindings(); RenderSelectedDiagram(); } };
             _typeFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) RefreshBindings(); };
             _statusFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) RefreshBindings(); };
@@ -668,7 +690,6 @@ namespace Heimdall.App.Games
             ApplyStyle(_editorSelectedLabel, "AppLabel");
             ApplyStyle(_physicalStatusText, "AppLabel");
             ApplyStyle(_deviceDetailsText, "AppLabel");
-            ApplyStyle(_liveActivityBar, "Hint");
             ApplyStyle(_devicesList, "WorkspaceControllerList");
         }
 
@@ -735,22 +756,18 @@ namespace Heimdall.App.Games
             catch (Exception error) { _statusText.Text = "Unable to start input test: " + error.Message; }
         }
 
+        private void SetTestMode(bool testing)
+        {
+            _commandsPane.Visibility = testing ? Visibility.Collapsed : Visibility.Visible;
+            _eventsPanel.Visibility = testing ? Visibility.Visible : Visibility.Collapsed;
+            _testActionBar.Visibility = testing ? Visibility.Visible : Visibility.Collapsed;
+            if (!testing) _inputFeedback.Stop();
+        }
+
         private void UpdateInputActivity(string text)
         {
-            var hasDrawing = _drawingPicker.SelectedItem is WorkspaceHardware;
-            if (hasDrawing)
-            {
-                _drawingView.Activity.Visibility = Visibility.Collapsed;
-                var summary = string.Join(" · ", text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Take(4));
-                _liveActivityBar.Text = summary;
-                _liveActivityBar.Visibility = string.IsNullOrWhiteSpace(summary) ? Visibility.Collapsed : Visibility.Visible;
-            }
-            else
-            {
-                _liveActivityBar.Visibility = Visibility.Collapsed;
-                _drawingView.Activity.Text = text;
-                _drawingView.Activity.Visibility = string.IsNullOrWhiteSpace(text) ? Visibility.Collapsed : Visibility.Visible;
-            }
+            _drawingView.Activity.Visibility = Visibility.Collapsed;
+            _eventsPanel.UpdateSample(text);
         }
 
         private void UpdateInputTestButtons()

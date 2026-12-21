@@ -140,6 +140,8 @@ namespace Heimdall.App.Games.Squadrons
             }, id => id.StartsWith("squadrons.joystick.", StringComparison.Ordinal));
             StartInputButton.Click += _controllers.StartInputClicked;
             StopInputButton.Click += _controllers.StopInputClicked;
+            _assignmentsView.EnableInputTestMode(_controllers.StopLiveInput);
+            InputActivity.TextChanged += (_, _) => _assignmentsView.UpdateInputTestEvents(InputActivity.Text);
             InitializeSimulatorPicker(GamePicker);
             SectionPicker.ItemsSource = new[] { "All", "Flight", "Menus & General", "Hangar & Briefing Room", "Other" }; SectionPicker.SelectedIndex = 0;
             TypePicker.ItemsSource = new[] { "All inputs", "Supported physical inputs", "Axes", "Buttons and hats", "Preserved inputs" }; TypePicker.SelectedIndex = 0;

@@ -108,6 +108,8 @@ namespace Heimdall.App.Games.Elite
             _devicesView.NoDrawingButton.Click += _controllers.NoDrawingClicked;
             _assignmentsView.StartInputButton.Click += _controllers.StartInputClicked;
             _assignmentsView.StopInputButton.Click += _controllers.StopInputClicked;
+            _assignmentsView.EnableInputTestMode(StopLiveInput);
+            _assignmentsView.InputActivity.TextChanged += (_, _) => _assignmentsView.UpdateInputTestEvents(_assignmentsView.InputActivity.Text);
             _assignmentsView.ExportSheetButton.Click += _references.ExportSheetClicked;
             _assignmentsView.FitDiagramButton.Click += _drawing.FitDiagramClicked;
             _assignmentsView.AssignmentsGrid.SelectionChanged += _browser.AssignmentSelected;
