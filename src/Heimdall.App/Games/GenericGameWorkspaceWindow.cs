@@ -291,7 +291,7 @@ namespace Heimdall.App.Games
             try
             {
                 var fileName = Path.GetFileName(dialog.FileName);
-                var profile = _context.Backend.Import(_module.DefaultContextId, new Dictionary<string, string> { [fileName] = File.ReadAllText(dialog.FileName) });
+                var profile = _context.Backend.Import(_module.DefaultContextId, new Dictionary<string, string> { [fileName] = ReadSharedText(dialog.FileName) });
                 var name = GameStoreProfileCatalog.UniqueImportName(_context.Services.Store, profile.Name, GameBackendId);
                 var workspace = new GameWorkspace(1, Guid.NewGuid(), name, profile, new());
                 InstallSession(workspace, null);
@@ -316,22 +316,29 @@ namespace Heimdall.App.Games
                 GameWorkspace? firstWorkspace = null;
                 string? firstRevision = null;
                 var imported = 0;
+                var skipped = 0;
                 foreach (var file in files)
                 {
-                    var profile = _context.Backend.Import(_module.DefaultContextId, new Dictionary<string, string> { [Path.GetFileName(file)] = File.ReadAllText(file) });
-                    var name = GameStoreProfileCatalog.UniqueImportName(_context.Services.Store, profile.Name, GameBackendId);
-                    var workspace = new GameWorkspace(1, Guid.NewGuid(), name, profile, new());
-                    var revision = _context.Services.Store.Save(workspace, null);
-                    firstWorkspace ??= workspace;
-                    firstRevision ??= revision;
-                    imported++;
+                    try
+                    {
+                        var profile = _context.Backend.Import(_module.DefaultContextId, new Dictionary<string, string> { [Path.GetFileName(file)] = ReadSharedText(file) });
+                        var name = GameStoreProfileCatalog.UniqueImportName(_context.Services.Store, profile.Name, GameBackendId);
+                        var workspace = new GameWorkspace(1, Guid.NewGuid(), name, profile, new());
+                        var revision = _context.Services.Store.Save(workspace, null);
+                        firstWorkspace ??= workspace;
+                        firstRevision ??= revision;
+                        imported++;
+                    }
+                    catch (Exception) { skipped++; }
                 }
                 if (firstWorkspace is not null)
                 {
                     InstallSession(firstWorkspace, firstRevision);
                     RememberSavedWorkspace(firstWorkspace);
                 }
-                _statusText.Text = $"Imported and saved {imported} {GameName} profile(s) from {dialog.FolderName}.";
+                _statusText.Text = skipped == 0
+                    ? $"Imported and saved {imported} {GameName} profile(s) from {dialog.FolderName}."
+                    : $"Imported and saved {imported} {GameName} profile(s) from {dialog.FolderName} ({skipped} skipped).";
             }
             catch (Exception error) { _statusText.Text = "Folder import failed: " + error.Message; }
         }
@@ -756,6 +763,13 @@ namespace Heimdall.App.Games
                     MessageBoxResult.No => GameWorkspaceLeaveDecision.Discard,
                     _ => GameWorkspaceLeaveDecision.Cancel
                 }).GetAwaiter().GetResult();
+
+        private static string ReadSharedText(string path)
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
+        }
         #endregion END private helpers
     }
 }

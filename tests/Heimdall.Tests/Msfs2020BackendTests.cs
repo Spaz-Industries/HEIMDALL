@@ -148,7 +148,7 @@ namespace Heimdall.Tests
             Assert.Throws<InvalidDataException>(() => backend.Import("aircraft", new Dictionary<string, string>()));
             Assert.Throws<InvalidDataException>(() => new Msfs2020NativeDocument("<not-closed"));
             Assert.Throws<InvalidDataException>(() => new Msfs2020NativeDocument("<FriendlyName>A</FriendlyName><Device DeviceName=\"D\" GUID=\"{1}\" />"));
-            Assert.Throws<InvalidDataException>(() => new Msfs2020NativeDocument("<Version Num=\"1\"/><Device DeviceName=\"D\" GUID=\"{1}\" />"));
+            Assert.Equal("D", new Msfs2020NativeDocument("<Version Num=\"1\"/><Device DeviceName=\"D\" GUID=\"{1}\" />").FriendlyName);
             Assert.Throws<InvalidDataException>(() => new Msfs2020NativeDocument("<Version Num=\"1\"/><FriendlyName>A</FriendlyName>"));
             Assert.Throws<InvalidDataException>(() => new Msfs2020NativeDocument("<Version Num=\"1\"/><FriendlyName>A</FriendlyName><Device GUID=\"{1}\" />"));
             Assert.Throws<InvalidDataException>(() => new Msfs2020NativeDocument("<Version Num=\"1\"/><FriendlyName>A</FriendlyName><Device DeviceName=\"D\" GUID=\"{1}\"><Context ContextName=\"C\"><Action ActionName=\"A\"><Primary><KEY>bad</KEY></Primary></Action></Context></Device>"));

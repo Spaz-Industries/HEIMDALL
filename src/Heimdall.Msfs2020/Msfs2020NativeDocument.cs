@@ -19,14 +19,13 @@ namespace Heimdall.Msfs2020
             var elements = _nodes.OfType<XElement>().ToArray();
             var version = elements.FirstOrDefault(e => e.Name.LocalName == "Version")
                 ?? throw new InvalidDataException("MSFS 2020 profile is missing <Version>.");
-            var friendlyName = elements.FirstOrDefault(e => e.Name.LocalName == "FriendlyName")
-                ?? throw new InvalidDataException("MSFS 2020 profile is missing <FriendlyName>.");
+            var friendlyName = elements.FirstOrDefault(e => e.Name.LocalName == "FriendlyName");
             _device = elements.FirstOrDefault(e => e.Name.LocalName == "Device")
                 ?? throw new InvalidDataException("MSFS 2020 profile is missing <Device>.");
 
             Version = (string?)version.Attribute("Num") ?? "";
-            FriendlyName = friendlyName.Value.Trim();
             DeviceName = RequiredAttribute(_device, "DeviceName");
+            FriendlyName = string.IsNullOrWhiteSpace(friendlyName?.Value) ? DeviceName : friendlyName.Value.Trim();
             DeviceGuid = RequiredAttribute(_device, "GUID");
             ProductId = (string?)_device.Attribute("ProductID") ?? "";
             CompositeId = (string?)_device.Attribute("CompositeID") ?? "";

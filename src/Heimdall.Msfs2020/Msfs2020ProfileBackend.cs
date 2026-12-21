@@ -94,22 +94,23 @@ namespace Heimdall.Msfs2020
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(folderPath);
             if (!Directory.Exists(folderPath)) return [];
+            var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
             var discovered = new List<string>();
-            foreach (var file in Directory.EnumerateFiles(folderPath, "*", SearchOption.AllDirectories))
+            foreach (var file in Directory.EnumerateFiles(folderPath, "*", options))
             {
-                var info = new FileInfo(file);
-                if (info.Length is 0 or > MaxImportFileBytes) continue;
                 try
                 {
-                    var text = File.ReadAllText(file);
-                    if (!text.Contains("<Device", StringComparison.Ordinal) || !text.Contains("<FriendlyName", StringComparison.Ordinal))
+                    var info = new FileInfo(file);
+                    if (info.Length is 0 or > MaxImportFileBytes) continue;
+                    var text = ReadSharedText(file);
+                    if (!text.Contains("<Device", StringComparison.Ordinal) || !text.Contains("<Version", StringComparison.Ordinal))
                         continue;
                     _ = new Msfs2020NativeDocument(text);
                     discovered.Add(file);
                 }
                 catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
                 {
-                    // Skip non-profile or unreadable container files inside wgs folders.
+                    // Skip non-profile, locked, or unreadable container files inside wgs folders.
                 }
             }
             return discovered;
@@ -266,6 +267,13 @@ namespace Heimdall.Msfs2020
 
         private static string FormatNumber(double value) =>
             value.ToString("0.##", CultureInfo.InvariantCulture);
+
+        private static string ReadSharedText(string path)
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
+        }
         #endregion END private helpers
     }
 }
