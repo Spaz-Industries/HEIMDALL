@@ -244,6 +244,61 @@ namespace Heimdall.Tests
             Assert.Throws<ArgumentException>(() => editor.CreateRebindEdit(apMasterId, "Primary", ["UNKNOWN_KEY"], BindingMode.Press));
             Assert.Throws<ArgumentException>(() => editor.CreateClearEdit("bad", "Primary"));
         }
+
+        /// <summary>Axis curve editing preserves MSFS AxisSensitivy spelling and bindings, and wgs folder discovery finds extensionless XML profiles.</summary>
+        [Fact]
+        public void Axis_tuning_editor_and_wgs_folder_discovery_work_end_to_end()
+        {
+            var xml = File.ReadAllText(FixturePath());
+            var backend = new Msfs2020ProfileBackend();
+            var profile = backend.Import("aircraft", new Dictionary<string, string> { ["warthog.xml"] = xml });
+            var workspace = new GameWorkspace(1, Guid.NewGuid(), profile.Name, profile, new());
+            using var issuer = new OwnerLicenseTestIssuer();
+            var session = new GameProfileSession(backend, workspace, issuer.Policy, [], () => []);
+
+            var initialCurves = backend.ReadAxisTuning(session.Snapshot.Profile);
+            Assert.Equal(2, initialCurves.Count);
+            Assert.Equal(-50, initialCurves[0].Sensitivity);
+            Assert.Equal(2, initialCurves[0].DeadZone);
+
+            // Update existing X axis and add a new Z axis through GameProfileSession
+            session.ApplyNativeEdit(backend.CreateAxisTuningEdit(new GenericAxisTuning("X", -25, -30, 0, 5, 1, 80)));
+            session.ApplyNativeEdit(backend.CreateAxisTuningEdit(new GenericAxisTuning("Z", 10, 10, 0, 3, 0, -1)));
+            Assert.True(session.HasChanges);
+
+            var updatedCurves = backend.ReadAxisTuning(session.Snapshot.Profile);
+            Assert.Equal(3, updatedCurves.Count);
+            var updatedX = Assert.Single(updatedCurves, a => a.AxisName == "X");
+            Assert.Equal(-25, updatedX.Sensitivity);
+            Assert.Equal(-30, updatedX.SensitivityMinus);
+            Assert.Equal(5, updatedX.DeadZone);
+            Assert.Equal(80, updatedX.ResponseRate);
+
+            var exportedXml = backend.Export(session.Snapshot.Profile).Files["warthog.xml"];
+            Assert.Contains("AxisSensitivy=\"-25\"", exportedXml, StringComparison.Ordinal);
+            Assert.Contains("AxisName=\"Z\"", exportedXml, StringComparison.Ordinal);
+            Assert.Contains("KEY_FLAPS_INCR", exportedXml, StringComparison.Ordinal);
+
+            // Discover profiles inside a nested Microsoft Store wgs-style directory
+            var tempRoot = Path.Combine(Path.GetTempPath(), "heimdall-msfs-wgs-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var nested = Path.Combine(tempRoot, "000901F4", "AABBCC");
+                Directory.CreateDirectory(nested);
+                var profileFile = Path.Combine(nested, "95DEA1ED156A498B819771FB5E619855");
+                File.WriteAllText(profileFile, xml);
+                File.WriteAllText(Path.Combine(nested, "container.12"), "not xml");
+                File.WriteAllText(Path.Combine(tempRoot, "broken.xml"), "<Device><FriendlyName>bad");
+
+                var discovered = backend.DiscoverProfileFiles(tempRoot);
+                Assert.Equal([profileFile], discovered);
+                Assert.Empty(backend.DiscoverProfileFiles(Path.Combine(tempRoot, "missing")));
+            }
+            finally
+            {
+                if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+            }
+        }
         #endregion END Public
 
         #region BEGIN private helpers

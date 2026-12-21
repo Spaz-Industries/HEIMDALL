@@ -8,9 +8,10 @@ using Heimdall.Domain.MultiSim;
 namespace Heimdall.Msfs2020
 {
     /// <summary>Native Microsoft Flight Simulator 2020 profile backend preserving XML fragments losslessly.</summary>
-    public sealed class Msfs2020ProfileBackend : SimProfileBackendBase, IGenericBindingEditor
+    public sealed class Msfs2020ProfileBackend : SimProfileBackendBase, IGenericBindingEditor, IGenericAxisTuningEditor, IGenericFolderImporter
     {
         private const string EvidenceKey = "msfs.v1";
+        private const long MaxImportFileBytes = 4 * 1024 * 1024;
         private static readonly string[] Slots = ["Primary", "Secondary"];
 
         #region BEGIN Public
@@ -83,6 +84,71 @@ namespace Heimdall.Msfs2020
             if (!Msfs2020CommandCatalog.TryParseCommandId(commandId, out var contextName, out var actionName))
                 throw new ArgumentException("Invalid MSFS 2020 command identifier: " + commandId, nameof(commandId));
             return new Msfs2020NativeEdit(this, contextName, actionName, slot);
+        }
+
+        /// <inheritdoc/>
+        public string FolderImportDialogTitle => "Choose MSFS 2020 profiles or wgs folder";
+
+        /// <inheritdoc/>
+        public IReadOnlyList<string> DiscoverProfileFiles(string folderPath)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(folderPath);
+            if (!Directory.Exists(folderPath)) return [];
+            var discovered = new List<string>();
+            foreach (var file in Directory.EnumerateFiles(folderPath, "*", SearchOption.AllDirectories))
+            {
+                var info = new FileInfo(file);
+                if (info.Length is 0 or > MaxImportFileBytes) continue;
+                try
+                {
+                    var text = File.ReadAllText(file);
+                    if (!text.Contains("<Device", StringComparison.Ordinal) || !text.Contains("<FriendlyName", StringComparison.Ordinal))
+                        continue;
+                    _ = new Msfs2020NativeDocument(text);
+                    discovered.Add(file);
+                }
+                catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
+                {
+                    // Skip non-profile or unreadable container files inside wgs folders.
+                }
+            }
+            return discovered;
+        }
+
+        /// <inheritdoc/>
+        public IReadOnlyList<GenericAxisTuning> ReadAxisTuning(ProfileDocument profile) =>
+            new Msfs2020NativeDocument(ReadEvidence(profile).Xml).Axes
+                .Select(a => new GenericAxisTuning(
+                    a.AxisName,
+                    ParseDouble(a.Sensitivity),
+                    ParseDouble(a.SensitivityMinus),
+                    ParseDouble(a.Neutral),
+                    ParseDouble(a.DeadZone),
+                    ParseDouble(a.OutDeadZone),
+                    ParseDouble(a.ResponseRate, -1)))
+                .ToArray();
+
+        /// <inheritdoc/>
+        public ISimNativeEdit CreateAxisTuningEdit(GenericAxisTuning tuning)
+        {
+            ArgumentNullException.ThrowIfNull(tuning);
+            var native = new Msfs2020AxisTuning(
+                tuning.AxisName.Trim(),
+                FormatNumber(tuning.Sensitivity),
+                FormatNumber(tuning.SensitivityMinus),
+                FormatNumber(tuning.Neutral),
+                FormatNumber(tuning.DeadZone),
+                FormatNumber(tuning.OutDeadZone),
+                FormatNumber(tuning.ResponseRate));
+            return new Msfs2020AxisTuningEdit(this, native);
+        }
+
+        /// <summary>Updates or adds one MSFS 2020 axis tuning curve while preserving all bindings and unrelated XML nodes.</summary>
+        public ProfileDocument SetAxisTuning(ProfileDocument profile, Msfs2020AxisTuning tuning)
+        {
+            var evidence = ReadEvidence(profile);
+            var updatedXml = new Msfs2020NativeDocument(evidence.Xml).SetAxisTuning(tuning);
+            return Project(evidence with { Xml = updatedXml }, new(updatedXml));
         }
 
         /// <summary>Rebinds one MSFS 2020 action slot and re-projects the portable profile while preserving all other XML nodes.</summary>
@@ -195,6 +261,11 @@ namespace Heimdall.Msfs2020
                 });
             }
         }
+        private static double ParseDouble(string text, double fallback = 0) =>
+            double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : fallback;
+
+        private static string FormatNumber(double value) =>
+            value.ToString("0.##", CultureInfo.InvariantCulture);
         #endregion END private helpers
     }
 }

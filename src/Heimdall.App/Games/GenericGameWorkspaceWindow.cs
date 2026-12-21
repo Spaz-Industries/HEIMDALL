@@ -22,10 +22,12 @@ namespace Heimdall.App.Games
         private readonly ComboBox _gamePicker = new() { Width = 170, Margin = new Thickness(0, 0, 8, 0) };
         private readonly ComboBox _profilePicker = new() { Width = 240, DisplayMemberPath = "Name", Margin = new Thickness(0, 0, 8, 0) };
         private readonly Button _importButton = new() { Content = "Import…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0) };
+        private readonly Button _importFolderButton = new() { Content = "Import Folder…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), ToolTip = "Import all controller profiles discovered in a simulator folder." };
         private readonly Button _saveButton = new() { Content = "Save", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0) };
         private readonly Button _discardButton = new() { Content = "Discard", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0) };
         private readonly Button _exportButton = new() { Content = "Export…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0) };
         private readonly Button _exportPngButton = new() { Content = "Export PNG…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false };
+        private readonly Button _axisCurvesButton = new() { Content = "Axis curves…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false, ToolTip = "Edit per-axis sensitivity, deadzone, neutral, and reactivity curves." };
         private readonly Button _renameButton = new() { Content = "Rename…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false, ToolTip = "Rename this configuration." };
         private readonly Button _duplicateButton = new() { Content = "Duplicate…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false, ToolTip = "Save an independent copy of this configuration." };
         private readonly Button _deleteButton = new() { Content = "Delete…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 12, 0), IsEnabled = false, ToolTip = "Delete this saved HEIMDALL configuration. Exported simulator files remain in place." };
@@ -151,10 +153,12 @@ namespace Heimdall.App.Games
             toolbar.Children.Add(_gamePicker);
             toolbar.Children.Add(_profilePicker);
             toolbar.Children.Add(_importButton);
+            if (_context.Backend is IGenericFolderImporter) toolbar.Children.Add(_importFolderButton);
             toolbar.Children.Add(_saveButton);
             toolbar.Children.Add(_discardButton);
             toolbar.Children.Add(_exportButton);
             toolbar.Children.Add(_exportPngButton);
+            if (_context.Backend is IGenericAxisTuningEditor) toolbar.Children.Add(_axisCurvesButton);
             toolbar.Children.Add(_renameButton);
             toolbar.Children.Add(_duplicateButton);
             toolbar.Children.Add(_deleteButton);
@@ -270,8 +274,10 @@ namespace Heimdall.App.Games
             _assignButton.Click += (_, _) => AssignBindingClicked();
             _clearBindingButton.Click += (_, _) => ClearBindingClicked();
             _importButton.Click += (_, _) => ImportClicked();
+            _importFolderButton.Click += (_, _) => ImportFolderClicked();
             _exportButton.Click += (_, _) => ExportClicked();
             _exportPngButton.Click += (_, _) => ExportPngClicked();
+            _axisCurvesButton.Click += (_, _) => AxisCurvesClicked();
             _renameButton.Click += (_, _) => RenameClicked();
             _duplicateButton.Click += (_, _) => DuplicateClicked();
             _deleteButton.Click += (_, _) => DeleteClicked();
@@ -292,6 +298,57 @@ namespace Heimdall.App.Games
                 _statusText.Text = $"Imported \"{workspace.Name}\" ({profile.Devices.Sum(d => d.Buttons.Count + d.Axes.Count)} bindings). Click Save to store it.";
             }
             catch (Exception error) { _statusText.Text = "Import failed: " + error.Message; }
+        }
+
+        private void ImportFolderClicked()
+        {
+            if (_context.Backend is not IGenericFolderImporter importer || !ConfirmLeave()) return;
+            var dialog = new OpenFolderDialog { Title = importer.FolderImportDialogTitle };
+            if (dialog.ShowDialog(this) != true) return;
+            try
+            {
+                var files = importer.DiscoverProfileFiles(dialog.FolderName);
+                if (files.Count == 0)
+                {
+                    _statusText.Text = $"No importable {GameName} controller profiles found in {dialog.FolderName}.";
+                    return;
+                }
+                GameWorkspace? firstWorkspace = null;
+                string? firstRevision = null;
+                var imported = 0;
+                foreach (var file in files)
+                {
+                    var profile = _context.Backend.Import(_module.DefaultContextId, new Dictionary<string, string> { [Path.GetFileName(file)] = File.ReadAllText(file) });
+                    var name = GameStoreProfileCatalog.UniqueImportName(_context.Services.Store, profile.Name, GameBackendId);
+                    var workspace = new GameWorkspace(1, Guid.NewGuid(), name, profile, new());
+                    var revision = _context.Services.Store.Save(workspace, null);
+                    firstWorkspace ??= workspace;
+                    firstRevision ??= revision;
+                    imported++;
+                }
+                if (firstWorkspace is not null)
+                {
+                    InstallSession(firstWorkspace, firstRevision);
+                    RememberSavedWorkspace(firstWorkspace);
+                }
+                _statusText.Text = $"Imported and saved {imported} {GameName} profile(s) from {dialog.FolderName}.";
+            }
+            catch (Exception error) { _statusText.Text = "Folder import failed: " + error.Message; }
+        }
+
+        private void AxisCurvesClicked()
+        {
+            if (_context.Session is not { } session || _context.Backend is not IGenericAxisTuningEditor editor) return;
+            try
+            {
+                var curves = editor.ReadAxisTuning(session.Snapshot.Profile);
+                var dialog = new GenericAxisTuningWindow(this, GameName, curves);
+                if (dialog.ShowDialog() != true || dialog.SelectedTuning is not { } updated) return;
+                session.ApplyNativeEdit(editor.CreateAxisTuningEdit(updated));
+                RefreshView();
+                _statusText.Text = $"Updated {updated.AxisName} axis curve (Sens {updated.Sensitivity}/{updated.SensitivityMinus}, DZ {updated.DeadZone}). Click Save to persist.";
+            }
+            catch (Exception error) { _statusText.Text = "Unable to update axis curve: " + error.Message; }
         }
 
         private void ExportClicked()
@@ -398,6 +455,7 @@ namespace Heimdall.App.Games
                 _contextFilter.SelectedItem = contexts.Contains(previousContext) ? previousContext : "All";
             });
             _exportButton.IsEnabled = _context.Session is not null && _context.Revision is not null && !HasWorkspaceChanges;
+            _axisCurvesButton.IsEnabled = _context.Session is not null;
             _renameButton.IsEnabled = _context.Session is not null;
             _duplicateButton.IsEnabled = _context.Session is not null;
             _deleteButton.IsEnabled = _context.Session is not null && _context.Revision is not null;
