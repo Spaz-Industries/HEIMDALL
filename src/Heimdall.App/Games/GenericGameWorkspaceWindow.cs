@@ -123,6 +123,7 @@ namespace Heimdall.App.Games
                 try
                 {
                     _drawings = await GameWorkspaceServices.HardwareAsync();
+                    _context.Session?.SetDrawingCatalog(_drawings.Select(d => d.DeviceId).ToArray());
                     _context.WithRefreshing(() => _drawingPicker.ItemsSource = _drawings);
                     RescanPhysicalDevices();
                     AutoSelectDrawing();
@@ -526,7 +527,8 @@ namespace Heimdall.App.Games
         {
             _context.Session = new GameProfileSession(
                 _context.Backend, workspace, EditionAccess.Policy,
-                [], () => _context.Services.CurrentDevices);
+                _drawings.Select(d => d.DeviceId).ToArray(),
+                () => _physicalDevices.Length > 0 ? _physicalDevices : _context.Services.CurrentDevices);
             _context.Revision = revision;
             ReloadProfiles(workspace.Id);
             RefreshView();
