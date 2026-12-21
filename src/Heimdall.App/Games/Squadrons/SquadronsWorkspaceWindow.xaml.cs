@@ -23,6 +23,7 @@ namespace Heimdall.App.Games.Squadrons
         private readonly SquadronsAssignmentEditing _editing;
         private readonly SquadronsAssignmentDrawing _drawing;
         private readonly SquadronsProfileOperations _profiles;
+        private readonly GenericDirectInputCapture _capture;
         private readonly SquadronsProfileSaving _saving;
         private readonly GameCommandDragSource _commandDrag;
         private readonly GameControllerReordering _reordering;
@@ -125,6 +126,12 @@ namespace Heimdall.App.Games.Squadrons
             DrawingPanel.Expanded += _drawing.DrawingExpanded;
             TargetDevice.SelectionChanged += _editing.TargetChanged;
             InputPicker.SelectionChanged += _editing.InputChanged;
+            _capture = new(this, ApplyCapturedSquadronsInput, msg => StatusText.Text = msg, () => _assignmentsView.CaptureInputButton.Content = _capture?.Running == true ? "Stop" : "Capture…");
+            _assignmentsView.CaptureInputButton.Click += (_, _) => _capture.Toggle(() =>
+            {
+                var targetId = (TargetDevice.SelectedItem as GameDeviceChoice)?.Id ?? SelectedController;
+                return targetId is not null && _context.Session?.HardwarePin(targetId)?.Device is { } dev ? (dev.PhysicalGuid, dev.Name) : null;
+            }, _controllers.StopLiveInput);
             _reordering = new(DevicePicker, (source, target, after) =>
             {
                 if (!source.StartsWith("squadrons.joystick.", StringComparison.Ordinal) ||
@@ -204,7 +211,7 @@ namespace Heimdall.App.Games.Squadrons
         {
             if (_disposed) return;
             _disposed = true;
-            ClearWorkspaceFeatures(); _commandDrag.Dispose(); _controllers.Dispose(); _reordering.Dispose();
+            ClearWorkspaceFeatures(); _capture.Dispose(); _commandDrag.Dispose(); _controllers.Dispose(); _reordering.Dispose();
             _saving.Dispose(); _context.Dispose();
             GC.SuppressFinalize(this);
         }
@@ -248,6 +255,21 @@ namespace Heimdall.App.Games.Squadrons
             try { if (WorkspaceActionRunning) throw new InvalidOperationException("Another workspace operation is still running."); action(); }
             catch (Exception error) { StatusText.Text = error.Message; }
         }
+        private void ApplyCapturedSquadronsInput(string canonicalKey)
+        {
+            if (InputPicker.ItemsSource is IEnumerable<SquadronsInput> choices)
+            {
+                var match = choices.FirstOrDefault(c => DcsInputKey.SamePhysicalInput(c.PhysicalKey, canonicalKey));
+                if (match is not null)
+                {
+                    InputPicker.SelectedItem = match;
+                    StatusText.Text = $"Captured {match.PhysicalDisplayName}. Click Apply to bind.";
+                    return;
+                }
+            }
+            StatusText.Text = $"Captured {canonicalKey}, which is not available on this Squadrons controller.";
+        }
+
         private string? SelectedController => DevicePicker.SelectedItem is GameDeviceChoice choice &&
             choice.Id.StartsWith("squadrons.joystick.", StringComparison.Ordinal) ? choice.Id : null;
         private string? SelectedAssignmentSource => (DevicePicker.SelectedItem as GameDeviceChoice)?.Id;

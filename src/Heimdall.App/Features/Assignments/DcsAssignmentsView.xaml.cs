@@ -22,6 +22,7 @@ namespace Heimdall.App.Features.Assignments
         private readonly DcsAssignmentDiagram _diagram;
         private readonly DcsAssignmentPreview _preview;
         private readonly DiagramViewport _viewport;
+        private GenericDirectInputCapture? _capture;
         private TextBlock SelectedCallout => SelectionEditor.AssignmentDraftStatus;
         private Button? TuneAxisButton => ActionBar.FindButton(this, "Tune axis…");
         private Button? AssignButton => ActionBar.FindButton(this, "Assign selected command");
@@ -93,7 +94,11 @@ namespace Heimdall.App.Features.Assignments
             return context.Context;
         }
         /// <inheritdoc/>
-        protected override void OnFeatureActiveChanged(bool active) => CommandManager.SetFeatureActive(active);
+        protected override void OnFeatureActiveChanged(bool active)
+        {
+            if (!active) _capture?.Stop();
+            CommandManager.SetFeatureActive(active);
+        }
         protected override Task SaveAssignmentsCoreAsync() => _state.Context?.SaveAsync()
             ?? throw new InvalidOperationException("Open a DCS workspace before saving.");
         protected override void DiscardAssignmentsCore()
@@ -111,6 +116,34 @@ namespace Heimdall.App.Features.Assignments
         private void RefreshDiagram() => _diagram?.RefreshDiagram();
         private void FitDiagramClicked(object sender, RoutedEventArgs e) => _viewport.Fit();
         private void InputPickerChanged(object sender, SelectionChangedEventArgs e) => _diagram?.InputPickerChanged(sender, e);
+        private void CaptureInputClicked(object sender, RoutedEventArgs e)
+        {
+            if (_capture is null && Window.GetWindow(this) is { } owner)
+            {
+                _capture = new(owner, ApplyCapturedDcsInput, msg => SelectedCallout.Text = msg, () => CaptureInputButton.Content = _capture?.Running == true ? "Stop" : "Capture…");
+                Unloaded += (_, _) => _capture?.Dispose();
+            }
+            _capture?.Toggle(() =>
+            {
+                var profile = _state.Context?.Working?.Configuration.Profiles.FirstOrDefault(p => p.Id == _state.Diagram?.ProfileId);
+                var raw = profile?.Instance?.Trim('{', '}');
+                return !string.IsNullOrWhiteSpace(raw) && Guid.TryParse(raw, out var guid) ? (guid, profile!.Role) : null;
+            });
+        }
+        private void ApplyCapturedDcsInput(string canonicalKey)
+        {
+            if (InputPicker.ItemsSource is IEnumerable<KeyValuePair<string, string>> items)
+            {
+                var match = items.FirstOrDefault(kv => DcsInputKey.SamePhysicalInput(kv.Key, canonicalKey));
+                if (!string.IsNullOrEmpty(match.Key))
+                {
+                    InputPicker.SelectedValue = match.Key;
+                    SelectedCallout.Text = $"Captured {match.Value}.";
+                    return;
+                }
+            }
+            SelectedCallout.Text = $"Captured {canonicalKey}, which is not on this controller drawing.";
+        }
         private void AssignClicked(object sender, RoutedEventArgs e) => _editing.AssignClicked(sender, e);
         private void ClearClicked(object sender, RoutedEventArgs e) => _editing.ClearClicked(sender, e);
         private void ClearLayerClicked(object sender, RoutedEventArgs e) => _editing.ClearLayerClicked(sender, e);

@@ -33,6 +33,20 @@ namespace Heimdall.App.Games
         /// <summary>Gets whether DirectInput capture is currently listening.</summary>
         internal bool Running => _source is not null;
 
+        /// <summary>Toggles live DirectInput capture for the resolved physical controller.</summary>
+        internal void Toggle(Func<(Guid Guid, string Name)?> resolvePhysical, Action? stopConflictingInput = null)
+        {
+            if (Running) { Stop(); _onStatus("Live capture cancelled."); return; }
+            var physical = resolvePhysical();
+            if (physical is not { } target)
+            {
+                _onStatus("Connect and link a physical controller before capturing live input.");
+                return;
+            }
+            stopConflictingInput?.Invoke();
+            Start(target.Guid, target.Name);
+        }
+
         /// <summary>Starts listening for one button press, POV direction, or axis movement on <paramref name="physicalGuid"/>.</summary>
         internal void Start(Guid physicalGuid, string deviceName)
         {

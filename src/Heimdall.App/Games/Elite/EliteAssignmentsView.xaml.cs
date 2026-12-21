@@ -78,6 +78,7 @@ namespace Heimdall.App.Games.Elite
         internal StackPanel AssignmentEditor => _editor.AssignmentEditor;
         internal TextBlock AssignmentCommand => SelectionEditor.AssignmentCommand;
         internal ComboBox InputKey => _editor.InputKey;
+        internal Button CaptureInputButton => _editor.CaptureInputButton;
         internal TextBlock CommandSlotSummary => _editor.CommandSlotSummary;
         internal TextBlock AxisSlotLabel => _editor.AxisSlotLabel;
         internal ComboBox SlotPicker => _editor.SlotPicker;

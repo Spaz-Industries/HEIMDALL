@@ -22,6 +22,7 @@ namespace Heimdall.App.Games.Elite
         private readonly EliteAssignmentBrowser _browser;
         private readonly EliteAssignmentDrawing _drawing;
         private readonly EliteReferencePresenter _references;
+        private readonly GenericDirectInputCapture _capture;
         private readonly EliteProfileOperations _profiles;
         private readonly EliteProfileSaving _saving;
         private readonly GameControllerReordering _reordering;
@@ -114,6 +115,10 @@ namespace Heimdall.App.Games.Elite
             _assignmentsView.CommandTypePicker.SelectionChanged += _browser.CommandFilterChanged;
             _assignmentsView.AssignmentStatusPicker.SelectionChanged += _browser.CommandFilterChanged;
             _assignmentsView.InputKey.SelectionChanged += _editing.AssignmentModeChanged;
+            _capture = new(this, ApplyCapturedEliteInput, Status, () => _assignmentsView.CaptureInputButton.Content = _capture?.Running == true ? "Stop" : "Capture…");
+            _assignmentsView.CaptureInputButton.Click += (_, _) => _capture.Toggle(() =>
+                Device is not null && _session?.HardwarePin(Device.Id)?.Device is { } dev ? (dev.PhysicalGuid, dev.Name) : null,
+                StopLiveInput);
             _assignmentsView.AxisDeadzone.TextChanged += _editing.AssignmentTextChanged;
             _assignmentsView.ModePicker.SelectionChanged += _editing.AssignmentModeChanged;
             _assignmentsView.InvertAxis.Checked += _editing.AssignmentOptionChanged; _assignmentsView.InvertAxis.Unchecked += _editing.AssignmentOptionChanged;
@@ -156,7 +161,7 @@ namespace Heimdall.App.Games.Elite
         {
             if (_disposed) return;
             _disposed = true;
-            ClearWorkspaceFeatures(); _browser.Dispose(); _reordering.Dispose(); _controllers.Dispose();
+            ClearWorkspaceFeatures(); _capture.Dispose(); _browser.Dispose(); _reordering.Dispose(); _controllers.Dispose();
             if (_session is not null) _session.Changed -= SessionChanged;
             _saving.Dispose(); _context.Dispose();
             GC.SuppressFinalize(this);
@@ -367,6 +372,22 @@ namespace Heimdall.App.Games.Elite
             if (CurrentFeatureKey != key) StopLiveInput();
             NavigateToFeature(key); UpdateAvailability();
         }
+        private void ApplyCapturedEliteInput(string canonicalKey)
+        {
+            var nativeKey = EliteInputKeys.FromShared(canonicalKey);
+            if (nativeKey is not null && _assignmentsView.InputKey.ItemsSource is IEnumerable<EliteInputChoice> choices)
+            {
+                var match = choices.FirstOrDefault(c => string.Equals(c.Key, nativeKey, StringComparison.OrdinalIgnoreCase));
+                if (match is not null)
+                {
+                    _assignmentsView.InputKey.SelectedItem = match;
+                    Status($"Captured {match.PickerLabel}. Click Apply to bind.");
+                    return;
+                }
+            }
+            Status($"Captured {canonicalKey}, which is not valid for the selected Elite command.");
+        }
+
         private void NewConfigurationClicked(object sender, RoutedEventArgs e) => _profiles.NewConfigurationClicked(sender, e);
         private void DuplicateConfigurationClicked(object sender, RoutedEventArgs e) => _profiles.DuplicateConfigurationClicked(sender, e);
         private void RenameConfigurationClicked(object sender, RoutedEventArgs e) => _profiles.RenameConfigurationClicked(sender, e);
