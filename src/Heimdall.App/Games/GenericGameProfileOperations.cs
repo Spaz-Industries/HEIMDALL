@@ -13,6 +13,8 @@ namespace Heimdall.App.Games
     {
         #region BEGIN Public
         /// <inheritdoc/>
+        protected override string CandidateName => context.Session?.Name ?? base.CandidateName;
+        /// <inheritdoc/>
         protected override string UnsaveableMessage => $"This {context.Module.Descriptor.DisplayName} workspace cannot currently be saved.";
         /// <inheritdoc/>
         protected override string SavedMessage => $"{context.Module.Descriptor.DisplayName} profile saved.";

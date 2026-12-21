@@ -329,6 +329,21 @@ namespace Heimdall.Tests
             var axisMove = new Dictionary<string, double>(baseline, StringComparer.Ordinal) { ["JOY_Y"] = 0.9 };
             Assert.Equal("JOY_Y", GenericDirectInputDetector.DetectActivatedInput(baseline, axisMove));
         }
+
+        /// <summary>GenericAxisKeyMapper maps canonical DirectInput axis keys to curve axis names.</summary>
+        [Fact]
+        public void Axis_key_mapper_maps_all_standard_axes_and_preserves_unknown()
+        {
+            Assert.Equal("X", GenericAxisKeyMapper.ToCurveAxisName("JOY_X"));
+            Assert.Equal("Y", GenericAxisKeyMapper.ToCurveAxisName("JOY_Y"));
+            Assert.Equal("Z", GenericAxisKeyMapper.ToCurveAxisName("JOY_Z"));
+            Assert.Equal("RX", GenericAxisKeyMapper.ToCurveAxisName("JOY_RX"));
+            Assert.Equal("RY", GenericAxisKeyMapper.ToCurveAxisName("JOY_RY"));
+            Assert.Equal("RZ", GenericAxisKeyMapper.ToCurveAxisName("JOY_RZ"));
+            Assert.Equal("Slider X", GenericAxisKeyMapper.ToCurveAxisName("JOY_SLIDER1"));
+            Assert.Equal("Slider Y", GenericAxisKeyMapper.ToCurveAxisName("JOY_SLIDER2"));
+            Assert.Equal("CUSTOM", GenericAxisKeyMapper.ToCurveAxisName("CUSTOM"));
+        }
         #endregion END Public
 
         #region BEGIN private helpers
