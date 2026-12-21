@@ -1,8 +1,9 @@
+using System.IO;
 using System.Windows.Media.Imaging;
 
 namespace Heimdall.App
 {
-    /// <summary>Provides immutable, embedded HEIMDALL identity assets independently of the UI palette.</summary>
+    /// <summary>Provides immutable, embedded HEIMDALL and simulator artwork independently of the UI palette.</summary>
     public static class ApplicationBranding
     {
         #region BEGIN Public
@@ -20,6 +21,18 @@ namespace Heimdall.App
         public static BitmapFrame Logo { get; } = Load("heimdall-logo.png");
         /// <summary>Monochrome application icon for neutral backgrounds.</summary>
         public static BitmapFrame Monochrome { get; } = Load("heimdall-monochrome.png");
+        /// <summary>Loads the simulator badge keyed by its stable backend ID; unillustrated extensions use neutral artwork.</summary>
+        internal static BitmapFrame SimulatorIcon(string backendId)
+        {
+            try
+            {
+                return Load("Simulators/" + Uri.EscapeDataString(backendId) + ".png");
+            }
+            catch (IOException)
+            {
+                return Monochrome;
+            }
+        }
         #endregion END Public
         #region BEGIN private helpers
         private static BitmapFrame Load(string filename)

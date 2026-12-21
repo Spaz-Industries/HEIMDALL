@@ -49,7 +49,8 @@ def main():
     fitted(Image.open(ASSETS / 'heimdall.png'), (55, 55)).save(ASSETS / 'setup-small.bmp')
     paths = [Path(__file__)] + sorted((ASSETS / 'Masters').glob('*.png'))
     paths += sorted(ASSETS.glob('*.png')) + sorted(ASSETS.glob('*.ico')) + sorted(ASSETS.glob('*.bmp'))
-    manifest = {'schemaVersion': 1, 'sha256': {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}}
+    paths += sorted((ASSETS / 'Simulators').glob('*.png'))
+    manifest = {'schemaVersion': 1, 'sha256': {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}}
     (ASSETS / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
 
 
