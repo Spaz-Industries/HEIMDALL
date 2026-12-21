@@ -2,6 +2,8 @@ using Heimdall.App.Games.Elite;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media.Imaging;
 using Heimdall.Application;
 using Heimdall.Application.Games;
 using Heimdall.Domain.MultiSim;
@@ -382,12 +384,47 @@ namespace Heimdall.App.Smoke
                 window.Show(); ThemeControlSmoke.Pump(window);
                 var cards = (GameSelectionView)window.FindName("GameSelection");
                 if (!cards.IsVisible || !((Button)cards.FindName("EliteCard")).IsVisible) throw new InvalidOperationException("Startup game cards are unavailable.");
+                VerifySimulatorArtwork(cards);
                 ThemeControlSmoke.SaveImage(window, "game-selection");
                 ((Button)cards.FindName("DcsCard")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 if (!((Grid)window.FindName("DcsLandingPanel")).IsVisible || cards.IsVisible)
                     throw new InvalidOperationException("DCS card did not preserve access to the existing module workflow.");
             }
             finally { window.Close(); }
+        }
+        private static void VerifySimulatorArtwork(GameSelectionView cards)
+        {
+            var grid = (UniformGrid)cards.FindName("GameCardsGrid");
+            cards.RegisterSimulators(SimulatorCatalog.Default);
+            if (grid.Children.Count != SimulatorCatalog.Default.All.Count)
+                throw new InvalidOperationException("Simulator registration duplicated or omitted selection cards.");
+
+            var digests = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var simulator in SimulatorCatalog.Default.All)
+            {
+                var card = (Button)cards.FindName(simulator.TypePrefix + "Card");
+                var icon = ((Grid)card.Content).Children.OfType<Image>().Single();
+                if (icon.Source is not BitmapSource { IsFrozen: true, PixelWidth: >= 128, PixelHeight: >= 128 } bitmap ||
+                    ReferenceEquals(bitmap, ApplicationBranding.Monochrome) || icon.Stretch != System.Windows.Media.Stretch.Uniform)
+                    throw new InvalidOperationException("Missing or invalid simulator artwork: " + simulator.BackendId);
+
+                var stride = (bitmap.PixelWidth * bitmap.Format.BitsPerPixel + 7) / 8;
+                var pixels = new byte[stride * bitmap.PixelHeight];
+                bitmap.CopyPixels(pixels, stride, 0);
+                if (!digests.Add(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(pixels))))
+                    throw new InvalidOperationException("Simulator cards share duplicate artwork: " + simulator.BackendId);
+            }
+
+            // Future simulators without a badge still render a valid themed card.
+            var extension = new SimulatorDescriptor("smoke-unillustrated", "Unillustrated simulator", "Smoke", "Smoke", "SmokeWorkspace", "Smoke workspace");
+            var extended = new GameSelectionView();
+            extended.RegisterSimulators(SimulatorCatalog.Default.With(extension));
+            var extensionGrid = (UniformGrid)extended.FindName("GameCardsGrid");
+            var extensionCard = extensionGrid.Children.OfType<Button>().Last();
+            var extensionIcon = ((Grid)extensionCard.Content).Children.OfType<Image>().Single();
+            if (extensionGrid.Children.Count != SimulatorCatalog.Default.All.Count + 1 ||
+                !ReferenceEquals(extensionIcon.Source, ApplicationBranding.Monochrome))
+                throw new InvalidOperationException("An unillustrated simulator did not receive fallback artwork.");
         }
         private static void VerifyProfileSwitch(GameWorkspaceServices services, IReadOnlyList<WorkspaceHardware> hardware, Guid id, string device, string command)
         {
@@ -430,4 +467,3 @@ namespace Heimdall.App.Smoke
         #endregion END private helpers
     }
 }
-

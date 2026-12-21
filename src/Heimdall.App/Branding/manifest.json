@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "sha256": {
-    "scripts/generate_heimdall.py": "7ef6a132ff9c49d7b42f5b5a92abd6c6d12f06d0806ff7ddf3f2f6ef45ef8336",
+    "scripts/generate_heimdall.py": "7c250c387ad2587cbb752ee6b4f275c9446e965d2b1537469eea5fddc1e4588c",
     "src/Heimdall.App/Branding/Masters/heimdall-banner.png": "496b78cbeaf9023cf3cd394b5995b45d249157e38e1ef654b13d6d4bb6de1ec5",
     "src/Heimdall.App/Branding/Masters/heimdall-icon.png": "da3e6471287fbd07b449cf25636695a4b2d4c426f3d7561eaade86efba7eb9f5",
     "src/Heimdall.App/Branding/Masters/heimdall-logo.png": "ffaf2e609277e49a77b7ae859cd931a2c54c9488a4e758048bf68c50c595d7de",
@@ -13,6 +13,11 @@
     "src/Heimdall.App/Branding/heimdall-monochrome.ico": "f58f53301b65d4682bfad17f2583b8f8b56d1cb6e7dfdd2ba1b354cf0fe8fe04",
     "src/Heimdall.App/Branding/heimdall.ico": "0ae7e7edd92593c72b79a66c71010919e791fe8aa57fc7c91c9cd803f4f68109",
     "src/Heimdall.App/Branding/setup-sidebar.bmp": "449a0de3162d6ac5e89b0c4791c9ed67280ea4bd72fbb164beb45e97983ec5e5",
-    "src/Heimdall.App/Branding/setup-small.bmp": "418f8951625ca9ce0c3c4ad3838b25288745d729ee110f5167ea46188b091d3b"
+    "src/Heimdall.App/Branding/setup-small.bmp": "418f8951625ca9ce0c3c4ad3838b25288745d729ee110f5167ea46188b091d3b",
+    "src/Heimdall.App/Branding/Simulators/dcs.png": "6bb848241b9c47dc87f9b59401af131ae587c39452d5f7fcb234d07920907baf",
+    "src/Heimdall.App/Branding/Simulators/elite-dangerous.png": "3d60f4a003d7049708c6761b474ddd4fa637fe14636cf1251fa7d6a269ec0f3f",
+    "src/Heimdall.App/Branding/Simulators/msfs-2020.png": "781ac69fe2735ee6690beac9cc43741858a976bb574f1369e7afeb83eea8e774",
+    "src/Heimdall.App/Branding/Simulators/star-wars-squadrons.png": "16eac374b5add2d8c81dca8ed34584804430104149317ce3e044a5e562fa224a",
+    "src/Heimdall.App/Branding/Simulators/war-thunder.png": "c0ce29ce4201278e4475a67ca26afd09458bb37a3fa5f604dcedc9bee94bb06d"
   }
 }

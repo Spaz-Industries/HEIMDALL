@@ -32,7 +32,15 @@ for filename, expected in [('setup-sidebar.bmp', (164, 314)), ('setup-small.bmp'
 project = ET.parse(ROOT / 'src/Heimdall.App/Heimdall.App.csproj')
 assert project.findtext('.//ApplicationIcon') == 'Branding/heimdall.ico', 'Application executable icon missing'
 resources = {node.attrib['Include'] for node in project.findall('.//Resource')}
-assert {'Branding/*.ico', 'Branding/*.png'} <= resources, 'WPF brand resources missing'
+assert {'Branding/*.ico', 'Branding/*.png', 'Branding/Simulators/*.png'} <= resources, 'WPF brand resources missing'
+simulator_icons = sorted((ASSETS / 'Simulators').glob('*.png'))
+assert simulator_icons, 'Simulator artwork missing'
+for path in simulator_icons:
+    assert str(path.relative_to(ROOT).as_posix()) in manifest['sha256'], f'Untracked simulator artwork: {path}'
+    data = path.read_bytes()
+    assert data[:8] == b'\x89PNG\r\n\x1a\n', f'Invalid simulator PNG: {path}'
+    width, height = struct.unpack_from('>II', data, 16)
+    assert width >= 128 and height >= 128, f'Simulator artwork too small: {path}'
 setup = (ROOT / 'installer/installer.iss').read_text()
 for setting, filename in [('SetupIconFile', 'heimdall.ico'), ('WizardImageFile', 'setup-sidebar.bmp'), ('WizardSmallImageFile', 'setup-small.bmp')]:
     assert f'{setting}=..\\src\\Heimdall.App\\Branding\\{filename}' in setup, f'Installer {setting} missing'
