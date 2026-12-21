@@ -11,5 +11,8 @@ namespace Heimdall.Application.Games
         string Mode,
         CommandType Type,
         bool IsAssigned,
-        bool IsChord);
+        bool IsChord,
+        string Slot = "",
+        string PrimaryKey = "",
+        string ModifierKey = "");
 }

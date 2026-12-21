@@ -24,6 +24,7 @@ namespace Heimdall.Application.Games
                     var input = isChord
                         ? string.Join(" + ", button.Modifiers.Select(m => m.Value).Append(button.SourceButton))
                         : button.SourceButton;
+                    var slot = ReadSlot(button.SimSpecific);
                     rows.Add(new(
                         button.CommandId,
                         command?.Category ?? "",
@@ -32,13 +33,17 @@ namespace Heimdall.Application.Games
                         isChord ? "Chord" : button.Mode.ToString(),
                         CommandType.Button,
                         true,
-                        isChord));
+                        isChord,
+                        slot,
+                        button.SourceButton,
+                        button.Modifiers.FirstOrDefault()?.Value ?? ""));
                 }
 
                 foreach (var axis in device.Axes)
                 {
                     assignedIds.Add(axis.CommandId);
                     var command = commands.GetValueOrDefault(axis.CommandId);
+                    var slot = ReadSlot(axis.SimSpecific);
                     rows.Add(new(
                         axis.CommandId,
                         command?.Category ?? "",
@@ -47,7 +52,10 @@ namespace Heimdall.Application.Games
                         "Axis",
                         CommandType.Axis,
                         true,
-                        false));
+                        false,
+                        slot,
+                        axis.SourceAxis,
+                        ""));
                 }
             }
 
@@ -117,6 +125,15 @@ namespace Heimdall.Application.Games
             || row.CommandId.Contains(query, StringComparison.OrdinalIgnoreCase)
             || row.Input.Contains(query, StringComparison.OrdinalIgnoreCase)
             || row.Context.Contains(query, StringComparison.OrdinalIgnoreCase);
+
+        private static string ReadSlot(Dictionary<string, object>? extensions)
+        {
+            if (extensions is null) return "Primary";
+            if (extensions.TryGetValue("slot", out var direct) && direct is not null) return direct.ToString() ?? "Primary";
+            foreach (var (key, value) in extensions)
+                if (key.EndsWith(".slot", StringComparison.Ordinal) && value is not null) return value.ToString() ?? "Primary";
+            return "Primary";
+        }
         #endregion END private helpers
     }
 }

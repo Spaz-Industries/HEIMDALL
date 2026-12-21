@@ -8,9 +8,10 @@ using Heimdall.Domain.MultiSim;
 namespace Heimdall.Msfs2020
 {
     /// <summary>Native Microsoft Flight Simulator 2020 profile backend preserving XML fragments losslessly.</summary>
-    public sealed class Msfs2020ProfileBackend : SimProfileBackendBase
+    public sealed class Msfs2020ProfileBackend : SimProfileBackendBase, IGenericBindingEditor
     {
         private const string EvidenceKey = "msfs.v1";
+        private static readonly string[] Slots = ["Primary", "Secondary"];
 
         #region BEGIN Public
         /// <inheritdoc/>
@@ -52,6 +53,37 @@ namespace Heimdall.Msfs2020
         /// <inheritdoc/>
         public override ICommandCatalog GetCatalog(ProfileDocument profile) =>
             new Msfs2020CommandCatalog(new(ReadEvidence(profile).Xml));
+
+        /// <inheritdoc/>
+        public IReadOnlyList<string> AvailableSlots => Slots;
+
+        /// <inheritdoc/>
+        public ISimNativeEdit CreateRebindEdit(string commandId, string slot, IReadOnlyList<string> canonicalKeys, BindingMode mode)
+        {
+            ArgumentNullException.ThrowIfNull(canonicalKeys);
+            if (canonicalKeys.Count == 0) throw new ArgumentException("At least one input key is required.", nameof(canonicalKeys));
+            if (!Msfs2020CommandCatalog.TryParseCommandId(commandId, out var contextName, out var actionName))
+                throw new ArgumentException("Invalid MSFS 2020 command identifier: " + commandId, nameof(commandId));
+            var keys = new List<Msfs2020BindingKey>(canonicalKeys.Count);
+            var isAxis = false;
+            foreach (var key in canonicalKeys)
+            {
+                if (!Msfs2020InputCodec.TryFromCanonicalKey(key, out var code, out var info))
+                    throw new ArgumentException("Unsupported MSFS 2020 input key: " + key, nameof(canonicalKeys));
+                if (Msfs2020InputCodec.IsAxis(code, 0)) isAxis = true;
+                keys.Add(new(code, info));
+            }
+            var flag = isAxis ? 4 : mode == BindingMode.Hold ? 1 : 2;
+            return new Msfs2020NativeEdit(this, contextName, actionName, slot, keys, flag);
+        }
+
+        /// <inheritdoc/>
+        public ISimNativeEdit CreateClearEdit(string commandId, string slot)
+        {
+            if (!Msfs2020CommandCatalog.TryParseCommandId(commandId, out var contextName, out var actionName))
+                throw new ArgumentException("Invalid MSFS 2020 command identifier: " + commandId, nameof(commandId));
+            return new Msfs2020NativeEdit(this, contextName, actionName, slot);
+        }
 
         /// <summary>Rebinds one MSFS 2020 action slot and re-projects the portable profile while preserving all other XML nodes.</summary>
         public ProfileDocument RebindAction(ProfileDocument profile, string contextName, string actionName, string slot, IReadOnlyList<Msfs2020BindingKey> keys, int flag = 2)

@@ -26,6 +26,8 @@ namespace Heimdall.App.Games
         private readonly Button _discardButton = new() { Content = "Discard", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0) };
         private readonly Button _exportButton = new() { Content = "Export…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0) };
         private readonly Button _exportPngButton = new() { Content = "Export PNG…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false };
+        private readonly Button _renameButton = new() { Content = "Rename…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false, ToolTip = "Rename this configuration." };
+        private readonly Button _duplicateButton = new() { Content = "Duplicate…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false, ToolTip = "Save an independent copy of this configuration." };
         private readonly Button _deleteButton = new() { Content = "Delete…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 12, 0), IsEnabled = false, ToolTip = "Delete this saved HEIMDALL configuration. Exported simulator files remain in place." };
         private readonly TextBlock _profileBadge = new() { VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 12, 0) };
         private readonly TextBlock _pendingText = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
@@ -39,6 +41,13 @@ namespace Heimdall.App.Games
         private readonly Button _clearFiltersButton = new() { Content = "Clear", Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(0, 0, 0, 4) };
         private readonly TextBlock _bindingsCountText = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
         private readonly DataGrid _bindingsGrid = BuildBindingsGrid();
+        private readonly TextBlock _editorSelectedLabel = new() { Text = "Select a command above to assign or clear its binding.", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6), TextWrapping = TextWrapping.Wrap };
+        private readonly ComboBox _slotPicker = new() { Width = 105, Margin = new Thickness(0, 0, 6, 4), ToolTip = "Target binding slot." };
+        private readonly ComboBox _inputPicker = new() { Width = 155, Margin = new Thickness(0, 0, 6, 4), ToolTip = "Primary button, POV direction, or axis." };
+        private readonly ComboBox _modifierPicker = new() { Width = 125, Margin = new Thickness(0, 0, 6, 4), ToolTip = "Optional chord modifier button." };
+        private readonly ComboBox _modePicker = new() { Width = 85, Margin = new Thickness(0, 0, 6, 4), ItemsSource = new[] { "Press", "Hold" }, SelectedIndex = 0, ToolTip = "Button trigger mode." };
+        private readonly Button _assignButton = new() { Content = "Assign", Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(0, 0, 6, 4), IsEnabled = false };
+        private readonly Button _clearBindingButton = new() { Content = "Clear binding", Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(0, 0, 0, 4), IsEnabled = false };
         private readonly Image _diagramImage = new() { Stretch = Stretch.Uniform };
         private readonly TextBlock _diagramHint = new() { Text = "Select a controller and drawing to preview bindings.", VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16) };
         private IReadOnlyList<WorkspaceHardware> _drawings = [];
@@ -126,10 +135,11 @@ namespace Heimdall.App.Games
                 GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
                 SelectionMode = DataGridSelectionMode.Single
             };
-            grid.Columns.Add(new DataGridTextColumn { Header = "Context", Binding = new Binding("Context"), Width = new DataGridLength(130) });
+            grid.Columns.Add(new DataGridTextColumn { Header = "Context", Binding = new Binding("Context"), Width = new DataGridLength(125) });
             grid.Columns.Add(new DataGridTextColumn { Header = "Command", Binding = new Binding("Command"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
-            grid.Columns.Add(new DataGridTextColumn { Header = "Bound Input", Binding = new Binding("Input"), Width = new DataGridLength(160) });
-            grid.Columns.Add(new DataGridTextColumn { Header = "Mode", Binding = new Binding("Mode"), Width = new DataGridLength(72) });
+            grid.Columns.Add(new DataGridTextColumn { Header = "Bound Input", Binding = new Binding("Input"), Width = new DataGridLength(155) });
+            grid.Columns.Add(new DataGridTextColumn { Header = "Slot", Binding = new Binding("Slot"), Width = new DataGridLength(72) });
+            grid.Columns.Add(new DataGridTextColumn { Header = "Mode", Binding = new Binding("Mode"), Width = new DataGridLength(76) });
             return grid;
         }
 
@@ -145,6 +155,8 @@ namespace Heimdall.App.Games
             toolbar.Children.Add(_discardButton);
             toolbar.Children.Add(_exportButton);
             toolbar.Children.Add(_exportPngButton);
+            toolbar.Children.Add(_renameButton);
+            toolbar.Children.Add(_duplicateButton);
             toolbar.Children.Add(_deleteButton);
             toolbar.Children.Add(_profileBadge);
             toolbar.Children.Add(_pendingText);
@@ -191,6 +203,24 @@ namespace Heimdall.App.Games
             DockPanel.SetDock(filterRow, Dock.Top);
             middlePanel.Children.Add(bindingsHeaderRow);
             middlePanel.Children.Add(filterRow);
+            if (_context.Backend is IGenericBindingEditor editor)
+            {
+                _slotPicker.ItemsSource = editor.AvailableSlots;
+                _slotPicker.SelectedIndex = 0;
+                PopulateInputChoices(null);
+                var editorPanel = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+                editorPanel.Children.Add(_editorSelectedLabel);
+                var editorRow = new WrapPanel();
+                editorRow.Children.Add(_slotPicker);
+                editorRow.Children.Add(_inputPicker);
+                editorRow.Children.Add(_modifierPicker);
+                editorRow.Children.Add(_modePicker);
+                editorRow.Children.Add(_assignButton);
+                editorRow.Children.Add(_clearBindingButton);
+                editorPanel.Children.Add(editorRow);
+                DockPanel.SetDock(editorPanel, Dock.Bottom);
+                middlePanel.Children.Add(editorPanel);
+            }
             middlePanel.Children.Add(_bindingsGrid);
             Grid.SetColumn(middlePanel, 2);
             grid.Children.Add(middlePanel);
@@ -231,14 +261,19 @@ namespace Heimdall.App.Games
                 else ReloadProfiles(_context.Session?.Id);
             };
             _devicesList.SelectionChanged += (_, _) => { if (!_context.Refreshing) { AutoSelectDrawing(); RefreshBindings(); RenderSelectedDiagram(); } };
-            _drawingPicker.SelectionChanged += (_, _) => { if (!_context.Refreshing) RenderSelectedDiagram(); };
+            _drawingPicker.SelectionChanged += (_, _) => { if (!_context.Refreshing) { PopulateInputChoices(_drawingPicker.SelectedItem as WorkspaceHardware); RenderSelectedDiagram(); } };
             _contextFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) { RefreshBindings(); RenderSelectedDiagram(); } };
             _typeFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) RefreshBindings(); };
             _statusFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) RefreshBindings(); };
             _clearFiltersButton.Click += (_, _) => ClearFiltersClicked();
+            _bindingsGrid.SelectionChanged += (_, _) => { if (!_context.Refreshing) SyncEditorSelection(); };
+            _assignButton.Click += (_, _) => AssignBindingClicked();
+            _clearBindingButton.Click += (_, _) => ClearBindingClicked();
             _importButton.Click += (_, _) => ImportClicked();
             _exportButton.Click += (_, _) => ExportClicked();
             _exportPngButton.Click += (_, _) => ExportPngClicked();
+            _renameButton.Click += (_, _) => RenameClicked();
+            _duplicateButton.Click += (_, _) => DuplicateClicked();
             _deleteButton.Click += (_, _) => DeleteClicked();
             _searchBox.TextChanged += (_, _) => { if (!_context.Refreshing) RefreshBindings(); };
         }
@@ -363,8 +398,11 @@ namespace Heimdall.App.Games
                 _contextFilter.SelectedItem = contexts.Contains(previousContext) ? previousContext : "All";
             });
             _exportButton.IsEnabled = _context.Session is not null && _context.Revision is not null && !HasWorkspaceChanges;
+            _renameButton.IsEnabled = _context.Session is not null;
+            _duplicateButton.IsEnabled = _context.Session is not null;
             _deleteButton.IsEnabled = _context.Session is not null && _context.Revision is not null;
             AutoSelectDrawing();
+            PopulateInputChoices(_drawingPicker.SelectedItem as WorkspaceHardware);
             RefreshBindings();
             RenderSelectedDiagram();
         }
@@ -408,11 +446,140 @@ namespace Heimdall.App.Games
 
         private void ApplyThemeStyles()
         {
-            foreach (var combo in new[] { _gamePicker, _profilePicker, _drawingPicker, _contextFilter, _typeFilter, _statusFilter })
+            foreach (var combo in new[] { _gamePicker, _profilePicker, _drawingPicker, _contextFilter, _typeFilter, _statusFilter, _slotPicker, _inputPicker, _modifierPicker, _modePicker })
                 ApplyStyle(combo, "AppComboBox");
             ApplyStyle(_searchBox, "AppTextBox");
-            ApplyStyle(_clearFiltersButton, "ToolbarActionButton");
+            foreach (var button in new[] { _clearFiltersButton, _assignButton, _clearBindingButton })
+                ApplyStyle(button, "ToolbarActionButton");
             ApplyStyle(_bindingsCountText, "AppLabel");
+            ApplyStyle(_editorSelectedLabel, "AppLabel");
+        }
+
+        private void PopulateInputChoices(WorkspaceHardware? hardware)
+        {
+            var inputs = new List<string>();
+            if (hardware is not null)
+                inputs.AddRange(hardware.Diagram.Controls.Select(c => c.InputKey).Where(k => !string.IsNullOrWhiteSpace(k)));
+            for (var i = 1; i <= 64; i++) inputs.Add("JOY_BTN" + i);
+            inputs.AddRange(["JOY_BTN_POV1_U", "JOY_BTN_POV1_R", "JOY_BTN_POV1_D", "JOY_BTN_POV1_L", "JOY_X", "JOY_Y", "JOY_Z", "JOY_RX", "JOY_RY", "JOY_RZ", "JOY_SLIDER1", "JOY_SLIDER2"]);
+            var distinctInputs = inputs.Distinct(StringComparer.Ordinal).ToArray();
+            var modifiers = new List<string> { "No chord" };
+            for (var i = 1; i <= 32; i++) modifiers.Add("JOY_BTN" + i);
+            _context.WithRefreshing(() =>
+            {
+                var currentInput = _inputPicker.SelectedItem as string;
+                _inputPicker.ItemsSource = distinctInputs;
+                _inputPicker.SelectedItem = currentInput is not null && distinctInputs.Contains(currentInput) ? currentInput : distinctInputs.FirstOrDefault();
+                var currentMod = _modifierPicker.SelectedItem as string;
+                _modifierPicker.ItemsSource = modifiers;
+                _modifierPicker.SelectedItem = currentMod is not null && modifiers.Contains(currentMod) ? currentMod : "No chord";
+            });
+        }
+
+        private void SyncEditorSelection()
+        {
+            if (_context.Backend is not IGenericBindingEditor) return;
+            var row = _bindingsGrid.SelectedItem as GenericGameBindingRow;
+            var hasSession = _context.Session is not null && row is not null;
+            _assignButton.IsEnabled = hasSession;
+            _clearBindingButton.IsEnabled = hasSession && row!.IsAssigned;
+            if (row is null)
+            {
+                _editorSelectedLabel.Text = "Select a command above to assign or clear its binding.";
+                return;
+            }
+            _editorSelectedLabel.Text = $"Selected: {row.Command} ({row.Context})" + (row.IsAssigned ? $" — {row.Input}" : " — Unassigned");
+            _context.WithRefreshing(() =>
+            {
+                if (!string.IsNullOrWhiteSpace(row.Slot)) _slotPicker.SelectedItem = row.Slot;
+                if (!string.IsNullOrWhiteSpace(row.PrimaryKey)) _inputPicker.SelectedItem = row.PrimaryKey;
+                _modifierPicker.SelectedItem = string.IsNullOrWhiteSpace(row.ModifierKey) ? "No chord" : row.ModifierKey;
+                _modePicker.SelectedItem = row.Mode == "Hold" ? "Hold" : "Press";
+            });
+        }
+
+        private void AssignBindingClicked()
+        {
+            if (_context.Session is not { } session || _context.Backend is not IGenericBindingEditor editor
+                || _bindingsGrid.SelectedItem is not GenericGameBindingRow row
+                || _inputPicker.SelectedItem is not string primaryKey)
+                return;
+            try
+            {
+                var slot = _slotPicker.SelectedItem as string ?? editor.AvailableSlots[0];
+                var modifier = _modifierPicker.SelectedItem as string;
+                var keys = !string.IsNullOrWhiteSpace(modifier) && modifier != "No chord"
+                    ? new[] { modifier, primaryKey }
+                    : new[] { primaryKey };
+                var mode = string.Equals(_modePicker.SelectedItem as string, "Hold", StringComparison.Ordinal)
+                    ? Heimdall.Domain.MultiSim.BindingMode.Hold : Heimdall.Domain.MultiSim.BindingMode.Press;
+                session.ApplyNativeEdit(editor.CreateRebindEdit(row.CommandId, slot, keys, mode));
+                RefreshView();
+                SelectCommandRow(row.CommandId);
+                _statusText.Text = $"Assigned {row.Command} ({slot}) → {string.Join(" + ", keys)}. Click Save to persist.";
+            }
+            catch (Exception error) { _statusText.Text = "Unable to assign binding: " + error.Message; }
+        }
+
+        private void ClearBindingClicked()
+        {
+            if (_context.Session is not { } session || _context.Backend is not IGenericBindingEditor editor
+                || _bindingsGrid.SelectedItem is not GenericGameBindingRow row)
+                return;
+            try
+            {
+                var slot = string.IsNullOrWhiteSpace(row.Slot) ? _slotPicker.SelectedItem as string ?? editor.AvailableSlots[0] : row.Slot;
+                session.ApplyNativeEdit(editor.CreateClearEdit(row.CommandId, slot));
+                RefreshView();
+                SelectCommandRow(row.CommandId);
+                _statusText.Text = $"Cleared {row.Command} ({slot}). Click Save to persist.";
+            }
+            catch (Exception error) { _statusText.Text = "Unable to clear binding: " + error.Message; }
+        }
+
+        private void SelectCommandRow(string commandId)
+        {
+            if (_bindingsGrid.ItemsSource is IEnumerable<GenericGameBindingRow> rows)
+            {
+                var match = rows.FirstOrDefault(r => string.Equals(r.CommandId, commandId, StringComparison.Ordinal));
+                if (match is not null)
+                {
+                    _bindingsGrid.SelectedItem = match;
+                    _bindingsGrid.ScrollIntoView(match);
+                }
+            }
+        }
+
+        private void RenameClicked()
+        {
+            if (_context.Session is not { } session) return;
+            var dialog = new GameConfigurationNameWindow(this, "Rename", session.Name);
+            if (dialog.ShowDialog() != true) return;
+            try
+            {
+                GameStoreProfileCatalog.RequireUniqueName(_context.Services.Store, GameBackendId, dialog.ConfigurationName, $"A {GameName} configuration with that name already exists.", session.Id);
+                session.Rename(dialog.ConfigurationName);
+                RefreshView();
+                _statusText.Text = $"Renamed configuration to \"{dialog.ConfigurationName}\". Click Save to persist.";
+            }
+            catch (Exception error) { _statusText.Text = "Unable to rename configuration: " + error.Message; }
+        }
+
+        private void DuplicateClicked()
+        {
+            if (_context.Session is not { } session) return;
+            var dialog = new GameConfigurationNameWindow(this, "Duplicate", session.Name + " copy");
+            if (dialog.ShowDialog() != true) return;
+            try
+            {
+                GameStoreProfileCatalog.RequireUniqueName(_context.Services.Store, GameBackendId, dialog.ConfigurationName, $"A {GameName} configuration with that name already exists.");
+                var clone = session.Snapshot with { Id = Guid.NewGuid(), Name = dialog.ConfigurationName };
+                var revision = _context.Services.Store.Save(clone, null);
+                InstallSession(clone, revision);
+                RememberSavedWorkspace(clone);
+                _statusText.Text = $"Duplicated configuration as \"{clone.Name}\".";
+            }
+            catch (Exception error) { _statusText.Text = "Unable to duplicate configuration: " + error.Message; }
         }
 
         private void ApplyStyle(FrameworkElement element, string resourceKey)
@@ -456,6 +623,7 @@ namespace Heimdall.App.Games
             var assignedCount = allRows.Count(r => r.IsAssigned);
             _bindingsGrid.ItemsSource = filtered;
             _bindingsCountText.Text = $"({filtered.Count} of {allRows.Count} commands · {assignedCount} assigned)";
+            SyncEditorSelection();
         }
 
         private void RenderSelectedDiagram()
