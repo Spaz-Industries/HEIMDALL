@@ -1,0 +1,201 @@
+using Heimdall.Application;
+using Heimdall.Application.Games;
+using Heimdall.Domain.MultiSim;
+using Heimdall.Msfs2020;
+using Xunit;
+
+namespace Heimdall.Tests
+{
+    /// <summary>Verifies MSFS 2020 XML-fragment parsing, lossless round-trip, input codec, editing, validation, and diagram projection.</summary>
+    public sealed class Msfs2020BackendTests
+    {
+        #region BEGIN Public
+        /// <summary>Real captured MSFS 2020 Warthog profile imports, validates, resolves by GUID, projects bindings, and exports losslessly.</summary>
+        [Fact]
+        public void Real_captured_warthog_profile_imports_validates_and_exports_losslessly()
+        {
+            var xml = File.ReadAllText(FixturePath());
+            var backend = new Msfs2020ProfileBackend();
+            var profile = backend.Import("aircraft", new Dictionary<string, string> { ["inputprofile_0867589184"] = xml });
+
+            Assert.Equal("msfs-2020", profile.BackendId);
+            Assert.Equal("Joystick - HOTAS Warthog profile DUNE", profile.Name);
+            var device = Assert.Single(profile.Devices);
+            Assert.Equal("{51FA39B0-CB32-11ED-800A-444553540000}", device.Identity!.InstanceId);
+            Assert.Equal("Joystick - HOTAS Warthog", device.Identity.WindowsName);
+            Assert.Equal((ushort)1026, device.Identity.ProductId);
+
+            Assert.Equal(2, device.Axes.Count);
+            Assert.Contains(device.Axes, axis => axis.SourceAxis == "JOY_X" && axis.CommandId == Msfs2020CommandCatalog.CommandId("SURFACES", "KEY_AXIS_AILERONS_SET"));
+            Assert.Contains(device.Axes, axis => axis.SourceAxis == "JOY_Y" && axis.CommandId == Msfs2020CommandCatalog.CommandId("SURFACES", "KEY_AXIS_ELEVATOR_SET"));
+
+            Assert.Contains(device.Buttons, btn => btn.SourceButton == "JOY_BTN_POV1_U" && btn.Mode == BindingMode.Hold);
+            Assert.Contains(device.Buttons, btn => btn.SourceButton == "JOY_BTN_POV1_L" && btn.Mode == BindingMode.Press);
+            var chord = Assert.Single(device.Buttons, btn => btn.CommandId == Msfs2020CommandCatalog.CommandId("SMART_CAMERA", "KEY_SMART_CAMERA_NEXT"));
+            Assert.Equal("JOY_BTN12", chord.SourceButton);
+            Assert.Equal("JOY_BTN1", Assert.Single(chord.Modifiers).Value);
+
+            var catalog = backend.GetCatalog(profile);
+            Assert.Equal("msfs-2020", catalog.SimId);
+            Assert.True(catalog.Commands.Count >= Msfs2020KnownCommands.All.Count);
+            Assert.Equal("Flaps Incr", catalog.Find(Msfs2020CommandCatalog.CommandId("PLANE", "KEY_FLAPS_INCR"))?.DisplayName);
+            Assert.NotNull(catalog.Find(Msfs2020CommandCatalog.CommandId("AUTOPILOT", "KEY_AP_MASTER")));
+
+            var validation = backend.Validate(profile, backend.ValidationDefinition);
+            Assert.True(validation.IsValid);
+
+            var exported = backend.Export(profile);
+            Assert.Empty(exported.Diagnostics);
+            Assert.Equal(xml, exported.Files["inputprofile_0867589184"]);
+
+            var resolved = backend.ResolveDevice(device.Identity, [new PhysicalDeviceIdentity { InstanceId = "{51FA39B0-CB32-11ED-800A-444553540000}" }]);
+            Assert.Equal("resolved", resolved.Status);
+            Assert.Equal("disconnected", backend.ResolveDevice(device.Identity, []).Status);
+        }
+
+        /// <summary>RebindAction and ClearAction preserve Axes tuning and unrelated bindings across XML fragment serialization.</summary>
+        [Fact]
+        public void Rebind_and_clear_preserve_axes_tuning_and_unrelated_bindings()
+        {
+            var xml = File.ReadAllText(FixturePath());
+            var backend = new Msfs2020ProfileBackend();
+            var profile = backend.Import("aircraft", new Dictionary<string, string> { ["warthog.xml"] = xml });
+
+            var rebound = backend.RebindAction(profile, "PLANE", "KEY_FLAPS_INCR", "Primary", [new(4, "Joystick Button 5")]);
+            var docAfterRebind = new Msfs2020NativeDocument(backend.Export(rebound).Files["warthog.xml"]);
+            Assert.Equal(2, docAfterRebind.Axes.Count);
+            Assert.Equal("-50", docAfterRebind.Axes[0].Sensitivity);
+            Assert.Equal(4, Assert.Single(docAfterRebind.Bindings, b => b.ActionName == "KEY_FLAPS_INCR").Keys[0].Code);
+
+            var withSecondary = backend.RebindAction(rebound, "CUSTOM_CTX", "KEY_CUSTOM_ACT", "Secondary", [new(1, "Joystick Button 2")], flag: 1);
+            var docWithSecondary = new Msfs2020NativeDocument(backend.Export(withSecondary).Files["warthog.xml"]);
+            Assert.Contains(docWithSecondary.Bindings, b => b.ContextName == "CUSTOM_CTX" && b.Slot == "Secondary" && b.Flag == 1);
+
+            var cleared = backend.ClearAction(withSecondary, "CUSTOM_CTX", "KEY_CUSTOM_ACT", "Secondary");
+            var docAfterClear = new Msfs2020NativeDocument(backend.Export(cleared).Files["warthog.xml"]);
+            Assert.DoesNotContain(docAfterClear.Bindings, b => b.ContextName == "CUSTOM_CTX");
+        }
+
+        /// <summary>Msfs2020InputCodec maps buttons, POVs, axes, and unknown keycodes bidirectionally.</summary>
+        [Fact]
+        public void Input_codec_maps_buttons_povs_axes_and_fallbacks()
+        {
+            Assert.Equal("JOY_BTN1", Msfs2020InputCodec.ToCanonicalKey(0, "Joystick Button 1"));
+            Assert.Equal("JOY_BTN12", Msfs2020InputCodec.ToCanonicalKey(11, "Joystick Button 12"));
+            Assert.Equal("JOY_BTN_POV1_U", Msfs2020InputCodec.ToCanonicalKey(256, "Joystick Pov Up"));
+            Assert.Equal("JOY_BTN_POV1_R", Msfs2020InputCodec.ToCanonicalKey(257, "Joystick Pov Right"));
+            Assert.Equal("JOY_BTN_POV1_D", Msfs2020InputCodec.ToCanonicalKey(258, "Joystick Pov Down"));
+            Assert.Equal("JOY_BTN_POV1_L", Msfs2020InputCodec.ToCanonicalKey(259, "JoystickPov Left"));
+            Assert.Equal("JOY_X", Msfs2020InputCodec.ToCanonicalKey(1026, "Joystick L-Axis X "));
+            Assert.Equal("JOY_Y", Msfs2020InputCodec.ToCanonicalKey(1042, "Joystick L-Axis Y "));
+            Assert.Equal("Custom Slider", Msfs2020InputCodec.ToCanonicalKey(9999, " Custom Slider "));
+            Assert.Equal("MSFS_KEY_9999", Msfs2020InputCodec.ToCanonicalKey(9999, ""));
+
+            Assert.True(Msfs2020InputCodec.IsAxis(1026, 2));
+            Assert.True(Msfs2020InputCodec.IsAxis(9999, 4));
+            Assert.False(Msfs2020InputCodec.IsAxis(11, 2));
+
+            Assert.True(Msfs2020InputCodec.TryFromCanonicalKey("JOY_BTN12", out var btnCode, out var btnInfo));
+            Assert.Equal(11, btnCode);
+            Assert.Equal("Joystick Button 12", btnInfo);
+
+            foreach (var (key, expectedCode) in new[] { ("JOY_BTN_POV1_U", 256), ("JOY_BTN_POV1_R", 257), ("JOY_BTN_POV1_D", 258), ("JOY_BTN_POV1_L", 259), ("JOY_X", 1026), ("JOY_Y", 1042) })
+            {
+                Assert.True(Msfs2020InputCodec.TryFromCanonicalKey(key, out var code, out _));
+                Assert.Equal(expectedCode, code);
+            }
+            Assert.False(Msfs2020InputCodec.TryFromCanonicalKey("UNKNOWN_KEY", out var unknownCode, out _));
+            Assert.Equal(-1, unknownCode);
+        }
+
+        /// <summary>Msfs2020DrawingProjection projects button, chord, and axis labels with optional context filtering.</summary>
+        [Fact]
+        public void Drawing_projection_labels_controls_and_filters_by_context()
+        {
+            var xml = File.ReadAllText(FixturePath());
+            var backend = new Msfs2020ProfileBackend();
+            var profile = backend.Import("aircraft", new Dictionary<string, string> { ["warthog.xml"] = xml });
+            var catalog = backend.GetCatalog(profile);
+            var diagram = new UiLayerDiagram("Warthog", null, "warthog.svg", 100, 100, [], [])
+            {
+                Controls =
+                [
+                    new HardwareGraphicControl("btn12", "Button 12", "JOY_BTN12", 0, 0, 10, 10),
+                    new HardwareGraphicControl("axis-x", "X", "JOY_X", 20, 0, 10, 10, true)
+                ]
+            };
+
+            var all = Msfs2020DrawingProjection.Diagram("Warthog", diagram, profile, catalog);
+            Assert.Contains(all.Labels["btn12"], v => v.Text == "Smart Camera Next [Chord]");
+            Assert.Contains(all.Labels["axis-x"], v => v.Text == "Axis Ailerons Set");
+
+            var surfacesOnly = Msfs2020DrawingProjection.Diagram("Warthog", diagram, profile, catalog, "SURFACES");
+            Assert.Empty(surfacesOnly.Labels["btn12"]);
+            Assert.Single(surfacesOnly.Labels["axis-x"]);
+
+            var emptyProfile = new ProfileDocument { BackendId = "msfs-2020", ContextId = "aircraft", ProfileId = "p", Name = "Empty" };
+            var emptyDiagram = Msfs2020DrawingProjection.Diagram("Warthog", diagram, emptyProfile, catalog);
+            Assert.Empty(emptyDiagram.Labels["btn12"]);
+        }
+
+        /// <summary>Malformed XML, missing elements, bad slots, and tampered envelopes fail closed.</summary>
+        [Fact]
+        public void Invalid_inputs_and_malformed_xml_fail_closed()
+        {
+            var backend = new Msfs2020ProfileBackend();
+            Assert.Throws<InvalidDataException>(() => backend.Import("aircraft", new Dictionary<string, string>()));
+            Assert.Throws<InvalidDataException>(() => new Msfs2020NativeDocument("<not-closed"));
+            Assert.Throws<InvalidDataException>(() => new Msfs2020NativeDocument("<FriendlyName>A</FriendlyName><Device DeviceName=\"D\" GUID=\"{1}\" />"));
+            Assert.Throws<InvalidDataException>(() => new Msfs2020NativeDocument("<Version Num=\"1\"/><Device DeviceName=\"D\" GUID=\"{1}\" />"));
+            Assert.Throws<InvalidDataException>(() => new Msfs2020NativeDocument("<Version Num=\"1\"/><FriendlyName>A</FriendlyName>"));
+            Assert.Throws<InvalidDataException>(() => new Msfs2020NativeDocument("<Version Num=\"1\"/><FriendlyName>A</FriendlyName><Device GUID=\"{1}\" />"));
+            Assert.Throws<InvalidDataException>(() => new Msfs2020NativeDocument("<Version Num=\"1\"/><FriendlyName>A</FriendlyName><Device DeviceName=\"D\" GUID=\"{1}\"><Context ContextName=\"C\"><Action ActionName=\"A\"><Primary><KEY>bad</KEY></Primary></Action></Context></Device>"));
+
+            var doc = new Msfs2020NativeDocument("<Version Num=\"1\"/><FriendlyName>A</FriendlyName><Device DeviceName=\"D\" GUID=\"{1}\" />");
+            Assert.Empty(doc.Axes);
+            Assert.Throws<ArgumentException>(() => doc.Rebind("C", "A", "Tertiary", [new(0, "B1")]));
+            Assert.Throws<ArgumentException>(() => doc.Rebind("C", "A", "Primary", []));
+            Assert.Throws<ArgumentException>(() => doc.Clear("C", "A", "Tertiary"));
+
+            var badProfile = new ProfileDocument { BackendId = "msfs-2020", ContextId = "aircraft", ProfileId = "p", Name = "Bad" };
+            var blocked = backend.Export(badProfile);
+            Assert.Empty(blocked.Files);
+            Assert.NotEmpty(blocked.Diagnostics);
+            Assert.Throws<InvalidOperationException>(() => backend.GetCatalog(badProfile));
+        }
+
+        /// <summary>GenericGameCommandFilter projects assigned and unassigned master-palette commands and filters accurately.</summary>
+        [Fact]
+        public void Master_palette_and_command_filters_cover_context_type_status_and_search()
+        {
+            var xml = File.ReadAllText(FixturePath());
+            var backend = new Msfs2020ProfileBackend();
+            var profile = backend.Import("aircraft", new Dictionary<string, string> { ["warthog.xml"] = xml });
+            var catalog = backend.GetCatalog(profile);
+            var rows = GenericGameCommandFilter.BuildRows(profile.Devices[0], catalog.Commands);
+
+            Assert.Equal(catalog.Commands.Count, rows.Count);
+            Assert.Equal(27, GenericGameCommandFilter.Apply(rows, "All", "All types", "Assigned", "").Count);
+            Assert.Equal(catalog.Commands.Count - 27, GenericGameCommandFilter.Apply(rows, "All", "All types", "Unassigned", "").Count);
+
+            var assignedButtons = GenericGameCommandFilter.Apply(rows, "All", "Buttons", "Assigned", "");
+            Assert.Equal(25, assignedButtons.Count);
+            Assert.Contains(assignedButtons, r => r.IsChord);
+
+            var chordsOnly = GenericGameCommandFilter.Apply(rows, "All", "Chords", "Assigned", "");
+            Assert.Equal(2, chordsOnly.Count);
+
+            var assignedAxes = GenericGameCommandFilter.Apply(rows, "Surfaces", "Axes", "Assigned", "");
+            Assert.Equal(2, assignedAxes.Count);
+
+            var autopilotUnassigned = GenericGameCommandFilter.Apply(rows, "Autopilot", "All types", "Unassigned", "master");
+            Assert.Contains(autopilotUnassigned, r => r.Command == "Ap Master" && !r.IsAssigned);
+        }
+        #endregion END Public
+
+        #region BEGIN private helpers
+        private static string FixturePath() =>
+            Path.Combine(AppContext.BaseDirectory, "Fixtures", "Msfs2020", "warthog-dune.xml");
+        #endregion END private helpers
+    }
+}

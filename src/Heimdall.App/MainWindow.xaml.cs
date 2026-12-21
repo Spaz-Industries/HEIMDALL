@@ -99,6 +99,7 @@ namespace Heimdall.App
             InitializeComponent();
             BindMainCommands();
             _changingGame = true; SimulatorPicker.Populate(LandingGamePicker, SimulatorCatalog.Dcs.BackendId, applyEditionGating: true); _changingGame = false;
+            GameSelection.RegisterSimulators(SimulatorCatalog.Default);
             GameSelection.GameRequested += (_, game) => SelectGame(game);
             GameSelection.ContinueRequested += (_, _) => ContinueGame();
             if (_games is not null) ShowGameSelection();

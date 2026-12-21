@@ -39,8 +39,14 @@ namespace Heimdall.Application.Games
         public static SimulatorDescriptor WarThunder { get; } =
             new("war-thunder", "War Thunder", "WarThunder", "WarThunder", "WarThunderWorkspaceWindow", "War Thunder workspace", 3, RequiresNativeHardwareLinks: true);
 
+        /// <summary>Gets the built-in Microsoft Flight Simulator 2020 simulator descriptor.</summary>
+        public static SimulatorDescriptor Msfs2020 { get; } =
+            new("msfs-2020", "MSFS 2020", "MSFS2020", "Msfs2020", "Msfs2020WorkspaceWindow", "MSFS 2020 workspace", 4,
+                CardSubtitle: "Aircraft controller XML profiles",
+                CardActionLabel: "Select controls profile →");
+
         /// <summary>Gets the built-in HEIMDALL simulator catalog.</summary>
-        public static SimulatorCatalog Default { get; } = new([Dcs, EliteDangerous, Squadrons, WarThunder]);
+        public static SimulatorCatalog Default { get; } = new([Dcs, EliteDangerous, Squadrons, WarThunder, Msfs2020]);
 
         /// <summary>Gets all registered simulator descriptors in declaration order.</summary>
         public IReadOnlyList<SimulatorDescriptor> All => _all;

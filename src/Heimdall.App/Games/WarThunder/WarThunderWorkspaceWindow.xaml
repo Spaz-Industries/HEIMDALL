@@ -13,7 +13,7 @@
   </WrapPanel>
   <Expander Grid.Row="1" Header="Configuration and export settings" Margin="0,0,0,6" pres:WorkspaceLayout.Key="war-thunder.configuration">
    <StackPanel Margin="0,6,0,0">
-    <WrapPanel><Button Style="{StaticResource ToolbarActionButton}" x:Name="Import" Content="Add / Import…"/><Button Style="{StaticResource ToolbarActionButton}" x:Name="Duplicate" Content="Duplicate…"/>
+    <WrapPanel><Button Style="{StaticResource ToolbarActionButton}" x:Name="Import" Content="Add / Import…"/><Button Style="{StaticResource ToolbarActionButton}" x:Name="Duplicate" Content="Duplicate…"/><Button Style="{StaticResource ToolbarActionButton}" x:Name="DeleteProfile" Content="Delete…" ToolTip="Delete this saved HEIMDALL configuration. Exported War Thunder files remain in place."/>
      <TextBlock Style="{StaticResource AppLabel}" Text="Profile name:" VerticalAlignment="Center" Margin="8,0"/><TextBox Style="{StaticResource AppTextBox}" x:Name="ProfileName" Width="250" MaxLength="100" AutomationProperties.Name="Profile name"/>
     </WrapPanel>
     <TextBlock Style="{StaticResource Hint}" Text="Export writes a separate review copy. Back up game settings before manually installing it." TextWrapping="Wrap" Margin="0,6,0,0"/>
