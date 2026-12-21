@@ -39,8 +39,12 @@
  <games:GameAssignmentsView.EditorPanel>
     <games:GameAssignmentEditorView x:Name="SelectionEditor">
      <games:GameAssignmentEditorView.NativeEditor><StackPanel>
-     <pres:AssignmentInputPicker x:Name="InputPicker" Style="{StaticResource AppComboBox}"
-         DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="InputPickerChanged"/>
+     <DockPanel>
+      <Button x:Name="CaptureInputButton" Content="Capture…" Style="{StaticResource ActionButton}" Click="CaptureInputClicked"
+              DockPanel.Dock="Right" Margin="6,0,0,0" ToolTip="Press a button, hat, or move an axis on this controller to select its input."/>
+      <pres:AssignmentInputPicker x:Name="InputPicker" Style="{StaticResource AppComboBox}"
+          DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="InputPickerChanged"/>
+     </DockPanel>
      <Expander x:Name="InputDetails" Header="Selected input · assignment and label" pres:WorkspaceLayout.Key="assignments.inspector">
       <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto"><StackPanel>
                 <TextBlock Text="Label" Margin="0,8,0,0" Style="{StaticResource AppLabel}"/>

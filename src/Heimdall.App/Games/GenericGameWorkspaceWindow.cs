@@ -27,6 +27,7 @@ namespace Heimdall.App.Games
         private readonly Button _discardButton = new() { Content = "Discard", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0) };
         private readonly Button _exportButton = new() { Content = "Export…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0) };
         private readonly Button _exportPngButton = new() { Content = "Export PNG…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false };
+        private readonly Button _exportPackButton = new() { Content = "Export Pack…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), ToolTip = "Export PNG reference sheets for all saved profiles in this simulator." };
         private readonly Button _axisCurvesButton = new() { Content = "Axis curves…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false, ToolTip = "Edit per-axis sensitivity, deadzone, neutral, and reactivity curves." };
         private readonly Button _renameButton = new() { Content = "Rename…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false, ToolTip = "Rename this configuration." };
         private readonly Button _duplicateButton = new() { Content = "Duplicate…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false, ToolTip = "Save an independent copy of this configuration." };
@@ -36,6 +37,10 @@ namespace Heimdall.App.Games
         private readonly TextBlock _statusText = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
         private readonly ListBox _devicesList = new() { DisplayMemberPath = "Label" };
         private readonly ComboBox _drawingPicker = new() { DisplayMemberPath = "Label", Margin = new Thickness(0, 4, 0, 0) };
+        private readonly TextBlock _physicalStatusText = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 4) };
+        private readonly ComboBox _physicalPicker = new() { DisplayMemberPath = "Name", Margin = new Thickness(0, 0, 0, 4), ToolTip = "Connected DirectInput controller to link for live input capture." };
+        private readonly Button _linkPhysicalButton = new() { Content = "Link", Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false };
+        private readonly Button _rescanPhysicalButton = new() { Content = "Rescan", Padding = new Thickness(10, 2, 10, 2) };
         private readonly ComboBox _contextFilter = new() { Width = 155, Margin = new Thickness(0, 0, 6, 4), ToolTip = "Filter commands by simulator context." };
         private readonly ComboBox _typeFilter = new() { Width = 110, Margin = new Thickness(0, 0, 6, 4), ItemsSource = new[] { "All types", "Buttons", "Axes", "Chords" }, SelectedIndex = 0, ToolTip = "Filter commands by input type." };
         private readonly ComboBox _statusFilter = new() { Width = 115, Margin = new Thickness(0, 0, 6, 4), ItemsSource = new[] { "All", "Assigned", "Unassigned" }, SelectedIndex = 0, ToolTip = "Filter by assignment status." };
@@ -46,13 +51,16 @@ namespace Heimdall.App.Games
         private readonly TextBlock _editorSelectedLabel = new() { Text = "Select a command above to assign or clear its binding.", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6), TextWrapping = TextWrapping.Wrap };
         private readonly ComboBox _slotPicker = new() { Width = 105, Margin = new Thickness(0, 0, 6, 4), ToolTip = "Target binding slot." };
         private readonly ComboBox _inputPicker = new() { Width = 155, Margin = new Thickness(0, 0, 6, 4), ToolTip = "Primary button, POV direction, or axis." };
+        private readonly Button _captureButton = new() { Content = "Capture…", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 4), IsEnabled = false, ToolTip = "Press a button or move an axis on the linked controller to fill Input." };
         private readonly ComboBox _modifierPicker = new() { Width = 125, Margin = new Thickness(0, 0, 6, 4), ToolTip = "Optional chord modifier button." };
         private readonly ComboBox _modePicker = new() { Width = 85, Margin = new Thickness(0, 0, 6, 4), ItemsSource = new[] { "Press", "Hold" }, SelectedIndex = 0, ToolTip = "Button trigger mode." };
         private readonly Button _assignButton = new() { Content = "Assign", Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(0, 0, 6, 4), IsEnabled = false };
         private readonly Button _clearBindingButton = new() { Content = "Clear binding", Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(0, 0, 0, 4), IsEnabled = false };
         private readonly Image _diagramImage = new() { Stretch = Stretch.Uniform };
         private readonly TextBlock _diagramHint = new() { Text = "Select a controller and drawing to preview bindings.", VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16) };
+        private readonly GenericDirectInputCapture _capture;
         private IReadOnlyList<WorkspaceHardware> _drawings = [];
+        private DetectedDcsDevice[] _physicalDevices = [];
         private byte[]? _lastRenderedPng;
         private bool _disposed;
         private bool _allowClose;
@@ -66,6 +74,7 @@ namespace Heimdall.App.Games
             _module = module;
             EditionAccess.Policy.RequireSimulator(module.Descriptor.BackendId);
             _context = new(module, services);
+            _capture = new(this, OnInputCaptured, message => _statusText.Text = message, UpdateCaptureButton);
             _operations = new(_context, () => { if (_context.Session is { } s) RememberSavedWorkspace(s.Snapshot); RefreshView(); }, RefreshView);
             Title = "HEIMDALL — " + GameName;
             Icon = ApplicationBranding.Icon;
@@ -90,6 +99,7 @@ namespace Heimdall.App.Games
                 {
                     _drawings = await GameWorkspaceServices.HardwareAsync();
                     _context.WithRefreshing(() => _drawingPicker.ItemsSource = _drawings);
+                    RescanPhysicalDevices();
                     AutoSelectDrawing();
                     RenderSelectedDiagram();
                 }
@@ -107,6 +117,7 @@ namespace Heimdall.App.Games
         {
             if (_disposed) return;
             _disposed = true;
+            _capture.Dispose();
             ClearWorkspaceFeatures();
             _context.Dispose();
             GC.SuppressFinalize(this);
@@ -158,6 +169,7 @@ namespace Heimdall.App.Games
             toolbar.Children.Add(_discardButton);
             toolbar.Children.Add(_exportButton);
             toolbar.Children.Add(_exportPngButton);
+            toolbar.Children.Add(_exportPackButton);
             if (_context.Backend is IGenericAxisTuningEditor) toolbar.Children.Add(_axisCurvesButton);
             toolbar.Children.Add(_renameButton);
             toolbar.Children.Add(_duplicateButton);
@@ -180,6 +192,13 @@ namespace Heimdall.App.Games
             var drawingPanel = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
             drawingPanel.Children.Add(new TextBlock { Text = "Controller drawing", FontWeight = FontWeights.SemiBold });
             drawingPanel.Children.Add(_drawingPicker);
+            drawingPanel.Children.Add(new TextBlock { Text = "Physical controller", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 2) });
+            drawingPanel.Children.Add(_physicalStatusText);
+            drawingPanel.Children.Add(_physicalPicker);
+            var physicalButtons = new StackPanel { Orientation = Orientation.Horizontal };
+            physicalButtons.Children.Add(_linkPhysicalButton);
+            physicalButtons.Children.Add(_rescanPhysicalButton);
+            drawingPanel.Children.Add(physicalButtons);
             DockPanel.SetDock(drawingPanel, Dock.Bottom);
             var devicesHeader = new TextBlock { Text = "Controllers", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) };
             DockPanel.SetDock(devicesHeader, Dock.Top);
@@ -217,6 +236,7 @@ namespace Heimdall.App.Games
                 var editorRow = new WrapPanel();
                 editorRow.Children.Add(_slotPicker);
                 editorRow.Children.Add(_inputPicker);
+                editorRow.Children.Add(_captureButton);
                 editorRow.Children.Add(_modifierPicker);
                 editorRow.Children.Add(_modePicker);
                 editorRow.Children.Add(_assignButton);
@@ -264,19 +284,23 @@ namespace Heimdall.App.Games
                 if (ConfirmLeave()) LoadProfile(entry.Id);
                 else ReloadProfiles(_context.Session?.Id);
             };
-            _devicesList.SelectionChanged += (_, _) => { if (!_context.Refreshing) { AutoSelectDrawing(); RefreshBindings(); RenderSelectedDiagram(); } };
+            _devicesList.SelectionChanged += (_, _) => { if (!_context.Refreshing) { _capture.Stop(); AutoSelectDrawing(); RefreshPhysicalState(); RefreshBindings(); RenderSelectedDiagram(); } };
             _drawingPicker.SelectionChanged += (_, _) => { if (!_context.Refreshing) { PopulateInputChoices(_drawingPicker.SelectedItem as WorkspaceHardware); RenderSelectedDiagram(); } };
+            _linkPhysicalButton.Click += (_, _) => LinkPhysicalClicked();
+            _rescanPhysicalButton.Click += (_, _) => RescanPhysicalDevices();
             _contextFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) { RefreshBindings(); RenderSelectedDiagram(); } };
             _typeFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) RefreshBindings(); };
             _statusFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) RefreshBindings(); };
             _clearFiltersButton.Click += (_, _) => ClearFiltersClicked();
             _bindingsGrid.SelectionChanged += (_, _) => { if (!_context.Refreshing) SyncEditorSelection(); };
+            _captureButton.Click += (_, _) => CaptureInputClicked();
             _assignButton.Click += (_, _) => AssignBindingClicked();
             _clearBindingButton.Click += (_, _) => ClearBindingClicked();
             _importButton.Click += (_, _) => ImportClicked();
             _importFolderButton.Click += (_, _) => ImportFolderClicked();
             _exportButton.Click += (_, _) => ExportClicked();
             _exportPngButton.Click += (_, _) => ExportPngClicked();
+            _exportPackButton.Click += (_, _) => ExportPackClicked();
             _axisCurvesButton.Click += (_, _) => AxisCurvesClicked();
             _renameButton.Click += (_, _) => RenameClicked();
             _duplicateButton.Click += (_, _) => DuplicateClicked();
@@ -464,11 +488,13 @@ namespace Heimdall.App.Games
                 _contextFilter.SelectedItem = contexts.Contains(previousContext) ? previousContext : "All";
             });
             _exportButton.IsEnabled = _context.Session is not null && _context.Revision is not null && !HasWorkspaceChanges;
+            _exportPackButton.IsEnabled = GameStoreProfileCatalog.ListEntries(_context.Services.Store, GameBackendId).Length > 0;
             _axisCurvesButton.IsEnabled = _context.Session is not null;
             _renameButton.IsEnabled = _context.Session is not null;
             _duplicateButton.IsEnabled = _context.Session is not null;
             _deleteButton.IsEnabled = _context.Session is not null && _context.Revision is not null;
             AutoSelectDrawing();
+            RefreshPhysicalState();
             PopulateInputChoices(_drawingPicker.SelectedItem as WorkspaceHardware);
             RefreshBindings();
             RenderSelectedDiagram();
@@ -513,13 +539,130 @@ namespace Heimdall.App.Games
 
         private void ApplyThemeStyles()
         {
-            foreach (var combo in new[] { _gamePicker, _profilePicker, _drawingPicker, _contextFilter, _typeFilter, _statusFilter, _slotPicker, _inputPicker, _modifierPicker, _modePicker })
+            foreach (var combo in new[] { _gamePicker, _profilePicker, _drawingPicker, _physicalPicker, _contextFilter, _typeFilter, _statusFilter, _slotPicker, _inputPicker, _modifierPicker, _modePicker })
                 ApplyStyle(combo, "AppComboBox");
             ApplyStyle(_searchBox, "AppTextBox");
-            foreach (var button in new[] { _clearFiltersButton, _assignButton, _clearBindingButton })
+            foreach (var button in new[] { _clearFiltersButton, _captureButton, _assignButton, _clearBindingButton, _linkPhysicalButton, _rescanPhysicalButton })
                 ApplyStyle(button, "ToolbarActionButton");
             ApplyStyle(_bindingsCountText, "AppLabel");
             ApplyStyle(_editorSelectedLabel, "AppLabel");
+            ApplyStyle(_physicalStatusText, "AppLabel");
+        }
+
+        private void RescanPhysicalDevices()
+        {
+            _capture.Stop();
+            _physicalDevices = _context.Services.Discover().Where(d => d.Connected).ToArray();
+            _context.WithRefreshing(() =>
+            {
+                var current = (_physicalPicker.SelectedItem as DetectedDcsDevice)?.PhysicalGuid;
+                _physicalPicker.ItemsSource = _physicalDevices;
+                _physicalPicker.SelectedItem = _physicalDevices.FirstOrDefault(d => d.PhysicalGuid == current) ?? (_physicalDevices.Length > 0 ? _physicalDevices[0] : null);
+            });
+            RefreshPhysicalState();
+        }
+
+        private void RefreshPhysicalState()
+        {
+            var device = (_devicesList.SelectedItem as GenericGameDeviceItem)?.Device;
+            var matched = ResolvePhysicalDevice(device);
+            _linkPhysicalButton.IsEnabled = _context.Session is not null && device is not null && _physicalPicker.SelectedItem is DetectedDcsDevice;
+            if (device is null)
+            {
+                _physicalStatusText.Text = "No controller selected.";
+            }
+            else if (matched is not null)
+            {
+                _physicalStatusText.Text = "Connected: " + matched.Name;
+                _context.WithRefreshing(() => _physicalPicker.SelectedItem = matched);
+            }
+            else
+            {
+                _physicalStatusText.Text = _physicalDevices.Length == 0
+                    ? "No connected DirectInput controllers detected."
+                    : "Not linked — select a connected controller and click Link.";
+            }
+            UpdateCaptureButton();
+        }
+
+        private DetectedDcsDevice? ResolvePhysicalDevice(LogicalDevice? device)
+        {
+            if (device is null || _physicalDevices.Length == 0) return null;
+            if (_context.Session?.HardwarePin(device.LogicalId) is { } pin)
+                return _physicalDevices.FirstOrDefault(d => d.PhysicalGuid == pin.Device.PhysicalGuid);
+            var instanceId = device.Identity?.InstanceId?.Trim('{', '}');
+            if (!string.IsNullOrWhiteSpace(instanceId) && Guid.TryParse(instanceId, out var parsed))
+            {
+                var byGuid = _physicalDevices.FirstOrDefault(d => d.PhysicalGuid == parsed);
+                if (byGuid is not null) return byGuid;
+            }
+            var windowsName = device.Identity?.WindowsName;
+            return string.IsNullOrWhiteSpace(windowsName)
+                ? null
+                : _physicalDevices.FirstOrDefault(d => string.Equals(d.Name, windowsName, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private void LinkPhysicalClicked()
+        {
+            if (_context.Session is not { } session || _devicesList.SelectedItem is not GenericGameDeviceItem item
+                || _physicalPicker.SelectedItem is not DetectedDcsDevice physical)
+                return;
+            try
+            {
+                var drawingId = (_drawingPicker.SelectedItem as WorkspaceHardware)?.DeviceId ?? "";
+                session.Associate(item.Device.LogicalId, drawingId, physical.PhysicalGuid);
+                RefreshPhysicalState();
+                _statusText.Text = $"Linked \"{physical.Name}\". Click Save to keep this hardware link.";
+            }
+            catch (Exception error) { _statusText.Text = "Unable to link controller: " + error.Message; }
+        }
+
+        private void CaptureInputClicked()
+        {
+            if (_capture.Running) { _capture.Stop(); _statusText.Text = "Live capture cancelled."; return; }
+            var device = (_devicesList.SelectedItem as GenericGameDeviceItem)?.Device;
+            var physical = ResolvePhysicalDevice(device) ?? _physicalPicker.SelectedItem as DetectedDcsDevice;
+            if (physical is null)
+            {
+                _statusText.Text = "Connect and link a physical controller before capturing live input.";
+                return;
+            }
+            _capture.Start(physical.PhysicalGuid, physical.Name);
+        }
+
+        private void OnInputCaptured(string canonicalKey)
+        {
+            _context.WithRefreshing(() =>
+            {
+                if (_inputPicker.ItemsSource is IEnumerable<string> existing && !existing.Contains(canonicalKey, StringComparer.Ordinal))
+                    _inputPicker.ItemsSource = existing.Prepend(canonicalKey).ToArray();
+                _inputPicker.SelectedItem = canonicalKey;
+            });
+            _statusText.Text = $"Captured {canonicalKey} — click Assign to bind it.";
+        }
+
+        private void UpdateCaptureButton()
+        {
+            var device = (_devicesList.SelectedItem as GenericGameDeviceItem)?.Device;
+            var hasPhysical = ResolvePhysicalDevice(device) is not null || _physicalPicker.SelectedItem is DetectedDcsDevice;
+            _captureButton.Content = _capture.Running ? "Stop" : "Capture…";
+            _captureButton.IsEnabled = _context.Session is not null && hasPhysical;
+        }
+
+        private void ExportPackClicked()
+        {
+            if (_drawings.Count == 0) { _statusText.Text = "Controller drawings are still loading."; return; }
+            var dialog = new OpenFolderDialog { Title = $"Choose output folder for {GameName} reference pack" };
+            if (dialog.ShowDialog(this) != true) return;
+            try
+            {
+                var (exported, skipped) = GenericReferencePackExporter.ExportAll(
+                    _context.Services.Store, _context.Backend, GameName, GameBackendId, _drawings, FindMatchingDrawing, dialog.FolderName);
+                _statusText.Text = skipped == 0
+                    ? $"Exported {exported} {GameName} reference sheet(s) to {dialog.FolderName}."
+                    : $"Exported {exported} {GameName} reference sheet(s) to {dialog.FolderName} ({skipped} skipped — no matched drawing).";
+            }
+            catch (Exception error) { _statusText.Text = "Reference pack export failed: " + error.Message; }
         }
 
         private void PopulateInputChoices(WorkspaceHardware? hardware)

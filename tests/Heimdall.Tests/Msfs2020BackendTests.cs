@@ -299,6 +299,36 @@ namespace Heimdall.Tests
                 if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
             }
         }
+
+        /// <summary>GenericDirectInputDetector identifies newly pressed buttons, POVs, and axis movements while ignoring held buttons and jitter.</summary>
+        [Fact]
+        public void DirectInput_capture_detector_identifies_buttons_povs_and_axis_movement()
+        {
+            var baseline = new Dictionary<string, double>(StringComparer.Ordinal)
+            {
+                ["JOY_BTN1"] = 1.0,
+                ["JOY_BTN5"] = 0.0,
+                ["JOY_BTN_POV1_U"] = 0.0,
+                ["JOY_X"] = 0.5,
+                ["JOY_Y"] = 0.5
+            };
+
+            // Held button + tiny axis jitter -> idle
+            var idle = new Dictionary<string, double>(baseline, StringComparer.Ordinal) { ["JOY_X"] = 0.52 };
+            Assert.Null(GenericDirectInputDetector.DetectActivatedInput(baseline, idle));
+
+            // New button press edge -> JOY_BTN5
+            var btnPress = new Dictionary<string, double>(baseline, StringComparer.Ordinal) { ["JOY_BTN5"] = 1.0 };
+            Assert.Equal("JOY_BTN5", GenericDirectInputDetector.DetectActivatedInput(baseline, btnPress));
+
+            // POV direction press -> JOY_BTN_POV1_U
+            var povPress = new Dictionary<string, double>(baseline, StringComparer.Ordinal) { ["JOY_BTN_POV1_U"] = 1.0 };
+            Assert.Equal("JOY_BTN_POV1_U", GenericDirectInputDetector.DetectActivatedInput(baseline, povPress));
+
+            // Significant axis move -> JOY_Y
+            var axisMove = new Dictionary<string, double>(baseline, StringComparer.Ordinal) { ["JOY_Y"] = 0.9 };
+            Assert.Equal("JOY_Y", GenericDirectInputDetector.DetectActivatedInput(baseline, axisMove));
+        }
         #endregion END Public
 
         #region BEGIN private helpers

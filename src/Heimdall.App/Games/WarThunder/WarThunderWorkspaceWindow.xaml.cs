@@ -25,6 +25,7 @@ namespace Heimdall.App.Games.WarThunder
         private readonly WarThunderAssignmentEditing _editing;
         private readonly WarThunderAssignmentDrawing _drawing;
         private readonly WarThunderProfileOperations _profiles;
+        private readonly GenericDirectInputCapture _capture;
         private readonly WarThunderProfileSaving _saving;
         private readonly GameCommandDragSource _commandDrag;
         private readonly Func<MessageBoxResult>? _pendingChoice;
@@ -69,6 +70,7 @@ namespace Heimdall.App.Games.WarThunder
                 _controllers.RefreshDevices(); _drawing.ShowDrawing();
             });
             RegisterWorkspaceCleanup(Dispose);
+            _capture = new(this, ApplyCapturedWarThunderInput, msg => Status.Text = msg, () => _assignments.Editor.CaptureInputButton.Content = _capture?.Running == true ? "Stop" : "Capture…");
             WireDevices(); WireAssignments();
             _commandDrag = new(_assignments.Browser.CommandsList, "heimdall.war-thunder.command",
                 () => !WorkspaceActionRunning && !_context.ScanningHardware && _context.Session?.AccessMessage.Length == 0 && !_controllers.Input.Running && _context.PhysicalMap.Inputs.Count > 0);
@@ -150,7 +152,7 @@ namespace Heimdall.App.Games.WarThunder
             if (_disposed) return;
             _disposed = true;
             _controllers.Input.StateChanged -= InputStateChanged;
-            _commandDrag.Dispose(); _controllers.Dispose(); ClearWorkspaceFeatures();
+            _commandDrag.Dispose(); _capture.Dispose(); _controllers.Dispose(); ClearWorkspaceFeatures();
             if (_context.Session is not null) _context.Session.Changed -= SessionChanged;
             _saving.Dispose(); _context.Dispose();
             GC.SuppressFinalize(this);
@@ -176,6 +178,21 @@ namespace Heimdall.App.Games.WarThunder
                 (_pendingChoice?.Invoke() ?? ThemeMessageBox.Show(this, "Save changes to this War Thunder profile?", "Unsaved changes", MessageBoxButton.YesNoCancel)) switch
                 { MessageBoxResult.Yes => GameWorkspaceLeaveDecision.Save, MessageBoxResult.No => GameWorkspaceLeaveDecision.Discard, _ => GameWorkspaceLeaveDecision.Cancel }).GetAwaiter().GetResult();
         }
+        private void ApplyCapturedWarThunderInput(string canonicalKey)
+        {
+            if (_assignments.Editor.Index.ItemsSource is IEnumerable<KeyValuePair<string, string>> items)
+            {
+                var match = items.FirstOrDefault(kv => DcsInputKey.SamePhysicalInput(kv.Key, canonicalKey));
+                if (!string.IsNullOrEmpty(match.Key))
+                {
+                    _assignments.Editor.Index.SelectedValue = match.Key;
+                    Status.Text = $"Captured {match.Value}. Click Apply assignment to bind.";
+                    return;
+                }
+            }
+            Status.Text = $"Captured {canonicalKey}, which is not verified on this War Thunder controller.";
+        }
+
         private string? SelectedDevice => (Controllers.SelectedItem as ListBoxItem)?.Tag as string;
         private void SessionChanged(object? sender, EventArgs e) => Refresh();
         private void InputStateChanged(object? sender, EventArgs e) { _controllers.RefreshDevices(); _editing.RefreshInputState(); }
@@ -231,6 +248,11 @@ namespace Heimdall.App.Games.WarThunder
         private void WireAssignments()
         {
             _assignments.Editor.Editing = _assignments.Editing;
+            _assignments.Editor.CaptureInputButton.Click += (_, _) => _capture.Toggle(() =>
+            {
+                var targetId = (_assignments.Editor.Target.SelectedItem as GameDeviceChoice)?.Id ?? SelectedDevice;
+                return targetId is not null && _context.Session?.HardwarePin(targetId)?.Device is { } dev ? (dev.PhysicalGuid, dev.Name) : null;
+            }, () => _controllers.Input.Stop());
             _assignments.Editor.NativeSelectionChanged += (_, _) => _context.SelectedPhysicalInput = null;
             var browser = _assignments.Browser;
             _assignments.ShowAssignments.Click += (_, _) => { browser.CommandsList.SelectedItem = null; _assignments.CapturedAssignments.IsExpanded = true; _browser.RefreshRecords(); };
