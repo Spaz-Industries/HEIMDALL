@@ -81,7 +81,10 @@ namespace Heimdall.App.Games
             _diagramPresenter = new(_drawingView.Surface);
             _diagramViewport = new(_drawingView.Viewport, _drawingView.Surface, _drawingView.Zoom, module.Descriptor.BackendId + ".diagram.zoom");
             _capture = new(this, OnInputCaptured, message => _statusText.Text = message, UpdateCaptureButton);
-            _operations = new(_context, () => { if (_context.Session is { } s) RememberSavedWorkspace(s.Snapshot); RefreshView(); }, RefreshView);
+            _operations = new(
+                _context,
+                () => { if (_context.Session is { } s) RememberSavedWorkspace(s.Snapshot); RefreshView(); _statusText.Text = $"{GameName} profile saved."; },
+                () => { RefreshView(); _statusText.Text = "Draft changes discarded."; });
             Title = "HEIMDALL — " + GameName;
             Icon = ApplicationBranding.Icon;
             Width = 1360;
@@ -302,6 +305,8 @@ namespace Heimdall.App.Games
             _clearBindingButton.Click += (_, _) => ClearBindingClicked();
             _importButton.Click += (_, _) => ImportClicked();
             _importFolderButton.Click += (_, _) => ImportFolderClicked();
+            _saveButton.Click += SaveClicked;
+            _discardButton.Click += DiscardClicked;
             _exportButton.Click += (_, _) => ExportClicked();
             _exportPngButton.Click += (_, _) => ExportPngClicked();
             _exportPackButton.Click += (_, _) => ExportPackClicked();
@@ -509,6 +514,7 @@ namespace Heimdall.App.Games
             PopulateInputChoices(_drawingPicker.SelectedItem as WorkspaceHardware);
             RefreshBindings();
             RenderSelectedDiagram();
+            RefreshWorkspaceState();
         }
 
         private void AutoSelectDrawing()
@@ -546,6 +552,7 @@ namespace Heimdall.App.Games
             });
             RefreshBindings();
             RenderSelectedDiagram();
+            RefreshWorkspaceState();
         }
 
         private void ApplyThemeStyles()
