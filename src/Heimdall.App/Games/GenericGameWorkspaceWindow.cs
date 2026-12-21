@@ -2,8 +2,8 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using Heimdall.Application;
 using Heimdall.Application.Games;
 using Heimdall.Application.Interfaces;
@@ -56,12 +56,16 @@ namespace Heimdall.App.Games
         private readonly ComboBox _modePicker = new() { Width = 85, Margin = new Thickness(0, 0, 6, 4), ItemsSource = new[] { "Press", "Hold" }, SelectedIndex = 0, ToolTip = "Button trigger mode." };
         private readonly Button _assignButton = new() { Content = "Assign", Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(0, 0, 6, 4), IsEnabled = false };
         private readonly Button _clearBindingButton = new() { Content = "Clear binding", Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(0, 0, 0, 4), IsEnabled = false };
-        private readonly Image _diagramImage = new() { Stretch = Stretch.Uniform };
-        private readonly TextBlock _diagramHint = new() { Text = "Select a controller and drawing to preview bindings.", VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16) };
+        private const string GenericCommandDragFormat = "heimdall.generic.command";
+        private readonly Button _fitDiagramButton = new() { Content = "Fit", Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Fit the controller drawing to the viewport." };
+        private readonly GameDrawingView _drawingView = new();
+        private readonly HardwareDiagramPresenter _diagramPresenter;
+        private readonly DiagramViewport _diagramViewport;
         private readonly GenericDirectInputCapture _capture;
         private IReadOnlyList<WorkspaceHardware> _drawings = [];
         private DetectedDcsDevice[] _physicalDevices = [];
-        private byte[]? _lastRenderedPng;
+        private Point? _dragStart;
+        private string? _selectedCalloutKey;
         private bool _disposed;
         private bool _allowClose;
 
@@ -74,6 +78,8 @@ namespace Heimdall.App.Games
             _module = module;
             EditionAccess.Policy.RequireSimulator(module.Descriptor.BackendId);
             _context = new(module, services);
+            _diagramPresenter = new(_drawingView.Surface);
+            _diagramViewport = new(_drawingView.Viewport, _drawingView.Surface, _drawingView.Zoom, module.Descriptor.BackendId + ".diagram.zoom");
             _capture = new(this, OnInputCaptured, message => _statusText.Text = message, UpdateCaptureButton);
             _operations = new(_context, () => { if (_context.Session is { } s) RememberSavedWorkspace(s.Snapshot); RefreshView(); }, RefreshView);
             Title = "HEIMDALL — " + GameName;
@@ -250,18 +256,13 @@ namespace Heimdall.App.Games
             grid.Children.Add(middlePanel);
 
             var rightPanel = new DockPanel();
-            var diagramHeader = new TextBlock { Text = "Controller diagram preview", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) };
-            DockPanel.SetDock(diagramHeader, Dock.Top);
-            var diagramHost = new Grid();
-            diagramHost.Children.Add(new ScrollViewer
-            {
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                Content = _diagramImage
-            });
-            diagramHost.Children.Add(_diagramHint);
-            rightPanel.Children.Add(diagramHeader);
-            rightPanel.Children.Add(diagramHost);
+            var diagramHeaderRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+            diagramHeaderRow.Children.Add(new TextBlock { Text = "Interactive controller diagram", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+            diagramHeaderRow.Children.Add(_fitDiagramButton);
+            DockPanel.SetDock(diagramHeaderRow, Dock.Top);
+            _drawingView.Hint.Text = "Select a controller and drawing to inspect or drag-and-drop bindings onto callouts.";
+            rightPanel.Children.Add(diagramHeaderRow);
+            rightPanel.Children.Add(_drawingView);
             Grid.SetColumn(rightPanel, 4);
             grid.Children.Add(rightPanel);
 
@@ -293,6 +294,9 @@ namespace Heimdall.App.Games
             _statusFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) RefreshBindings(); };
             _clearFiltersButton.Click += (_, _) => ClearFiltersClicked();
             _bindingsGrid.SelectionChanged += (_, _) => { if (!_context.Refreshing) SyncEditorSelection(); };
+            _bindingsGrid.PreviewMouseLeftButtonDown += (_, e) => _dragStart = e.GetPosition(_bindingsGrid);
+            _bindingsGrid.PreviewMouseMove += BindingsGridMouseMove;
+            _fitDiagramButton.Click += (_, _) => _diagramViewport.Fit();
             _captureButton.Click += (_, _) => CaptureInputClicked();
             _assignButton.Click += (_, _) => AssignBindingClicked();
             _clearBindingButton.Click += (_, _) => ClearBindingClicked();
@@ -369,13 +373,13 @@ namespace Heimdall.App.Games
             catch (Exception error) { _statusText.Text = "Folder import failed: " + error.Message; }
         }
 
-        private void AxisCurvesClicked()
+        private void AxisCurvesClicked(string? initialAxis = null)
         {
             if (_context.Session is not { } session || _context.Backend is not IGenericAxisTuningEditor editor) return;
             try
             {
                 var curves = editor.ReadAxisTuning(session.Snapshot.Profile);
-                var dialog = new GenericAxisTuningWindow(this, GameName, curves);
+                var dialog = new GenericAxisTuningWindow(this, GameName, curves, initialAxis);
                 if (dialog.ShowDialog() != true || dialog.SelectedTuning is not { } updated) return;
                 session.ApplyNativeEdit(editor.CreateAxisTuningEdit(updated));
                 RefreshView();
@@ -413,14 +417,21 @@ namespace Heimdall.App.Games
 
         private void ExportPngClicked()
         {
-            if (_lastRenderedPng is null) return;
-            var device = (_devicesList.SelectedItem as GenericGameDeviceItem)?.Device;
-            var defaultName = (device?.Identity?.WindowsName ?? GameName).Replace(' ', '-') + ".png";
+            if (_context.Session is null || _devicesList.SelectedItem is not GenericGameDeviceItem item || _drawingPicker.SelectedItem is not WorkspaceHardware hardware)
+                return;
+            var defaultName = (item.Device.Identity?.WindowsName ?? GameName).Replace(' ', '-') + ".png";
             var dialog = new SaveFileDialog { Title = "Save controller reference PNG", Filter = "PNG image (*.png)|*.png", FileName = defaultName };
             if (dialog.ShowDialog(this) != true) return;
             try
             {
-                File.WriteAllBytes(dialog.FileName, _lastRenderedPng);
+                var commands = _context.Backend.GetCatalog(_context.Session.Snapshot.Profile).Commands.ToDictionary(c => c.Id, StringComparer.Ordinal);
+                var selectedContext = _contextFilter.SelectedItem as string ?? "All";
+                var title = string.IsNullOrWhiteSpace(item.Device.Identity?.WindowsName) ? hardware.Label : item.Device.Identity.WindowsName;
+                var composite = GameDrawingProjection.CreateComposite(
+                    title, $"{GameName} · {selectedContext}", hardware.Diagram,
+                    control => LabelsForControl(item.Device, commands, control.InputKey, selectedContext));
+                var png = CompositeKneeboardRenderer.Render(hardware.Diagram, composite, $"{GameName} — {_context.Session.Name}");
+                File.WriteAllBytes(dialog.FileName, png);
                 _statusText.Text = "Saved reference PNG to " + dialog.FileName + ".";
             }
             catch (Exception error) { _statusText.Text = "PNG export failed: " + error.Message; }
@@ -542,7 +553,7 @@ namespace Heimdall.App.Games
             foreach (var combo in new[] { _gamePicker, _profilePicker, _drawingPicker, _physicalPicker, _contextFilter, _typeFilter, _statusFilter, _slotPicker, _inputPicker, _modifierPicker, _modePicker })
                 ApplyStyle(combo, "AppComboBox");
             ApplyStyle(_searchBox, "AppTextBox");
-            foreach (var button in new[] { _clearFiltersButton, _captureButton, _assignButton, _clearBindingButton, _linkPhysicalButton, _rescanPhysicalButton })
+            foreach (var button in new[] { _clearFiltersButton, _fitDiagramButton, _captureButton, _assignButton, _clearBindingButton, _linkPhysicalButton, _rescanPhysicalButton })
                 ApplyStyle(button, "ToolbarActionButton");
             ApplyStyle(_bindingsCountText, "AppLabel");
             ApplyStyle(_editorSelectedLabel, "AppLabel");
@@ -838,12 +849,13 @@ namespace Heimdall.App.Games
 
         private void RenderSelectedDiagram()
         {
-            _lastRenderedPng = null;
             _exportPngButton.IsEnabled = false;
             if (_context.Session is null || _devicesList.SelectedItem is not GenericGameDeviceItem item || _drawingPicker.SelectedItem is not WorkspaceHardware hardware)
             {
-                _diagramImage.Source = null;
-                _diagramHint.Visibility = Visibility.Visible;
+                _drawingView.Surface.Children.Clear();
+                _diagramPresenter.Regions.Clear();
+                _drawingView.Hint.Visibility = Visibility.Visible;
+                _drawingView.Feedback.Text = "";
                 return;
             }
             try
@@ -856,25 +868,143 @@ namespace Heimdall.App.Games
                     $"{GameName} · {selectedContext}",
                     hardware.Diagram,
                     control => LabelsForControl(item.Device, commands, control.InputKey, selectedContext));
-                var png = CompositeKneeboardRenderer.Render(hardware.Diagram, composite, $"{GameName} — {_context.Session.Name}");
-                _lastRenderedPng = png;
+                var interactions = BuildDiagramInteractions(item.Device, commands);
+                _diagramPresenter.Show(hardware.Diagram, composite, interactions);
+                HighlightSelectedCallout();
+                _diagramViewport.Fit();
                 _exportPngButton.IsEnabled = true;
-                var bitmap = new BitmapImage();
-                using var stream = new MemoryStream(png);
-                bitmap.BeginInit();
-                bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                bitmap.StreamSource = stream;
-                bitmap.EndInit();
-                bitmap.Freeze();
-                _diagramImage.Source = bitmap;
-                _diagramHint.Visibility = Visibility.Collapsed;
+                _drawingView.Hint.Visibility = Visibility.Collapsed;
             }
             catch (Exception error)
             {
-                _diagramImage.Source = null;
-                _diagramHint.Text = "Diagram preview unavailable: " + error.Message;
-                _diagramHint.Visibility = Visibility.Visible;
+                _drawingView.Surface.Children.Clear();
+                _diagramPresenter.Regions.Clear();
+                _drawingView.Hint.Text = "Diagram preview unavailable: " + error.Message;
+                _drawingView.Hint.Visibility = Visibility.Visible;
             }
+        }
+
+        private HardwareDiagramInteractions BuildDiagramInteractions(LogicalDevice device, Dictionary<string, SimCommand> commands)
+        {
+            var canEdit = _context.Backend is IGenericBindingEditor;
+            var canTune = _context.Backend is IGenericAxisTuningEditor;
+            return new HardwareDiagramInteractions(
+                Select: OnCalloutSelected,
+                Drop: canEdit ? OnCommandDroppedOnCallout : null,
+                CanClear: canEdit ? control => BoundCommandsForControl(device, commands, control.InputKey).Count > 0 : null,
+                Clear: canEdit ? control => ClearControlBinding(device, commands, control) : null,
+                CanTune: canTune ? control => control.IsAxis : null,
+                Tune: canTune ? control => AxisCurvesClicked(GenericAxisKeyMapper.ToCurveAxisName(control.InputKey)) : null,
+                DragFormat: GenericCommandDragFormat,
+                Inspect: control => { _searchBox.Text = control.InputKey; _drawingView.Feedback.Text = $"Filtered bindings for {control.Label} ({control.InputKey})."; },
+                ClearChoices: canEdit ? control => BuildClearChoices(device, commands, control) : null);
+        }
+
+        private void OnCalloutSelected(HardwareGraphicControl control)
+        {
+            _selectedCalloutKey = control.InputKey;
+            HighlightSelectedCallout();
+            _context.WithRefreshing(() =>
+            {
+                if (_inputPicker.ItemsSource is IEnumerable<string> existing && !existing.Contains(control.InputKey, StringComparer.Ordinal))
+                    _inputPicker.ItemsSource = existing.Prepend(control.InputKey).ToArray();
+                _inputPicker.SelectedItem = control.InputKey;
+            });
+            if (_bindingsGrid.ItemsSource is IEnumerable<GenericGameBindingRow> rows)
+            {
+                var match = rows.FirstOrDefault(r => string.Equals(r.PrimaryKey, control.InputKey, StringComparison.Ordinal));
+                if (match is not null)
+                {
+                    _bindingsGrid.SelectedItem = match;
+                    _bindingsGrid.ScrollIntoView(match);
+                }
+            }
+            _drawingView.Feedback.Text = $"Selected {control.Label} ({control.InputKey}) — drag a command here, click Assign, or right-click to clear/tune.";
+        }
+
+        private void HighlightSelectedCallout()
+        {
+            foreach (var (control, outline) in _diagramPresenter.Regions)
+                outline.BorderBrush = string.Equals(control.InputKey, _selectedCalloutKey, StringComparison.Ordinal)
+                    ? Brushes.DeepSkyBlue : Brushes.Transparent;
+        }
+
+        private void BindingsGridMouseMove(object sender, MouseEventArgs e)
+        {
+            if (e.LeftButton != MouseButtonState.Pressed || _dragStart is not { } start
+                || _context.Backend is not IGenericBindingEditor
+                || _bindingsGrid.SelectedItem is not GenericGameBindingRow row)
+                return;
+            var current = e.GetPosition(_bindingsGrid);
+            if (Math.Abs(current.X - start.X) < SystemParameters.MinimumHorizontalDragDistance
+                && Math.Abs(current.Y - start.Y) < SystemParameters.MinimumVerticalDragDistance)
+                return;
+            _dragStart = null;
+            _drawingView.Feedback.Text = $"Drop \"{row.Command}\" onto any callout box on the diagram.";
+            DragDrop.DoDragDrop(_bindingsGrid, new DataObject(GenericCommandDragFormat, row.CommandId), DragDropEffects.Copy);
+        }
+
+        private void OnCommandDroppedOnCallout(HardwareGraphicControl control, string commandId)
+        {
+            if (_context.Session is not { } session || _context.Backend is not IGenericBindingEditor editor) return;
+            try
+            {
+                var slot = _slotPicker.SelectedItem as string ?? editor.AvailableSlots[0];
+                var mode = string.Equals(_modePicker.SelectedItem as string, "Hold", StringComparison.Ordinal)
+                    ? Heimdall.Domain.MultiSim.BindingMode.Hold : Heimdall.Domain.MultiSim.BindingMode.Press;
+                session.ApplyNativeEdit(editor.CreateRebindEdit(commandId, slot, [control.InputKey], mode));
+                _selectedCalloutKey = control.InputKey;
+                RefreshView();
+                SelectCommandRow(commandId);
+                _statusText.Text = $"Bound command to {control.Label} ({control.InputKey}) in {slot} slot. Click Save to persist.";
+            }
+            catch (Exception error) { _statusText.Text = "Unable to drop binding: " + error.Message; }
+        }
+
+        private static List<(string CommandId, string Label, string Slot)> BoundCommandsForControl(
+            LogicalDevice device, Dictionary<string, SimCommand> commands, string inputKey)
+        {
+            var list = new List<(string, string, string)>();
+            foreach (var button in device.Buttons.Where(b => string.Equals(b.SourceButton, inputKey, StringComparison.Ordinal)))
+                list.Add((button.CommandId, commands.GetValueOrDefault(button.CommandId)?.DisplayName ?? button.CommandId, ReadSlot(button.SimSpecific)));
+            foreach (var axis in device.Axes.Where(a => string.Equals(a.SourceAxis, inputKey, StringComparison.Ordinal)))
+                list.Add((axis.CommandId, commands.GetValueOrDefault(axis.CommandId)?.DisplayName ?? axis.CommandId, ReadSlot(axis.SimSpecific)));
+            return list;
+        }
+
+        private HardwareDiagramClearChoice[] BuildClearChoices(
+            LogicalDevice device, Dictionary<string, SimCommand> commands, HardwareGraphicControl control) =>
+            BoundCommandsForControl(device, commands, control.InputKey)
+                .Select(b => new HardwareDiagramClearChoice($"{b.Label} ({b.Slot})", () => ClearSpecificBinding(b.CommandId, b.Label, b.Slot)))
+                .ToArray();
+
+        private void ClearControlBinding(LogicalDevice device, Dictionary<string, SimCommand> commands, HardwareGraphicControl control)
+        {
+            var bound = BoundCommandsForControl(device, commands, control.InputKey);
+            if (bound.Count > 0)
+                ClearSpecificBinding(bound[0].CommandId, bound[0].Label, bound[0].Slot);
+        }
+
+        private void ClearSpecificBinding(string commandId, string label, string slot)
+        {
+            if (_context.Session is not { } session || _context.Backend is not IGenericBindingEditor editor) return;
+            try
+            {
+                session.ApplyNativeEdit(editor.CreateClearEdit(commandId, slot));
+                RefreshView();
+                SelectCommandRow(commandId);
+                _statusText.Text = $"Cleared {label} ({slot}). Click Save to persist.";
+            }
+            catch (Exception error) { _statusText.Text = "Unable to clear binding: " + error.Message; }
+        }
+
+        private static string ReadSlot(Dictionary<string, object>? extensions)
+        {
+            if (extensions is null) return "Primary";
+            foreach (var (key, value) in extensions)
+                if ((key == "slot" || key.EndsWith(".slot", StringComparison.Ordinal)) && value is not null)
+                    return value.ToString() ?? "Primary";
+            return "Primary";
         }
 
         private static IEnumerable<string> LabelsForControl(

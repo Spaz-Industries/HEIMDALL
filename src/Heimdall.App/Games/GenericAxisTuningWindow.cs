@@ -24,7 +24,7 @@ namespace Heimdall.App.Games
         internal GenericAxisTuning? SelectedTuning { get; private set; }
 
         /// <summary>Initializes the dialog with existing captured curves for the active profile.</summary>
-        internal GenericAxisTuningWindow(Window owner, string gameName, IReadOnlyList<GenericAxisTuning> existing)
+        internal GenericAxisTuningWindow(Window owner, string gameName, IReadOnlyList<GenericAxisTuning> existing, string? initialAxis = null)
         {
             Owner = owner;
             Title = gameName + " — Axis Curves";
@@ -41,7 +41,11 @@ namespace Heimdall.App.Games
             _axisPicker.SelectionChanged += (_, _) => LoadAxis(_axisPicker.SelectedItem as string ?? "X");
             Content = BuildLayout();
             ApplyStyles();
-            _axisPicker.SelectedIndex = 0;
+            var initialMatch = !string.IsNullOrWhiteSpace(initialAxis)
+                ? choices.FirstOrDefault(c => string.Equals(c, initialAxis, StringComparison.OrdinalIgnoreCase))
+                : null;
+            if (initialMatch is not null) _axisPicker.SelectedItem = initialMatch;
+            else _axisPicker.SelectedIndex = 0;
         }
         #endregion END Public
 
