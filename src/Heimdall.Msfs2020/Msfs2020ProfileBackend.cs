@@ -90,11 +90,28 @@ namespace Heimdall.Msfs2020
         public string FolderImportDialogTitle => "Choose MSFS 2020 profiles or wgs folder";
 
         /// <inheritdoc/>
+        public string? DefaultImportFolder
+        {
+            get
+            {
+                var wgs = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "Packages", "Microsoft.FlightSimulator_8wekyb3d8bbwe", "SystemAppData", "wgs");
+                return Directory.Exists(wgs) ? wgs : null;
+            }
+        }
+
+        /// <inheritdoc/>
         public IReadOnlyList<string> DiscoverProfileFiles(string folderPath)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(folderPath);
             if (!Directory.Exists(folderPath)) return [];
-            var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
+            var options = new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                IgnoreInaccessible = true,
+                AttributesToSkip = FileAttributes.None
+            };
             var discovered = new List<string>();
             foreach (var file in Directory.EnumerateFiles(folderPath, "*", options))
             {

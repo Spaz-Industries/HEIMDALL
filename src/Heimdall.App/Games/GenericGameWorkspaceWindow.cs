@@ -304,6 +304,8 @@ namespace Heimdall.App.Games
         {
             if (_context.Backend is not IGenericFolderImporter importer || !ConfirmLeave()) return;
             var dialog = new OpenFolderDialog { Title = importer.FolderImportDialogTitle };
+            if (!string.IsNullOrWhiteSpace(importer.DefaultImportFolder) && Directory.Exists(importer.DefaultImportFolder))
+                dialog.InitialDirectory = importer.DefaultImportFolder;
             if (dialog.ShowDialog(this) != true) return;
             try
             {
