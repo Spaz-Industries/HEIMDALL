@@ -14,11 +14,11 @@ namespace Heimdall.App.Games
         private readonly ContentControl _commands = new()
         { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
         private readonly InputTestEventsPanel _inputTestPanel = new() { Visibility = Visibility.Collapsed };
+        private readonly DockPanel _leftColumn = new();
         private readonly Grid _leftHost = new();
-        private readonly StackPanel _modeBar = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6), Visibility = Visibility.Collapsed };
-        private readonly RadioButton _assignMode = new() { Content = "Assign", IsChecked = true, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
-        private readonly RadioButton _testMode = new() { Content = "Test inputs", Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
-        private readonly TextBlock _modeHint = new() { Text = "Select a controller, then a command and input.", VerticalAlignment = VerticalAlignment.Center };
+        private readonly WrapPanel _modeBar = new() { Margin = new Thickness(0, 0, 0, 6), Visibility = Visibility.Collapsed };
+        private readonly RadioButton _assignMode = new() { Content = "Assign", IsChecked = true, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+        private readonly RadioButton _testMode = new() { Content = "Test inputs", VerticalAlignment = VerticalAlignment.Center };
         private readonly ContentControl _controller = new()
         { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
         private readonly ContentControl _editor = new()
@@ -50,17 +50,15 @@ namespace Heimdall.App.Games
             _right.Children.Add(_controller); _right.Children.Add(_editorViewport);
             _right.SizeChanged += (_, _) => UpdatePanelAllocation();
             Grid.SetColumn(_right, 2);
-            _leftHost.Children.Add(_commands);
-            _leftHost.Children.Add(_inputTestPanel);
-            AssignmentWorkspace.Children.Add(_leftHost); AssignmentWorkspace.Children.Add(_right);
             _modeBar.Children.Add(_assignMode);
             _modeBar.Children.Add(_testMode);
-            _modeBar.Children.Add(_modeHint);
-            var frame = new DockPanel();
             DockPanel.SetDock(_modeBar, Dock.Top);
-            frame.Children.Add(_modeBar);
-            frame.Children.Add(AssignmentWorkspace);
-            Content = new AdornerDecorator { Child = frame };
+            _leftHost.Children.Add(_commands);
+            _leftHost.Children.Add(_inputTestPanel);
+            _leftColumn.Children.Add(_modeBar);
+            _leftColumn.Children.Add(_leftHost);
+            AssignmentWorkspace.Children.Add(_leftColumn); AssignmentWorkspace.Children.Add(_right);
+            Content = new AdornerDecorator { Child = AssignmentWorkspace };
             Loaded += (_, _) => { if (!_hostOwnsLifetime) SetMounted(true); };
             Unloaded += (_, _) => { if (!_hostOwnsLifetime) SetMounted(false); };
         }
@@ -70,7 +68,6 @@ namespace Heimdall.App.Games
         internal void EnableInputTestMode(Action? onStopTest = null)
         {
             _modeBar.Visibility = Visibility.Visible;
-            if (TryFindResource("Hint") is Style hintStyle) _modeHint.Style = hintStyle;
             _assignMode.Checked += (_, _) =>
             {
                 _commands.Visibility = Visibility.Visible;
