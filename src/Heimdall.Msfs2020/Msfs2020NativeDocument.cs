@@ -19,14 +19,13 @@ namespace Heimdall.Msfs2020
             var elements = _nodes.OfType<XElement>().ToArray();
             var version = elements.FirstOrDefault(e => e.Name.LocalName == "Version")
                 ?? throw new InvalidDataException("MSFS 2020 profile is missing <Version>.");
-            var friendlyName = elements.FirstOrDefault(e => e.Name.LocalName == "FriendlyName")
-                ?? throw new InvalidDataException("MSFS 2020 profile is missing <FriendlyName>.");
+            var friendlyName = elements.FirstOrDefault(e => e.Name.LocalName == "FriendlyName");
             _device = elements.FirstOrDefault(e => e.Name.LocalName == "Device")
                 ?? throw new InvalidDataException("MSFS 2020 profile is missing <Device>.");
 
             Version = (string?)version.Attribute("Num") ?? "";
-            FriendlyName = friendlyName.Value.Trim();
             DeviceName = RequiredAttribute(_device, "DeviceName");
+            FriendlyName = string.IsNullOrWhiteSpace(friendlyName?.Value) ? DeviceName : friendlyName.Value.Trim();
             DeviceGuid = RequiredAttribute(_device, "GUID");
             ProductId = (string?)_device.Attribute("ProductID") ?? "";
             CompositeId = (string?)_device.Attribute("CompositeID") ?? "";
@@ -106,6 +105,35 @@ namespace Heimdall.Msfs2020
             action?.Element(slot)?.Remove();
             if (action is not null && !action.HasElements) action.Remove();
             if (context is not null && !context.HasElements) context.Remove();
+            return SerializeFragment(cloned);
+        }
+
+        /// <summary>Returns updated XML with one axis curve updated or added inside &lt;Axes&gt; while preserving MSFS attribute spelling and all bindings.</summary>
+        public string SetAxisTuning(Msfs2020AxisTuning tuning)
+        {
+            ArgumentNullException.ThrowIfNull(tuning);
+            ArgumentException.ThrowIfNullOrWhiteSpace(tuning.AxisName);
+
+            var cloned = ParseFragment(RawXml);
+            var device = cloned.OfType<XElement>().First(e => e.Name.LocalName == "Device");
+            var axes = device.Element("Axes");
+            if (axes is null)
+            {
+                axes = new XElement("Axes");
+                device.AddFirst(axes);
+            }
+            var axis = axes.Elements("Axis").FirstOrDefault(e => string.Equals((string?)e.Attribute("AxisName"), tuning.AxisName, StringComparison.OrdinalIgnoreCase));
+            if (axis is null)
+            {
+                axis = new XElement("Axis", new XAttribute("AxisName", tuning.AxisName));
+                axes.Add(axis);
+            }
+            axis.SetAttributeValue("AxisSensitivy", tuning.Sensitivity);
+            axis.SetAttributeValue("AxisSensitivyMinus", tuning.SensitivityMinus);
+            axis.SetAttributeValue("AxisNeutral", tuning.Neutral);
+            axis.SetAttributeValue("AxisDeadZone", tuning.DeadZone);
+            axis.SetAttributeValue("AxisOutDeadZone", tuning.OutDeadZone);
+            axis.SetAttributeValue("AxisResponseRate", tuning.ResponseRate);
             return SerializeFragment(cloned);
         }
         #endregion END Public

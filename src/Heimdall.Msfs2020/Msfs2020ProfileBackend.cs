@@ -8,9 +8,10 @@ using Heimdall.Domain.MultiSim;
 namespace Heimdall.Msfs2020
 {
     /// <summary>Native Microsoft Flight Simulator 2020 profile backend preserving XML fragments losslessly.</summary>
-    public sealed class Msfs2020ProfileBackend : SimProfileBackendBase, IGenericBindingEditor
+    public sealed class Msfs2020ProfileBackend : SimProfileBackendBase, IGenericBindingEditor, IGenericAxisTuningEditor, IGenericFolderImporter
     {
         private const string EvidenceKey = "msfs.v1";
+        private const long MaxImportFileBytes = 4 * 1024 * 1024;
         private static readonly string[] Slots = ["Primary", "Secondary"];
 
         #region BEGIN Public
@@ -83,6 +84,89 @@ namespace Heimdall.Msfs2020
             if (!Msfs2020CommandCatalog.TryParseCommandId(commandId, out var contextName, out var actionName))
                 throw new ArgumentException("Invalid MSFS 2020 command identifier: " + commandId, nameof(commandId));
             return new Msfs2020NativeEdit(this, contextName, actionName, slot);
+        }
+
+        /// <inheritdoc/>
+        public string FolderImportDialogTitle => "Choose MSFS 2020 profiles or wgs folder";
+
+        /// <inheritdoc/>
+        public string? DefaultImportFolder
+        {
+            get
+            {
+                var wgs = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "Packages", "Microsoft.FlightSimulator_8wekyb3d8bbwe", "SystemAppData", "wgs");
+                return Directory.Exists(wgs) ? wgs : null;
+            }
+        }
+
+        /// <inheritdoc/>
+        public IReadOnlyList<string> DiscoverProfileFiles(string folderPath)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(folderPath);
+            if (!Directory.Exists(folderPath)) return [];
+            var options = new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                IgnoreInaccessible = true,
+                AttributesToSkip = FileAttributes.None
+            };
+            var discovered = new List<string>();
+            foreach (var file in Directory.EnumerateFiles(folderPath, "*", options))
+            {
+                try
+                {
+                    var info = new FileInfo(file);
+                    if (info.Length is 0 or > MaxImportFileBytes) continue;
+                    var text = ReadSharedText(file);
+                    if (!text.Contains("<Device", StringComparison.Ordinal) || !text.Contains("<Version", StringComparison.Ordinal))
+                        continue;
+                    _ = new Msfs2020NativeDocument(text);
+                    discovered.Add(file);
+                }
+                catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
+                {
+                    // Skip non-profile, locked, or unreadable container files inside wgs folders.
+                }
+            }
+            return discovered;
+        }
+
+        /// <inheritdoc/>
+        public IReadOnlyList<GenericAxisTuning> ReadAxisTuning(ProfileDocument profile) =>
+            new Msfs2020NativeDocument(ReadEvidence(profile).Xml).Axes
+                .Select(a => new GenericAxisTuning(
+                    a.AxisName,
+                    ParseDouble(a.Sensitivity),
+                    ParseDouble(a.SensitivityMinus),
+                    ParseDouble(a.Neutral),
+                    ParseDouble(a.DeadZone),
+                    ParseDouble(a.OutDeadZone),
+                    ParseDouble(a.ResponseRate, -1)))
+                .ToArray();
+
+        /// <inheritdoc/>
+        public ISimNativeEdit CreateAxisTuningEdit(GenericAxisTuning tuning)
+        {
+            ArgumentNullException.ThrowIfNull(tuning);
+            var native = new Msfs2020AxisTuning(
+                tuning.AxisName.Trim(),
+                FormatNumber(tuning.Sensitivity),
+                FormatNumber(tuning.SensitivityMinus),
+                FormatNumber(tuning.Neutral),
+                FormatNumber(tuning.DeadZone),
+                FormatNumber(tuning.OutDeadZone),
+                FormatNumber(tuning.ResponseRate));
+            return new Msfs2020AxisTuningEdit(this, native);
+        }
+
+        /// <summary>Updates or adds one MSFS 2020 axis tuning curve while preserving all bindings and unrelated XML nodes.</summary>
+        public ProfileDocument SetAxisTuning(ProfileDocument profile, Msfs2020AxisTuning tuning)
+        {
+            var evidence = ReadEvidence(profile);
+            var updatedXml = new Msfs2020NativeDocument(evidence.Xml).SetAxisTuning(tuning);
+            return Project(evidence with { Xml = updatedXml }, new(updatedXml));
         }
 
         /// <summary>Rebinds one MSFS 2020 action slot and re-projects the portable profile while preserving all other XML nodes.</summary>
@@ -194,6 +278,18 @@ namespace Heimdall.Msfs2020
                     SimSpecific = extensions
                 });
             }
+        }
+        private static double ParseDouble(string text, double fallback = 0) =>
+            double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : fallback;
+
+        private static string FormatNumber(double value) =>
+            value.ToString("0.##", CultureInfo.InvariantCulture);
+
+        private static string ReadSharedText(string path)
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
         }
         #endregion END private helpers
     }
