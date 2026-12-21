@@ -248,6 +248,8 @@ namespace Heimdall.App.Games.WarThunder
         private void WireAssignments()
         {
             _assignments.Editor.Editing = _assignments.Editing;
+            _assignments.EnableInputTestMode(() => _controllers.Input.Stop());
+            _assignments.Activity.TextChanged += (_, _) => _assignments.UpdateInputTestEvents(_assignments.Activity.Text);
             _assignments.Editor.CaptureInputButton.Click += (_, _) => _capture.Toggle(() =>
             {
                 var targetId = (_assignments.Editor.Target.SelectedItem as GameDeviceChoice)?.Id ?? SelectedDevice;

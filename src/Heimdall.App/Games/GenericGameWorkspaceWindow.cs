@@ -35,32 +35,44 @@ namespace Heimdall.App.Games
         private readonly TextBlock _profileBadge = new() { VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 12, 0) };
         private readonly TextBlock _pendingText = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
         private readonly TextBlock _statusText = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        private readonly GameFeatureNavigation _featurePicker = new();
+        private readonly FeatureActionBar _featureActions = new() { Margin = new Thickness(0, 4, 0, 6) };
+        private readonly ContentControl _featureContent = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
         private readonly ListBox _devicesList = new() { DisplayMemberPath = "Label" };
-        private readonly ComboBox _drawingPicker = new() { DisplayMemberPath = "Label", Margin = new Thickness(0, 4, 0, 0) };
-        private readonly TextBlock _physicalStatusText = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 4) };
-        private readonly ComboBox _physicalPicker = new() { DisplayMemberPath = "Name", Margin = new Thickness(0, 0, 0, 4), ToolTip = "Connected DirectInput controller to link for live input capture." };
-        private readonly Button _linkPhysicalButton = new() { Content = "Link", Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false };
-        private readonly Button _rescanPhysicalButton = new() { Content = "Rescan", Padding = new Thickness(10, 2, 10, 2) };
-        private readonly ComboBox _contextFilter = new() { Width = 155, Margin = new Thickness(0, 0, 6, 4), ToolTip = "Filter commands by simulator context." };
-        private readonly ComboBox _typeFilter = new() { Width = 110, Margin = new Thickness(0, 0, 6, 4), ItemsSource = new[] { "All types", "Buttons", "Axes", "Chords" }, SelectedIndex = 0, ToolTip = "Filter commands by input type." };
-        private readonly ComboBox _statusFilter = new() { Width = 115, Margin = new Thickness(0, 0, 6, 4), ItemsSource = new[] { "All", "Assigned", "Unassigned" }, SelectedIndex = 0, ToolTip = "Filter by assignment status." };
-        private readonly TextBox _searchBox = new() { Width = 180, Margin = new Thickness(0, 0, 6, 4), ToolTip = "Search commands by name, action ID, bound input, or context." };
-        private readonly Button _clearFiltersButton = new() { Content = "Clear", Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(0, 0, 0, 4) };
+        private readonly TextBlock _deviceDetailsText = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) };
+        private readonly ComboBox _drawingPicker = new() { DisplayMemberPath = "Label", Margin = new Thickness(0, 4, 0, 10), MaxWidth = 360, HorizontalAlignment = HorizontalAlignment.Left };
+        private readonly TextBlock _physicalStatusText = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 6) };
+        private readonly ComboBox _physicalPicker = new() { DisplayMemberPath = "Name", Margin = new Thickness(0, 0, 0, 6), MaxWidth = 360, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Connected DirectInput controller to link for live input testing and capture." };
+        private readonly Button _linkPhysicalButton = new() { Content = "Link", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false };
+        private readonly Button _rescanPhysicalButton = new() { Content = "Rescan", Padding = new Thickness(12, 4, 12, 4) };
+        private readonly Button _startTestButton = new() { Content = "Start input test", Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(8, 0, 0, 0), IsEnabled = false, ToolTip = "Highlight pressed buttons and moved axes live on the diagram." };
+        private readonly Button _stopTestButton = new() { Content = "Stop test", Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(6, 0, 0, 0), IsEnabled = false };
+        private readonly ComboBox _contextFilter = new() { Margin = new Thickness(0, 0, 6, 0), ToolTip = "Filter commands by simulator context." };
+        private readonly ComboBox _typeFilter = new() { Width = 100, Margin = new Thickness(0, 0, 6, 0), ItemsSource = new[] { "All types", "Buttons", "Axes", "Chords" }, SelectedIndex = 0, ToolTip = "Filter commands by input type." };
+        private readonly ComboBox _statusFilter = new() { Width = 105, ItemsSource = new[] { "All", "Assigned", "Unassigned" }, SelectedIndex = 0, ToolTip = "Filter by assignment status." };
+        private readonly TextBox _searchBox = new() { Margin = new Thickness(0, 0, 6, 0), ToolTip = "Search commands by name, action ID, bound input, or context." };
+        private readonly Button _clearFiltersButton = new() { Content = "Clear", Padding = new Thickness(12, 3, 12, 3) };
         private readonly TextBlock _bindingsCountText = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
         private readonly DataGrid _bindingsGrid = BuildBindingsGrid();
         private readonly TextBlock _editorSelectedLabel = new() { Text = "Select a command above to assign or clear its binding.", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6), TextWrapping = TextWrapping.Wrap };
-        private readonly ComboBox _slotPicker = new() { Width = 105, Margin = new Thickness(0, 0, 6, 4), ToolTip = "Target binding slot." };
-        private readonly ComboBox _inputPicker = new() { Width = 155, Margin = new Thickness(0, 0, 6, 4), ToolTip = "Primary button, POV direction, or axis." };
-        private readonly Button _captureButton = new() { Content = "Capture…", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 4), IsEnabled = false, ToolTip = "Press a button or move an axis on the linked controller to fill Input." };
-        private readonly ComboBox _modifierPicker = new() { Width = 125, Margin = new Thickness(0, 0, 6, 4), ToolTip = "Optional chord modifier button." };
-        private readonly ComboBox _modePicker = new() { Width = 85, Margin = new Thickness(0, 0, 6, 4), ItemsSource = new[] { "Press", "Hold" }, SelectedIndex = 0, ToolTip = "Button trigger mode." };
-        private readonly Button _assignButton = new() { Content = "Assign", Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(0, 0, 6, 4), IsEnabled = false };
-        private readonly Button _clearBindingButton = new() { Content = "Clear binding", Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(0, 0, 0, 4), IsEnabled = false };
+        private readonly ComboBox _slotPicker = new() { Width = 96, Margin = new Thickness(0, 0, 6, 0), ToolTip = "Target binding slot." };
+        private readonly ComboBox _inputPicker = new() { Margin = new Thickness(0, 0, 6, 0), ToolTip = "Primary button, POV direction, or axis." };
+        private readonly Button _captureButton = new() { Content = "Capture…", Padding = new Thickness(10, 3, 10, 3), IsEnabled = false, ToolTip = "Press a button or move an axis on the linked controller to fill Input." };
+        private readonly ComboBox _modifierPicker = new() { Width = 105, Margin = new Thickness(0, 0, 6, 0), ToolTip = "Optional chord modifier button." };
+        private readonly ComboBox _modePicker = new() { Width = 78, Margin = new Thickness(0, 0, 6, 0), ItemsSource = new[] { "Press", "Hold" }, SelectedIndex = 0, ToolTip = "Button trigger mode." };
+        private readonly Button _assignButton = new() { Content = "Assign", Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false };
+        private readonly Button _clearBindingButton = new() { Content = "Clear", Padding = new Thickness(12, 3, 12, 3), IsEnabled = false, ToolTip = "Clear the selected binding." };
+        private readonly RadioButton _assignModeRadio = new() { Content = "Assign", IsChecked = true, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+        private readonly RadioButton _testModeRadio = new() { Content = "Test inputs", Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+        private readonly StackPanel _testActionBar = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6), Visibility = Visibility.Collapsed };
+        private readonly DockPanel _commandsPane = new();
+        private readonly InputTestEventsPanel _eventsPanel = new() { Visibility = Visibility.Collapsed };
         private const string GenericCommandDragFormat = "heimdall.generic.command";
         private readonly Button _fitDiagramButton = new() { Content = "Fit", Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Fit the controller drawing to the viewport." };
         private readonly GameDrawingView _drawingView = new();
         private readonly HardwareDiagramPresenter _diagramPresenter;
         private readonly DiagramViewport _diagramViewport;
+        private readonly HardwareInputFeedback _inputFeedback;
         private readonly GenericDirectInputCapture _capture;
         private IReadOnlyList<WorkspaceHardware> _drawings = [];
         private DetectedDcsDevice[] _physicalDevices = [];
@@ -80,6 +92,8 @@ namespace Heimdall.App.Games
             _context = new(module, services);
             _diagramPresenter = new(_drawingView.Surface);
             _diagramViewport = new(_drawingView.Viewport, _drawingView.Surface, _drawingView.Zoom, module.Descriptor.BackendId + ".diagram.zoom");
+            _inputFeedback = new(this, _diagramPresenter, message => _statusText.Text = message, UpdateInputActivity, context: _context);
+            _inputFeedback.StateChanged += (_, _) => UpdateInputTestButtons();
             _capture = new(this, OnInputCaptured, message => _statusText.Text = message, UpdateCaptureButton);
             _operations = new(
                 _context,
@@ -95,10 +109,17 @@ namespace Heimdall.App.Games
             AppearanceManager.SetTarget(this, module.Descriptor.WorkspaceWindowKey);
             AppearanceManager.Attach(this);
             Content = BuildLayout();
+            ConfigureWorkspace(_featureContent, _featureActions,
+            [
+                new("controllers", BuildControllersView),
+                new("assignments", BuildAssignmentsView)
+            ]);
             BindWorkspaceContext(_context, RefreshView);
             ConfigureWorkspaceCommands(_saveButton, _discardButton, _pendingText);
             RegisterWorkspaceCleanup(Dispose);
             WireControls();
+            _context.WithRefreshing(() => _featurePicker.SelectedIndex = 0);
+            NavigateToFeature("controllers");
             ReloadProfiles(initial);
             if (initial is { } id && _context.Services.Store.List().Any(x => x.Id == id && x.BackendId == GameBackendId))
                 LoadProfile(id);
@@ -107,6 +128,7 @@ namespace Heimdall.App.Games
                 try
                 {
                     _drawings = await GameWorkspaceServices.HardwareAsync();
+                    _context.Session?.SetDrawingCatalog(_drawings.Select(d => d.DeviceId).ToArray());
                     _context.WithRefreshing(() => _drawingPicker.ItemsSource = _drawings);
                     RescanPhysicalDevices();
                     AutoSelectDrawing();
@@ -126,6 +148,7 @@ namespace Heimdall.App.Games
         {
             if (_disposed) return;
             _disposed = true;
+            _inputFeedback.Dispose();
             _capture.Dispose();
             ClearWorkspaceFeatures();
             _context.Dispose();
@@ -157,11 +180,11 @@ namespace Heimdall.App.Games
                 GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
                 SelectionMode = DataGridSelectionMode.Single
             };
-            grid.Columns.Add(new DataGridTextColumn { Header = "Context", Binding = new Binding("Context"), Width = new DataGridLength(125) });
-            grid.Columns.Add(new DataGridTextColumn { Header = "Command", Binding = new Binding("Command"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
-            grid.Columns.Add(new DataGridTextColumn { Header = "Bound Input", Binding = new Binding("Input"), Width = new DataGridLength(155) });
-            grid.Columns.Add(new DataGridTextColumn { Header = "Slot", Binding = new Binding("Slot"), Width = new DataGridLength(72) });
-            grid.Columns.Add(new DataGridTextColumn { Header = "Mode", Binding = new Binding("Mode"), Width = new DataGridLength(76) });
+            grid.Columns.Add(new DataGridTextColumn { Header = "Context", Binding = new Binding("Context"), Width = new DataGridLength(105), MinWidth = 75 });
+            grid.Columns.Add(new DataGridTextColumn { Header = "Command", Binding = new Binding("Command"), Width = new DataGridLength(1.6, DataGridLengthUnitType.Star), MinWidth = 160 });
+            grid.Columns.Add(new DataGridTextColumn { Header = "Bound Input", Binding = new Binding("Input"), Width = new DataGridLength(1, DataGridLengthUnitType.Star), MinWidth = 105 });
+            grid.Columns.Add(new DataGridTextColumn { Header = "Slot", Binding = new Binding("Slot"), Width = new DataGridLength(64) });
+            grid.Columns.Add(new DataGridTextColumn { Header = "Mode", Binding = new Binding("Mode"), Width = new DataGridLength(86) });
             return grid;
         }
 
@@ -179,7 +202,6 @@ namespace Heimdall.App.Games
             toolbar.Children.Add(_exportButton);
             toolbar.Children.Add(_exportPngButton);
             toolbar.Children.Add(_exportPackButton);
-            if (_context.Backend is IGenericAxisTuningEditor) toolbar.Children.Add(_axisCurvesButton);
             toolbar.Children.Add(_renameButton);
             toolbar.Children.Add(_duplicateButton);
             toolbar.Children.Add(_deleteButton);
@@ -190,51 +212,118 @@ namespace Heimdall.App.Games
             DockPanel.SetDock(header, Dock.Top);
             root.Children.Add(header);
 
-            var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(250) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.15, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.25, GridUnitType.Star) });
-
-            var leftPanel = new DockPanel();
-            var drawingPanel = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
-            drawingPanel.Children.Add(new TextBlock { Text = "Controller drawing", FontWeight = FontWeights.SemiBold });
-            drawingPanel.Children.Add(_drawingPicker);
-            drawingPanel.Children.Add(new TextBlock { Text = "Physical controller", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 2) });
-            drawingPanel.Children.Add(_physicalStatusText);
-            drawingPanel.Children.Add(_physicalPicker);
-            var physicalButtons = new StackPanel { Orientation = Orientation.Horizontal };
-            physicalButtons.Children.Add(_linkPhysicalButton);
-            physicalButtons.Children.Add(_rescanPhysicalButton);
-            drawingPanel.Children.Add(physicalButtons);
-            DockPanel.SetDock(drawingPanel, Dock.Bottom);
-            var devicesHeader = new TextBlock { Text = "Controllers", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) };
-            DockPanel.SetDock(devicesHeader, Dock.Top);
-            leftPanel.Children.Add(devicesHeader);
-            leftPanel.Children.Add(drawingPanel);
-            leftPanel.Children.Add(_devicesList);
-            Grid.SetColumn(leftPanel, 0);
-            grid.Children.Add(leftPanel);
-
-            var middlePanel = new DockPanel();
-            var filterRow = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
             ApplyThemeStyles();
-            var filterLabel = new TextBlock { Text = "Filter:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 4) };
-            ApplyStyle(filterLabel, "AppLabel");
-            filterRow.Children.Add(filterLabel);
-            filterRow.Children.Add(_contextFilter);
-            filterRow.Children.Add(_typeFilter);
-            filterRow.Children.Add(_statusFilter);
-            filterRow.Children.Add(_searchBox);
-            filterRow.Children.Add(_clearFiltersButton);
+            _featurePicker.Items.Add(new ListBoxItem { Content = "Controllers" });
+            _featurePicker.Items.Add(new ListBoxItem { Content = "Assignments & Testing" });
+
+            var navHost = new DockPanel();
+            DockPanel.SetDock(_featurePicker, Dock.Top);
+            DockPanel.SetDock(_featureActions, Dock.Top);
+            navHost.Children.Add(_featurePicker);
+            navHost.Children.Add(_featureActions);
+
+            var workspaceGrid = new Grid();
+            workspaceGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(250) });
+            workspaceGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
+            workspaceGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            var controllersPane = new DockPanel();
+            var devicesHeader = new TextBlock { Text = "Controllers in profile", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) };
+            ApplyStyle(devicesHeader, "AppLabel");
+            DockPanel.SetDock(devicesHeader, Dock.Top);
+            controllersPane.Children.Add(devicesHeader);
+            controllersPane.Children.Add(_devicesList);
+            Grid.SetColumn(controllersPane, 0);
+            workspaceGrid.Children.Add(controllersPane);
+
+            Grid.SetColumn(_featureContent, 2);
+            workspaceGrid.Children.Add(_featureContent);
+            navHost.Children.Add(workspaceGrid);
+
+            root.Children.Add(navHost);
+            return root;
+        }
+
+        private UserControl BuildControllersView()
+        {
+            var panel = new StackPanel { Margin = new Thickness(4) };
+            var heading = new TextBlock { Text = "Controller setup & hardware link", FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
+            ApplyStyle(heading, "AppLabel");
+            panel.Children.Add(heading);
+            panel.Children.Add(_deviceDetailsText);
+
+            var drawingLabel = new TextBlock { Text = "Controller drawing", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 2) };
+            ApplyStyle(drawingLabel, "AppLabel");
+            panel.Children.Add(drawingLabel);
+            panel.Children.Add(_drawingPicker);
+
+            var physicalLabel = new TextBlock { Text = "Physical DirectInput controller", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 2) };
+            ApplyStyle(physicalLabel, "AppLabel");
+            panel.Children.Add(physicalLabel);
+            panel.Children.Add(_physicalStatusText);
+            panel.Children.Add(_physicalPicker);
+
+            var actionRow = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+            actionRow.Children.Add(_linkPhysicalButton);
+            actionRow.Children.Add(_rescanPhysicalButton);
+            if (_context.Backend is IGenericAxisTuningEditor)
+            {
+                _axisCurvesButton.Margin = new Thickness(12, 0, 0, 0);
+                actionRow.Children.Add(_axisCurvesButton);
+            }
+            panel.Children.Add(actionRow);
+            return new UserControl { Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = panel } };
+        }
+
+        private UserControl BuildAssignmentsView()
+        {
+            var outer = new DockPanel();
+            var modeRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+            var modeHint = new TextBlock { Text = "Select a controller, then a command and input.", VerticalAlignment = VerticalAlignment.Center };
+            ApplyStyle(modeHint, "Hint");
+            modeRow.Children.Add(_assignModeRadio);
+            modeRow.Children.Add(_testModeRadio);
+            modeRow.Children.Add(modeHint);
+            DockPanel.SetDock(modeRow, Dock.Top);
+
+            _startTestButton.Margin = new Thickness(0, 0, 6, 0);
+            _stopTestButton.Margin = new Thickness(0);
+            _testActionBar.Children.Add(_startTestButton);
+            _testActionBar.Children.Add(_stopTestButton);
+            DockPanel.SetDock(_testActionBar, Dock.Top);
+
+            var split = new Grid();
+            split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.15, GridUnitType.Star), MinWidth = 420 });
+            split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+            split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.05, GridUnitType.Star), MinWidth = 360 });
+
             var bindingsHeaderRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
             bindingsHeaderRow.Children.Add(new TextBlock { Text = "Commands & Bindings", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
             bindingsHeaderRow.Children.Add(_bindingsCountText);
+
+            var filterBlock = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
+            var filterRow1 = new Grid { Margin = new Thickness(0, 0, 0, 4) };
+            filterRow1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            filterRow1.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            filterRow1.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(_contextFilter, 0);
+            Grid.SetColumn(_typeFilter, 1);
+            Grid.SetColumn(_statusFilter, 2);
+            filterRow1.Children.Add(_contextFilter);
+            filterRow1.Children.Add(_typeFilter);
+            filterRow1.Children.Add(_statusFilter);
+
+            var filterRow2 = new DockPanel();
+            DockPanel.SetDock(_clearFiltersButton, Dock.Right);
+            filterRow2.Children.Add(_clearFiltersButton);
+            filterRow2.Children.Add(_searchBox);
+            filterBlock.Children.Add(filterRow1);
+            filterBlock.Children.Add(filterRow2);
+
             DockPanel.SetDock(bindingsHeaderRow, Dock.Top);
-            DockPanel.SetDock(filterRow, Dock.Top);
-            middlePanel.Children.Add(bindingsHeaderRow);
-            middlePanel.Children.Add(filterRow);
+            DockPanel.SetDock(filterBlock, Dock.Top);
+            _commandsPane.Children.Add(bindingsHeaderRow);
+            _commandsPane.Children.Add(filterBlock);
             if (_context.Backend is IGenericBindingEditor editor)
             {
                 _slotPicker.ItemsSource = editor.AvailableSlots;
@@ -242,35 +331,57 @@ namespace Heimdall.App.Games
                 PopulateInputChoices(null);
                 var editorPanel = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
                 editorPanel.Children.Add(_editorSelectedLabel);
-                var editorRow = new WrapPanel();
-                editorRow.Children.Add(_slotPicker);
-                editorRow.Children.Add(_inputPicker);
-                editorRow.Children.Add(_captureButton);
-                editorRow.Children.Add(_modifierPicker);
-                editorRow.Children.Add(_modePicker);
-                editorRow.Children.Add(_assignButton);
-                editorRow.Children.Add(_clearBindingButton);
-                editorPanel.Children.Add(editorRow);
+
+                var editorRow1 = new Grid { Margin = new Thickness(0, 0, 0, 4) };
+                editorRow1.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                editorRow1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                editorRow1.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                Grid.SetColumn(_slotPicker, 0);
+                Grid.SetColumn(_inputPicker, 1);
+                Grid.SetColumn(_captureButton, 2);
+                editorRow1.Children.Add(_slotPicker);
+                editorRow1.Children.Add(_inputPicker);
+                editorRow1.Children.Add(_captureButton);
+
+                var editorRow2 = new StackPanel { Orientation = Orientation.Horizontal };
+                editorRow2.Children.Add(_modifierPicker);
+                editorRow2.Children.Add(_modePicker);
+                editorRow2.Children.Add(_assignButton);
+                editorRow2.Children.Add(_clearBindingButton);
+
+                editorPanel.Children.Add(editorRow1);
+                editorPanel.Children.Add(editorRow2);
                 DockPanel.SetDock(editorPanel, Dock.Bottom);
-                middlePanel.Children.Add(editorPanel);
+                _commandsPane.Children.Add(editorPanel);
             }
-            middlePanel.Children.Add(_bindingsGrid);
-            Grid.SetColumn(middlePanel, 2);
-            grid.Children.Add(middlePanel);
+            _commandsPane.Children.Add(_bindingsGrid);
+
+            var leftHost = new Grid();
+            leftHost.Children.Add(_commandsPane);
+            leftHost.Children.Add(_eventsPanel);
+            Grid.SetColumn(leftHost, 0);
+            split.Children.Add(leftHost);
+
+            var splitter = new GridSplitter { Width = 6, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Stretch, Background = Brushes.Transparent, ResizeBehavior = GridResizeBehavior.PreviousAndNext };
+            Grid.SetColumn(splitter, 1);
+            split.Children.Add(splitter);
 
             var rightPanel = new DockPanel();
-            var diagramHeaderRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
-            diagramHeaderRow.Children.Add(new TextBlock { Text = "Interactive controller diagram", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+            var diagramHeaderRow = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+            DockPanel.SetDock(_fitDiagramButton, Dock.Right);
             diagramHeaderRow.Children.Add(_fitDiagramButton);
+            diagramHeaderRow.Children.Add(new TextBlock { Text = "Interactive diagram", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
             DockPanel.SetDock(diagramHeaderRow, Dock.Top);
-            _drawingView.Hint.Text = "Select a controller and drawing to inspect or drag-and-drop bindings onto callouts.";
+            _drawingView.Hint.Text = "Select a controller and drawing on the Controllers tab to inspect, drag-and-drop, or test inputs.";
             rightPanel.Children.Add(diagramHeaderRow);
             rightPanel.Children.Add(_drawingView);
-            Grid.SetColumn(rightPanel, 4);
-            grid.Children.Add(rightPanel);
+            Grid.SetColumn(rightPanel, 2);
+            split.Children.Add(rightPanel);
 
-            root.Children.Add(grid);
-            return root;
+            outer.Children.Add(modeRow);
+            outer.Children.Add(_testActionBar);
+            outer.Children.Add(split);
+            return new UserControl { Content = outer };
         }
 
         private void WireControls()
@@ -288,10 +399,22 @@ namespace Heimdall.App.Games
                 if (ConfirmLeave()) LoadProfile(entry.Id);
                 else ReloadProfiles(_context.Session?.Id);
             };
-            _devicesList.SelectionChanged += (_, _) => { if (!_context.Refreshing) { _capture.Stop(); AutoSelectDrawing(); RefreshPhysicalState(); RefreshBindings(); RenderSelectedDiagram(); } };
+            _featurePicker.SelectionChanged += (_, _) =>
+            {
+                if (_context.Refreshing) return;
+                var key = _featurePicker.SelectedIndex == 1 ? "assignments" : "controllers";
+                if (CurrentFeatureKey != key) { _inputFeedback.Stop(); _capture.Stop(); }
+                NavigateToFeature(key);
+                if (key == "assignments") RenderSelectedDiagram();
+            };
+            _devicesList.SelectionChanged += (_, _) => { if (!_context.Refreshing) { _inputFeedback.Stop(); _capture.Stop(); AutoSelectDrawing(); RefreshPhysicalState(); RefreshBindings(); RenderSelectedDiagram(); } };
             _drawingPicker.SelectionChanged += (_, _) => { if (!_context.Refreshing) { PopulateInputChoices(_drawingPicker.SelectedItem as WorkspaceHardware); RenderSelectedDiagram(); } };
             _linkPhysicalButton.Click += (_, _) => LinkPhysicalClicked();
             _rescanPhysicalButton.Click += (_, _) => RescanPhysicalDevices();
+            _startTestButton.Click += (_, _) => StartInputTestClicked();
+            _stopTestButton.Click += (_, _) => _inputFeedback.Stop();
+            _assignModeRadio.Checked += (_, _) => SetTestMode(false);
+            _testModeRadio.Checked += (_, _) => SetTestMode(true);
             _contextFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) { RefreshBindings(); RenderSelectedDiagram(); } };
             _typeFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) RefreshBindings(); };
             _statusFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) RefreshBindings(); };
@@ -458,7 +581,8 @@ namespace Heimdall.App.Games
         {
             _context.Session = new GameProfileSession(
                 _context.Backend, workspace, EditionAccess.Policy,
-                [], () => _context.Services.CurrentDevices);
+                _drawings.Select(d => d.DeviceId).ToArray(),
+                () => _physicalDevices.Length > 0 ? _physicalDevices : _context.Services.CurrentDevices);
             _context.Revision = revision;
             ReloadProfiles(workspace.Id);
             RefreshView();
@@ -560,11 +684,13 @@ namespace Heimdall.App.Games
             foreach (var combo in new[] { _gamePicker, _profilePicker, _drawingPicker, _physicalPicker, _contextFilter, _typeFilter, _statusFilter, _slotPicker, _inputPicker, _modifierPicker, _modePicker })
                 ApplyStyle(combo, "AppComboBox");
             ApplyStyle(_searchBox, "AppTextBox");
-            foreach (var button in new[] { _clearFiltersButton, _fitDiagramButton, _captureButton, _assignButton, _clearBindingButton, _linkPhysicalButton, _rescanPhysicalButton })
+            foreach (var button in new[] { _clearFiltersButton, _fitDiagramButton, _startTestButton, _stopTestButton, _captureButton, _assignButton, _clearBindingButton, _linkPhysicalButton, _rescanPhysicalButton })
                 ApplyStyle(button, "ToolbarActionButton");
             ApplyStyle(_bindingsCountText, "AppLabel");
             ApplyStyle(_editorSelectedLabel, "AppLabel");
             ApplyStyle(_physicalStatusText, "AppLabel");
+            ApplyStyle(_deviceDetailsText, "AppLabel");
+            ApplyStyle(_devicesList, "WorkspaceControllerList");
         }
 
         private void RescanPhysicalDevices()
@@ -587,20 +713,69 @@ namespace Heimdall.App.Games
             _linkPhysicalButton.IsEnabled = _context.Session is not null && device is not null && _physicalPicker.SelectedItem is DetectedDcsDevice;
             if (device is null)
             {
+                _deviceDetailsText.Text = "Import or select a saved configuration to inspect its bound controllers.";
                 _physicalStatusText.Text = "No controller selected.";
-            }
-            else if (matched is not null)
-            {
-                _physicalStatusText.Text = "Connected: " + matched.Name;
-                _context.WithRefreshing(() => _physicalPicker.SelectedItem = matched);
             }
             else
             {
-                _physicalStatusText.Text = _physicalDevices.Length == 0
-                    ? "No connected DirectInput controllers detected."
-                    : "Not linked — select a connected controller and click Link.";
+                var name = string.IsNullOrWhiteSpace(device.Identity?.WindowsName) ? device.LogicalId : device.Identity.WindowsName;
+                var guid = device.Identity?.InstanceId ?? "none";
+                _deviceDetailsText.Text = $"{name} · {device.Buttons.Count} button(s), {device.Axes.Count} axis binding(s)\nDevice ID: {device.LogicalId}\nCaptured GUID: {guid}";
+                if (matched is not null)
+                {
+                    _physicalStatusText.Text = "Connected: " + matched.Name;
+                    _context.WithRefreshing(() => _physicalPicker.SelectedItem = matched);
+                }
+                else
+                {
+                    _physicalStatusText.Text = _physicalDevices.Length == 0
+                        ? "No connected DirectInput controllers detected."
+                        : "Not linked — select a connected controller and click Link.";
+                }
             }
             UpdateCaptureButton();
+            UpdateInputTestButtons();
+        }
+
+        private void StartInputTestClicked()
+        {
+            var device = (_devicesList.SelectedItem as GenericGameDeviceItem)?.Device;
+            var physical = ResolvePhysicalDevice(device) ?? _physicalPicker.SelectedItem as DetectedDcsDevice;
+            if (physical is null)
+            {
+                _statusText.Text = "Connect and link a physical controller on the Controllers tab before testing inputs.";
+                return;
+            }
+            _capture.Stop();
+            try
+            {
+                var pin = (device is not null ? _context.Session?.HardwarePin(device.LogicalId) : null)
+                    ?? new GameHardwarePin((_drawingPicker.SelectedItem as WorkspaceHardware)?.DeviceId ?? "", physical);
+                _inputFeedback.Start(pin, _physicalDevices);
+            }
+            catch (Exception error) { _statusText.Text = "Unable to start input test: " + error.Message; }
+        }
+
+        private void SetTestMode(bool testing)
+        {
+            _commandsPane.Visibility = testing ? Visibility.Collapsed : Visibility.Visible;
+            _eventsPanel.Visibility = testing ? Visibility.Visible : Visibility.Collapsed;
+            _testActionBar.Visibility = testing ? Visibility.Visible : Visibility.Collapsed;
+            if (!testing) _inputFeedback.Stop();
+        }
+
+        private void UpdateInputActivity(string text)
+        {
+            _drawingView.Activity.Visibility = Visibility.Collapsed;
+            _eventsPanel.UpdateSample(text);
+        }
+
+        private void UpdateInputTestButtons()
+        {
+            var device = (_devicesList.SelectedItem as GenericGameDeviceItem)?.Device;
+            var hasPhysical = ResolvePhysicalDevice(device) is not null || _physicalPicker.SelectedItem is DetectedDcsDevice;
+            _startTestButton.IsEnabled = _context.Session is not null && hasPhysical && !_inputFeedback.Running;
+            _stopTestButton.IsEnabled = _inputFeedback.Running;
         }
 
         private DetectedDcsDevice? ResolvePhysicalDevice(LogicalDevice? device)
@@ -645,6 +820,7 @@ namespace Heimdall.App.Games
                 _statusText.Text = "Connect and link a physical controller before capturing live input.";
                 return;
             }
+            _inputFeedback.Stop();
             _capture.Start(physical.PhysicalGuid, physical.Name);
         }
 
@@ -1037,14 +1213,18 @@ namespace Heimdall.App.Games
             }
         }
 
-        private bool ConfirmLeave() =>
-            ConfirmWorkspaceLeaveAsync(() =>
+        private bool ConfirmLeave()
+        {
+            _inputFeedback.Stop();
+            _capture.Stop();
+            return ConfirmWorkspaceLeaveAsync(() =>
                 ThemeMessageBox.Show(this, $"Save changes to this {GameName} profile?", "Unsaved changes", MessageBoxButton.YesNoCancel, MessageBoxImage.Question) switch
                 {
                     MessageBoxResult.Yes => GameWorkspaceLeaveDecision.Save,
                     MessageBoxResult.No => GameWorkspaceLeaveDecision.Discard,
                     _ => GameWorkspaceLeaveDecision.Cancel
                 }).GetAwaiter().GetResult();
+        }
 
         private static string ReadSharedText(string path)
         {
