@@ -54,6 +54,21 @@ namespace Heimdall.Msfs2020
         /// <summary>Builds a stable scoped command identifier from MSFS context and action names.</summary>
         public static string CommandId(string contextName, string actionName) =>
             $"msfs-2020:{Uri.EscapeDataString(contextName)}:{Uri.EscapeDataString(actionName)}";
+
+        /// <summary>Parses a scoped MSFS 2020 command identifier back into its native context and action names.</summary>
+        public static bool TryParseCommandId(string commandId, out string contextName, out string actionName)
+        {
+            contextName = "";
+            actionName = "";
+            if (string.IsNullOrWhiteSpace(commandId) || !commandId.StartsWith("msfs-2020:", StringComparison.Ordinal))
+                return false;
+            var rest = commandId["msfs-2020:".Length..];
+            var separator = rest.IndexOf(':');
+            if (separator <= 0 || separator >= rest.Length - 1) return false;
+            contextName = Uri.UnescapeDataString(rest[..separator]);
+            actionName = Uri.UnescapeDataString(rest[(separator + 1)..]);
+            return contextName.Length > 0 && actionName.Length > 0;
+        }
         #endregion END Public
 
         #region BEGIN private helpers

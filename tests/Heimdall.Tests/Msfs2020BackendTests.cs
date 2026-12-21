@@ -1,7 +1,9 @@
 using Heimdall.Application;
 using Heimdall.Application.Games;
+using Heimdall.Application.Interfaces;
 using Heimdall.Domain.MultiSim;
 using Heimdall.Msfs2020;
+using Heimdall.TestSupport;
 using Xunit;
 
 namespace Heimdall.Tests
@@ -190,6 +192,57 @@ namespace Heimdall.Tests
 
             var autopilotUnassigned = GenericGameCommandFilter.Apply(rows, "Autopilot", "All types", "Unassigned", "master");
             Assert.Contains(autopilotUnassigned, r => r.Command == "Ap Master" && !r.IsAssigned);
+        }
+
+        /// <summary>IGenericBindingEditor stages button, chord, axis, secondary-slot, and clear edits through GameProfileSession with full discard/rename support.</summary>
+        [Fact]
+        public void Generic_binding_editor_stages_rebind_chord_axis_clear_and_rename_through_session()
+        {
+            var xml = File.ReadAllText(FixturePath());
+            var backend = new Msfs2020ProfileBackend();
+            var profile = backend.Import("aircraft", new Dictionary<string, string> { ["warthog.xml"] = xml });
+            var workspace = new GameWorkspace(1, Guid.NewGuid(), profile.Name, profile, new());
+            using var issuer = new OwnerLicenseTestIssuer();
+            var session = new GameProfileSession(backend, workspace, issuer.Policy, [], () => []);
+
+            var editor = backend;
+            Assert.Equal(["Primary", "Secondary"], editor.AvailableSlots);
+
+            var apMasterId = Msfs2020CommandCatalog.CommandId("AUTOPILOT", "KEY_AP_MASTER");
+            Assert.True(Msfs2020CommandCatalog.TryParseCommandId(apMasterId, out var parsedCtx, out var parsedAct));
+            Assert.Equal("AUTOPILOT", parsedCtx);
+            Assert.Equal("KEY_AP_MASTER", parsedAct);
+            Assert.False(Msfs2020CommandCatalog.TryParseCommandId("invalid", out _, out _));
+
+            // Assign unassigned master-palette command as a chord in Primary slot
+            session.ApplyNativeEdit(editor.CreateRebindEdit(apMasterId, "Primary", ["JOY_BTN1", "JOY_BTN5"], BindingMode.Hold));
+            Assert.True(session.HasChanges);
+            var boundAp = Assert.Single(session.Snapshot.Profile.Devices[0].Buttons, b => b.CommandId == apMasterId);
+            Assert.Equal("JOY_BTN5", boundAp.SourceButton);
+            Assert.Equal("JOY_BTN1", Assert.Single(boundAp.Modifiers).Value);
+            Assert.Equal(BindingMode.Hold, boundAp.Mode);
+
+            // Assign an axis command to JOY_Z in Secondary slot
+            var throttleId = Msfs2020CommandCatalog.CommandId("ENGINES", "KEY_AXIS_THROTTLE_SET");
+            session.ApplyNativeEdit(editor.CreateRebindEdit(throttleId, "Secondary", ["JOY_Z"], BindingMode.Press));
+            Assert.Contains(session.Snapshot.Profile.Devices[0].Axes, a => a.CommandId == throttleId && a.SourceAxis == "JOY_Z");
+
+            // Clear the newly added binding
+            session.ApplyNativeEdit(editor.CreateClearEdit(apMasterId, "Primary"));
+            Assert.DoesNotContain(session.Snapshot.Profile.Devices[0].Buttons, b => b.CommandId == apMasterId);
+
+            // Rename and discard
+            session.Rename("Warthog Custom");
+            Assert.Equal("Warthog Custom", session.Name);
+            session.Discard();
+            Assert.False(session.HasChanges);
+            Assert.Equal(profile.Name, session.Name);
+
+            // Error guards
+            Assert.Throws<ArgumentException>(() => editor.CreateRebindEdit(apMasterId, "Primary", [], BindingMode.Press));
+            Assert.Throws<ArgumentException>(() => editor.CreateRebindEdit("bad", "Primary", ["JOY_BTN1"], BindingMode.Press));
+            Assert.Throws<ArgumentException>(() => editor.CreateRebindEdit(apMasterId, "Primary", ["UNKNOWN_KEY"], BindingMode.Press));
+            Assert.Throws<ArgumentException>(() => editor.CreateClearEdit("bad", "Primary"));
         }
         #endregion END Public
 
