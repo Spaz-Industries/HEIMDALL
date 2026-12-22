@@ -438,7 +438,7 @@ namespace Heimdall.App.Games
             _stopTestButton.Click += (_, _) => _inputFeedback.Stop();
             _assignModeRadio.Checked += (_, _) => SetTestMode(false);
             _testModeRadio.Checked += (_, _) => SetTestMode(true);
-            _contextFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) { RefreshBindings(); RenderSelectedDiagram(); } };
+            _contextFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) RefreshBindings(); };
             _typeFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) RefreshBindings(); };
             _statusFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) RefreshBindings(); };
             _clearFiltersButton.Click += (_, _) => ClearFiltersClicked();
@@ -578,11 +578,10 @@ namespace Heimdall.App.Games
             try
             {
                 var commands = _context.Backend.GetCatalog(_context.Session.Snapshot.Profile).Commands.ToDictionary(c => c.Id, StringComparer.Ordinal);
-                var selectedContext = _contextFilter.SelectedItem as string ?? "All";
                 var title = string.IsNullOrWhiteSpace(item.Device.Identity?.WindowsName) ? hardware.Label : item.Device.Identity.WindowsName;
                 var composite = GameDrawingProjection.CreateComposite(
-                    title, $"{GameName} · {selectedContext}", hardware.Diagram,
-                    control => LabelsForControl(item.Device, commands, control.InputKey, selectedContext));
+                    title, GameName, hardware.Diagram,
+                    control => LabelsForControl(item.Device, commands, control.InputKey, "All"));
                 var png = CompositeKneeboardRenderer.Render(hardware.Diagram, composite, $"{GameName} — {_context.Session.Name}");
                 File.WriteAllBytes(dialog.FileName, png);
                 _statusText.Text = "Saved reference PNG to " + dialog.FileName + ".";
@@ -729,7 +728,6 @@ namespace Heimdall.App.Games
                 _searchBox.Text = "";
             });
             RefreshBindings();
-            RenderSelectedDiagram();
             RefreshWorkspaceState();
         }
 
@@ -1256,13 +1254,12 @@ namespace Heimdall.App.Games
             try
             {
                 var commands = _context.Backend.GetCatalog(_context.Session.Snapshot.Profile).Commands.ToDictionary(c => c.Id, StringComparer.Ordinal);
-                var selectedContext = _contextFilter.SelectedItem as string ?? "All";
                 var title = string.IsNullOrWhiteSpace(item.Device.Identity?.WindowsName) ? hardware.Label : item.Device.Identity.WindowsName;
                 var composite = GameDrawingProjection.CreateComposite(
                     title,
-                    $"{GameName} · {selectedContext}",
+                    GameName,
                     hardware.Diagram,
-                    control => LabelsForControl(item.Device, commands, control.InputKey, selectedContext));
+                    control => LabelsForControl(item.Device, commands, control.InputKey, "All"));
                 var interactions = BuildDiagramInteractions(item.Device, commands);
                 _diagramPresenter.Show(hardware.Diagram, composite, interactions);
                 HighlightSelectedCallout();
