@@ -8,7 +8,7 @@ using Heimdall.Domain.MultiSim;
 namespace Heimdall.Msfs2020
 {
     /// <summary>Native Microsoft Flight Simulator 2020 profile backend preserving XML fragments losslessly.</summary>
-    public sealed class Msfs2020ProfileBackend : SimProfileBackendBase, IGenericBindingEditor, IGenericAxisTuningEditor, IGenericFolderImporter
+    public sealed class Msfs2020ProfileBackend : SimProfileBackendBase, IGenericBindingEditor, IGenericAxisTuningEditor, IGenericFolderImporter, INativeControllerCreator, ISimControllerRemoval
     {
         private const string EvidenceKey = "msfs.v1";
         private const long MaxImportFileBytes = 4 * 1024 * 1024;
@@ -43,7 +43,13 @@ namespace Heimdall.Msfs2020
             {
                 var evidence = ReadEvidence(profile);
                 _ = new Msfs2020NativeDocument(evidence.Xml);
-                return new(new Dictionary<string, string>(StringComparer.Ordinal) { [evidence.FileName] = evidence.Xml }, []);
+                var files = new Dictionary<string, string>(StringComparer.Ordinal) { [evidence.FileName] = evidence.Xml };
+                foreach (var extra in evidence.AdditionalDevices ?? [])
+                {
+                    _ = new Msfs2020NativeDocument(extra.Xml);
+                    files[extra.FileName] = extra.Xml;
+                }
+                return new(files, []);
             }
             catch (Exception error) when (error is InvalidOperationException or InvalidDataException)
             {
@@ -59,7 +65,73 @@ namespace Heimdall.Msfs2020
         public IReadOnlyList<string> AvailableSlots => Slots;
 
         /// <inheritdoc/>
-        public ISimNativeEdit CreateRebindEdit(string commandId, string slot, IReadOnlyList<string> canonicalKeys, BindingMode mode)
+        public ProfileDocument AddNativeController(ProfileDocument profile, string nativeName, ControllerObservation? observation = null)
+        {
+            ArgumentNullException.ThrowIfNull(profile);
+            ArgumentException.ThrowIfNullOrWhiteSpace(nativeName);
+            var evidence = ReadEvidence(profile);
+            var primaryDoc = new Msfs2020NativeDocument(evidence.Xml);
+            var existingIds = profile.Devices.Select(d => d.LogicalId).ToHashSet(StringComparer.Ordinal);
+            var guid = observation?.Device.PhysicalGuid is { } observedGuid && observedGuid != Guid.Empty
+                ? observedGuid
+                : Guid.NewGuid();
+            var logicalId = "msfs:" + guid.ToString("D").ToLowerInvariant();
+            if (existingIds.Contains(logicalId))
+            {
+                guid = Guid.NewGuid();
+                logicalId = "msfs:" + guid.ToString("D").ToLowerInvariant();
+            }
+            var productId = observation?.Device.ProductGuid is { } prodGuid && prodGuid != Guid.Empty
+                ? ((ushort)(prodGuid.ToByteArray()[2] | (prodGuid.ToByteArray()[3] << 8))).ToString(CultureInfo.InvariantCulture)
+                : "0";
+            var xml = Msfs2020NativeDocument.CreateBlank(nativeName.Trim(), "{" + guid.ToString("D").ToUpperInvariant() + "}", productId, nativeName.Trim());
+            var existingFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { evidence.FileName };
+            foreach (var extra in evidence.AdditionalDevices ?? []) existingFiles.Add(extra.FileName);
+            var fileName = UniqueFileName(nativeName.Trim(), existingFiles);
+            var updatedExtras = (evidence.AdditionalDevices ?? []).Concat([new Msfs2020ExtraDevice(logicalId, fileName, xml)]).ToArray();
+            var updatedEvidence = evidence with { AdditionalDevices = updatedExtras };
+            return Project(updatedEvidence, primaryDoc, profile.ProfileId, profile.Name);
+        }
+
+        /// <inheritdoc/>
+        public SimControllerRemoval RemoveController(ProfileDocument profile, string logicalId)
+        {
+            ArgumentNullException.ThrowIfNull(profile);
+            ArgumentException.ThrowIfNullOrWhiteSpace(logicalId);
+            var evidence = ReadEvidence(profile);
+            var primaryDoc = new Msfs2020NativeDocument(evidence.Xml);
+            var primaryId = "msfs:" + primaryDoc.DeviceGuid.Trim('{', '}').ToLowerInvariant();
+            var extras = (evidence.AdditionalDevices ?? []).ToList();
+            var removedDevice = profile.Devices.FirstOrDefault(d => d.LogicalId == logicalId)
+                ?? throw new InvalidOperationException("Selected controller was not found in this MSFS 2020 profile.");
+            Msfs2020NativeEvidence updatedEvidence;
+            Msfs2020NativeDocument newPrimary;
+            if (string.Equals(logicalId, primaryId, StringComparison.Ordinal))
+            {
+                if (extras.Count == 0)
+                    throw new InvalidOperationException("An MSFS 2020 profile must retain at least one controller. Use Delete to remove the entire profile.");
+                var promoted = extras[0];
+                extras.RemoveAt(0);
+                updatedEvidence = evidence with { FileName = promoted.FileName, Xml = promoted.Xml, AdditionalDevices = extras.Count > 0 ? extras : null };
+                newPrimary = new Msfs2020NativeDocument(promoted.Xml);
+            }
+            else
+            {
+                var idx = extras.FindIndex(e => string.Equals(e.LogicalId, logicalId, StringComparison.Ordinal));
+                if (idx < 0)
+                    throw new InvalidOperationException("Selected controller was not found in this MSFS 2020 profile.");
+                extras.RemoveAt(idx);
+                updatedEvidence = evidence with { AdditionalDevices = extras.Count > 0 ? extras : null };
+                newPrimary = primaryDoc;
+            }
+            var updatedProfile = Project(updatedEvidence, newPrimary, profile.ProfileId, profile.Name);
+            var remaining = updatedProfile.Devices.ToDictionary(d => d.LogicalId, d => d.LogicalId, StringComparer.Ordinal);
+            var label = removedDevice.Identity?.WindowsName ?? logicalId;
+            return new(updatedProfile, remaining, $"Remove controller: {label}\nRemoves {label} and its MSFS 2020 XML fragment from this workspace profile.");
+        }
+
+        /// <inheritdoc/>
+        public ISimNativeEdit CreateRebindEdit(string commandId, string slot, IReadOnlyList<string> canonicalKeys, BindingMode mode, string? logicalDeviceId = null)
         {
             ArgumentNullException.ThrowIfNull(canonicalKeys);
             if (canonicalKeys.Count == 0) throw new ArgumentException("At least one input key is required.", nameof(canonicalKeys));
@@ -75,15 +147,15 @@ namespace Heimdall.Msfs2020
                 keys.Add(new(code, info));
             }
             var flag = isAxis ? 4 : mode == BindingMode.Hold ? 1 : 2;
-            return new Msfs2020NativeEdit(this, contextName, actionName, slot, keys, flag);
+            return new Msfs2020NativeEdit(this, contextName, actionName, slot, keys, flag, logicalDeviceId);
         }
 
         /// <inheritdoc/>
-        public ISimNativeEdit CreateClearEdit(string commandId, string slot)
+        public ISimNativeEdit CreateClearEdit(string commandId, string slot, string? logicalDeviceId = null)
         {
             if (!Msfs2020CommandCatalog.TryParseCommandId(commandId, out var contextName, out var actionName))
                 throw new ArgumentException("Invalid MSFS 2020 command identifier: " + commandId, nameof(commandId));
-            return new Msfs2020NativeEdit(this, contextName, actionName, slot);
+            return new Msfs2020NativeEdit(this, contextName, actionName, slot, logicalDeviceId: logicalDeviceId);
         }
 
         /// <inheritdoc/>
@@ -170,20 +242,12 @@ namespace Heimdall.Msfs2020
         }
 
         /// <summary>Rebinds one MSFS 2020 action slot and re-projects the portable profile while preserving all other XML nodes.</summary>
-        public ProfileDocument RebindAction(ProfileDocument profile, string contextName, string actionName, string slot, IReadOnlyList<Msfs2020BindingKey> keys, int flag = 2)
-        {
-            var evidence = ReadEvidence(profile);
-            var updatedXml = new Msfs2020NativeDocument(evidence.Xml).Rebind(contextName, actionName, slot, keys, flag);
-            return Project(evidence with { Xml = updatedXml }, new(updatedXml));
-        }
+        public ProfileDocument RebindAction(ProfileDocument profile, string contextName, string actionName, string slot, IReadOnlyList<Msfs2020BindingKey> keys, int flag = 2, string? logicalDeviceId = null) =>
+            UpdateDeviceXml(profile, logicalDeviceId, doc => doc.Rebind(contextName, actionName, slot, keys, flag));
 
         /// <summary>Clears one MSFS 2020 action slot and re-projects the portable profile while preserving all other XML nodes.</summary>
-        public ProfileDocument ClearAction(ProfileDocument profile, string contextName, string actionName, string slot)
-        {
-            var evidence = ReadEvidence(profile);
-            var updatedXml = new Msfs2020NativeDocument(evidence.Xml).Clear(contextName, actionName, slot);
-            return Project(evidence with { Xml = updatedXml }, new(updatedXml));
-        }
+        public ProfileDocument ClearAction(ProfileDocument profile, string contextName, string actionName, string slot, string? logicalDeviceId = null) =>
+            UpdateDeviceXml(profile, logicalDeviceId, doc => doc.Clear(contextName, actionName, slot));
         #endregion END Public
 
         #region BEGIN private helpers
@@ -193,14 +257,77 @@ namespace Heimdall.Msfs2020
                 "Invalid MSFS 2020 profile envelope.",
                 "MSFS 2020 native evidence is missing.");
 
-        private ProfileDocument Project(Msfs2020NativeEvidence evidence, Msfs2020NativeDocument document)
+        private ProfileDocument UpdateDeviceXml(ProfileDocument profile, string? logicalDeviceId, Func<Msfs2020NativeDocument, string> mutate)
+        {
+            var evidence = ReadEvidence(profile);
+            if (!string.IsNullOrWhiteSpace(logicalDeviceId) && evidence.AdditionalDevices is { Count: > 0 } extras)
+            {
+                var idx = -1;
+                for (var i = 0; i < extras.Count; i++)
+                {
+                    if (string.Equals(extras[i].LogicalId, logicalDeviceId, StringComparison.Ordinal)) { idx = i; break; }
+                }
+                if (idx >= 0)
+                {
+                    var updatedList = extras.ToArray();
+                    updatedList[idx] = updatedList[idx] with { Xml = mutate(new Msfs2020NativeDocument(updatedList[idx].Xml)) };
+                    var updatedEvidence = evidence with { AdditionalDevices = updatedList };
+                    return Project(updatedEvidence, new Msfs2020NativeDocument(updatedEvidence.Xml), profile.ProfileId, profile.Name);
+                }
+            }
+            var updatedXml = mutate(new Msfs2020NativeDocument(evidence.Xml));
+            return Project(evidence with { Xml = updatedXml }, new(updatedXml), profile.ProfileId, profile.Name);
+        }
+
+        private static string UniqueFileName(string name, HashSet<string> existing)
+        {
+            var sanitized = new string(name.Select(ch => Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch).ToArray()).Trim();
+            if (string.IsNullOrWhiteSpace(sanitized)) sanitized = "controller";
+            var candidate = sanitized + ".xml";
+            var suffix = 2;
+            while (!existing.Add(candidate)) candidate = $"{sanitized}_{suffix++}.xml";
+            return candidate;
+        }
+
+        private ProfileDocument Project(Msfs2020NativeEvidence evidence, Msfs2020NativeDocument document, string? preserveProfileId = null, string? preserveName = null)
+        {
+            var devices = new List<LogicalDevice> { ProjectDevice(evidence.ContextId, document) };
+            foreach (var extra in evidence.AdditionalDevices ?? [])
+                devices.Add(ProjectDevice(evidence.ContextId, new Msfs2020NativeDocument(extra.Xml), extra.LogicalId));
+
+            return new ProfileDocument
+            {
+                SchemaVersion = 1,
+                BackendId = SimId,
+                BackendVersion = 1,
+                ContextId = evidence.ContextId,
+                ProfileId = string.IsNullOrWhiteSpace(preserveProfileId)
+                    ? "msfs-2020/" + evidence.ContextId + "/" + document.DeviceGuid.Trim('{', '}')
+                    : preserveProfileId,
+                Name = string.IsNullOrWhiteSpace(preserveName)
+                    ? (string.IsNullOrWhiteSpace(document.FriendlyName) ? document.DeviceName : document.FriendlyName)
+                    : preserveName,
+                Devices = devices,
+                Metadata = new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["msfs.version"] = document.Version,
+                    ["msfs.fileName"] = evidence.FileName
+                },
+                NativeData = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+                {
+                    [EvidenceKey] = JsonSerializer.SerializeToElement(evidence)
+                }
+            };
+        }
+
+        private static LogicalDevice ProjectDevice(string contextId, Msfs2020NativeDocument document, string? explicitLogicalId = null)
         {
             ushort.TryParse(document.ProductId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var productId);
-            var logicalId = "msfs:" + document.DeviceGuid.Trim('{', '}').ToLowerInvariant();
+            var logicalId = explicitLogicalId ?? "msfs:" + document.DeviceGuid.Trim('{', '}').ToLowerInvariant();
             var device = new LogicalDevice
             {
                 LogicalId = logicalId,
-                ContextId = evidence.ContextId,
+                ContextId = contextId,
                 Identity = new PhysicalDeviceIdentity
                 {
                     InstanceId = document.DeviceGuid,
@@ -218,26 +345,7 @@ namespace Heimdall.Msfs2020
 
             foreach (var binding in document.Bindings)
                 AddBinding(device, logicalId, binding);
-
-            return new ProfileDocument
-            {
-                SchemaVersion = 1,
-                BackendId = SimId,
-                BackendVersion = 1,
-                ContextId = evidence.ContextId,
-                ProfileId = "msfs-2020/" + evidence.ContextId + "/" + document.DeviceGuid.Trim('{', '}'),
-                Name = string.IsNullOrWhiteSpace(document.FriendlyName) ? document.DeviceName : document.FriendlyName,
-                Devices = [device],
-                Metadata = new Dictionary<string, string>(StringComparer.Ordinal)
-                {
-                    ["msfs.version"] = document.Version,
-                    ["msfs.fileName"] = evidence.FileName
-                },
-                NativeData = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
-                {
-                    [EvidenceKey] = JsonSerializer.SerializeToElement(evidence)
-                }
-            };
+            return device;
         }
 
         private static void AddBinding(LogicalDevice device, string logicalId, Msfs2020ActionBinding binding)

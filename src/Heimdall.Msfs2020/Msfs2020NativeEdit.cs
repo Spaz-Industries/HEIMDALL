@@ -12,6 +12,7 @@ namespace Heimdall.Msfs2020
         private readonly string _slot;
         private readonly IReadOnlyList<Msfs2020BindingKey>? _keys;
         private readonly int _flag;
+        private readonly string? _logicalDeviceId;
 
         #region BEGIN Public
         /// <summary>Creates an edit that rebinds or clears one MSFS 2020 action slot.</summary>
@@ -21,7 +22,8 @@ namespace Heimdall.Msfs2020
             string actionName,
             string slot,
             IReadOnlyList<Msfs2020BindingKey>? keys = null,
-            int flag = 2)
+            int flag = 2,
+            string? logicalDeviceId = null)
         {
             ArgumentNullException.ThrowIfNull(backend);
             ArgumentException.ThrowIfNullOrWhiteSpace(contextName);
@@ -33,6 +35,7 @@ namespace Heimdall.Msfs2020
             _slot = slot;
             _keys = keys;
             _flag = flag;
+            _logicalDeviceId = logicalDeviceId;
         }
 
         /// <inheritdoc/>
@@ -41,8 +44,8 @@ namespace Heimdall.Msfs2020
         /// <inheritdoc/>
         public ProfileDocument Apply(ProfileDocument profile) =>
             _keys is { Count: > 0 }
-                ? _backend.RebindAction(profile, _contextName, _actionName, _slot, _keys, _flag)
-                : _backend.ClearAction(profile, _contextName, _actionName, _slot);
+                ? _backend.RebindAction(profile, _contextName, _actionName, _slot, _keys, _flag, _logicalDeviceId)
+                : _backend.ClearAction(profile, _contextName, _actionName, _slot, _logicalDeviceId);
         #endregion END Public
     }
 }
