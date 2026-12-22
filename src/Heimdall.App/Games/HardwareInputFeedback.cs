@@ -82,7 +82,11 @@ namespace Heimdall.App.Games
                     Stop(); throw new InvalidOperationException("The associated controller disconnected or returned ambiguous samples.");
                 }
                 var values = frames[0].Inputs;
-                var entries = _activityText!.SampleEntries(values, ResolveCommands);
+                var pressedKeys = values
+                    .Where(kv => kv.Key.StartsWith("JOY_BTN", StringComparison.Ordinal) && kv.Value >= .5)
+                    .Select(kv => kv.Key)
+                    .ToArray();
+                var entries = _activityText!.SampleEntries(values, key => ResolveEvent(key, pressedKeys));
                 _activity(_activityText.Text);
                 foreach (var entry in entries)
                     EventRecorded?.Invoke(entry);
@@ -104,47 +108,26 @@ namespace Heimdall.App.Games
         }
         #endregion END Public
         #region BEGIN private helpers
-        private string ResolveCommands(string inputKey)
+        private (string ActiveModifiers, string Commands) ResolveEvent(string inputKey, string[] pressedKeys)
         {
-            var fromDiagram = _diagram.ResolveCommands(inputKey);
-            if (!string.IsNullOrWhiteSpace(fromDiagram)) return fromDiagram;
-            return ResolveProfileCommands(inputKey);
-        }
-
-        private string ResolveProfileCommands(string inputKey)
-        {
-            if (_context is not GameProfileWorkspaceContextBase { Session: { } session }) return "";
-            var snapshot = session.Snapshot;
-            var pinnedIds = snapshot.Hardware
-                .Where(kv => kv.Value.Device.PhysicalGuid == _physical)
-                .Select(kv => kv.Key)
-                .ToHashSet(StringComparer.Ordinal);
-            if (pinnedIds.Count == 0) return "";
-            var catalog = session.Catalog;
-            var commands = new List<string>();
-            foreach (var device in snapshot.Profile.Devices)
+            if (_context is GameProfileWorkspaceContextBase { Session: { } session })
             {
-                if (!pinnedIds.Contains(device.LogicalId)) continue;
-                foreach (var button in device.Buttons)
+                var snapshot = session.Snapshot;
+                var pinnedIds = snapshot.Hardware
+                    .Where(kv => kv.Value.Device.PhysicalGuid == _physical)
+                    .Select(kv => kv.Key)
+                    .ToHashSet(StringComparer.Ordinal);
+                if (pinnedIds.Count > 0)
                 {
-                    if (!DcsInputKey.SamePhysicalInput(button.SourceButton, inputKey)) continue;
-                    var name = catalog.Find(button.CommandId)?.DisplayName ?? button.CommandId;
-                    var label = button.Modifiers.Count > 0
-                        ? $"[{string.Join(" + ", button.Modifiers.Select(m => m.Source))}] {name}"
-                        : name;
-                    if (!commands.Contains(label, StringComparer.Ordinal)) commands.Add(label);
-                }
-                foreach (var axis in device.Axes)
-                {
-                    if (!DcsInputKey.SamePhysicalInput(axis.SourceAxis, inputKey)) continue;
-                    var name = catalog.Find(axis.CommandId)?.DisplayName ?? axis.CommandId;
-                    var label = axis.Modifiers.Count > 0
-                        ? $"[{string.Join(" + ", axis.Modifiers.Select(m => m.Source))}] {name}"
-                        : name;
-                    if (!commands.Contains(label, StringComparer.Ordinal)) commands.Add(label);
+                    var (activeModifiers, commands) = GameInputEventResolver.Resolve(
+                        snapshot.Profile, session.Catalog, pinnedIds, inputKey, pressedKeys);
+                    if (!string.IsNullOrWhiteSpace(commands))
+                        return (activeModifiers, commands);
+                    if (!string.Equals(activeModifiers, "Base", StringComparison.Ordinal))
+                        return (activeModifiers, "");
                 }
             }
-            return string.Join(" | ", commands);
+            return ("Base", _diagram.ResolveCommands(inputKey));
         }
 
         private void Deactivated(object? sender, EventArgs e) { if (!Running) return; Stop(); _status("Input test stopped on focus loss."); }
