@@ -44,6 +44,8 @@ namespace Heimdall.App.Games
         private readonly TextBlock _physicalStatusText = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 6) };
         private readonly ComboBox _physicalPicker = new() { DisplayMemberPath = "Name", Margin = new Thickness(0, 0, 0, 6), MaxWidth = 360, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Connected DirectInput controller to link for live input testing and capture." };
         private readonly Button _linkPhysicalButton = new() { Content = "Link", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false };
+        private readonly Button _addControllerButton = new() { Content = "Add controller", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false, ToolTip = "Add the selected connected DirectInput controller to this profile." };
+        private readonly Button _removeControllerButton = new() { Content = "Remove controller", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false, ToolTip = "Remove the selected controller from this profile." };
         private readonly Button _rescanPhysicalButton = new() { Content = "Rescan", Padding = new Thickness(12, 4, 12, 4) };
         private readonly Button _startTestButton = new() { Content = "Start input test", Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(8, 0, 0, 0), IsEnabled = false, ToolTip = "Highlight pressed buttons and moved axes live on the diagram." };
         private readonly Button _stopTestButton = new() { Content = "Stop test", Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(6, 0, 0, 0), IsEnabled = false };
@@ -257,7 +259,7 @@ namespace Heimdall.App.Games
             panel.Children.Add(heading);
             panel.Children.Add(_deviceDetailsText);
 
-            var drawingLabel = new TextBlock { Text = "Controller drawing", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 2) };
+            var drawingLabel = new TextBlock { Text = "Controller drawing (for selected controller)", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 2) };
             ApplyStyle(drawingLabel, "AppLabel");
             panel.Children.Add(drawingLabel);
             panel.Children.Add(_drawingPicker);
@@ -270,6 +272,8 @@ namespace Heimdall.App.Games
 
             var actionRow = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
             actionRow.Children.Add(_linkPhysicalButton);
+            if (_context.Backend is INativeControllerCreator) actionRow.Children.Add(_addControllerButton);
+            if (_context.Backend is ISimControllerRemoval) actionRow.Children.Add(_removeControllerButton);
             actionRow.Children.Add(_rescanPhysicalButton);
             if (_context.Backend is IGenericAxisTuningEditor)
             {
@@ -413,8 +417,15 @@ namespace Heimdall.App.Games
                 if (key == "assignments") RenderSelectedDiagram();
             };
             _devicesList.SelectionChanged += (_, _) => { if (!_context.Refreshing) { _inputFeedback.Stop(); _capture.Stop(); AutoSelectDrawing(); RefreshPhysicalState(); RefreshBindings(); RenderSelectedDiagram(); } };
-            _drawingPicker.SelectionChanged += (_, _) => { if (!_context.Refreshing) { PopulateInputChoices(_drawingPicker.SelectedItem as WorkspaceHardware); RenderSelectedDiagram(); } };
+            _drawingPicker.SelectionChanged += (_, _) =>
+            {
+                if (_context.Refreshing) return;
+                DrawingSelectionChanged();
+            };
             _linkPhysicalButton.Click += (_, _) => LinkPhysicalClicked();
+            _addControllerButton.Click += (_, _) => AddControllerClicked();
+            _removeControllerButton.Click += (_, _) => RemoveControllerClicked();
+            _physicalPicker.SelectionChanged += (_, _) => { if (!_context.Refreshing) UpdatePhysicalButtons(); };
             _rescanPhysicalButton.Click += (_, _) => RescanPhysicalDevices();
             _startTestButton.Click += (_, _) => StartInputTestClicked();
             _stopTestButton.Click += (_, _) => _inputFeedback.Stop();
@@ -649,10 +660,38 @@ namespace Heimdall.App.Games
         private void AutoSelectDrawing()
         {
             if (_drawings.Count == 0 || _devicesList.SelectedItem is not GenericGameDeviceItem item) return;
-            if (_drawingPicker.SelectedItem is WorkspaceHardware) return;
-            var deviceName = item.Device.Identity?.WindowsName ?? "";
-            var matched = FindMatchingDrawing(deviceName);
-            if (matched is not null) _context.WithRefreshing(() => _drawingPicker.SelectedItem = matched);
+            var savedId = _context.Session?.DrawingId(item.Device.LogicalId);
+            var matched = !string.IsNullOrWhiteSpace(savedId)
+                ? _drawings.FirstOrDefault(hw => string.Equals(hw.DeviceId, savedId, StringComparison.OrdinalIgnoreCase))
+                : null;
+            matched ??= FindMatchingDrawing(item.Device.Identity?.WindowsName ?? "");
+            _context.WithRefreshing(() => _drawingPicker.SelectedItem = matched);
+        }
+
+        private void DrawingSelectionChanged()
+        {
+            var selected = _drawingPicker.SelectedItem as WorkspaceHardware;
+            if (_context.Session is { } session && _devicesList.SelectedItem is GenericGameDeviceItem item)
+            {
+                try
+                {
+                    ApplyControllerDrawing(session, item.Device.LogicalId, selected?.DeviceId);
+                    RefreshWorkspaceState();
+                }
+                catch (Exception error) { _statusText.Text = "Unable to update controller drawing: " + error.Message; }
+            }
+            PopulateInputChoices(selected);
+            RenderSelectedDiagram();
+        }
+
+        private static void ApplyControllerDrawing(GameProfileSession session, string logicalId, string? drawingId)
+        {
+            var currentId = session.DrawingId(logicalId);
+            if (string.Equals(currentId, drawingId, StringComparison.OrdinalIgnoreCase)) return;
+            if (!string.IsNullOrWhiteSpace(currentId))
+                session.ChangeDrawing(logicalId, null);
+            if (!string.IsNullOrWhiteSpace(drawingId))
+                session.ChangeDrawing(logicalId, drawingId);
         }
 
         private WorkspaceHardware? FindMatchingDrawing(string deviceName)
@@ -689,7 +728,7 @@ namespace Heimdall.App.Games
             foreach (var combo in new[] { _gamePicker, _profilePicker, _drawingPicker, _physicalPicker, _contextFilter, _typeFilter, _statusFilter, _slotPicker, _inputPicker, _modifierPicker, _modePicker })
                 ApplyStyle(combo, "AppComboBox");
             ApplyStyle(_searchBox, "AppTextBox");
-            foreach (var button in new[] { _clearFiltersButton, _fitDiagramButton, _startTestButton, _stopTestButton, _captureButton, _assignButton, _clearBindingButton, _linkPhysicalButton, _rescanPhysicalButton })
+            foreach (var button in new[] { _clearFiltersButton, _fitDiagramButton, _startTestButton, _stopTestButton, _captureButton, _assignButton, _clearBindingButton, _linkPhysicalButton, _addControllerButton, _removeControllerButton, _rescanPhysicalButton })
                 ApplyStyle(button, "ToolbarActionButton");
             ApplyStyle(_bindingsCountText, "AppLabel");
             ApplyStyle(_editorSelectedLabel, "AppLabel");
@@ -715,7 +754,7 @@ namespace Heimdall.App.Games
         {
             var device = (_devicesList.SelectedItem as GenericGameDeviceItem)?.Device;
             var matched = ResolvePhysicalDevice(device);
-            _linkPhysicalButton.IsEnabled = _context.Session is not null && device is not null && _physicalPicker.SelectedItem is DetectedDcsDevice;
+            UpdatePhysicalButtons();
             if (device is null)
             {
                 _deviceDetailsText.Text = "Import or select a saved configuration to inspect its bound controllers.";
@@ -738,8 +777,76 @@ namespace Heimdall.App.Games
                         : "Not linked — select a connected controller and click Link.";
                 }
             }
+            UpdatePhysicalButtons();
             UpdateCaptureButton();
             UpdateInputTestButtons();
+        }
+
+        private void UpdatePhysicalButtons()
+        {
+            var session = _context.Session;
+            var device = (_devicesList.SelectedItem as GenericGameDeviceItem)?.Device;
+            var physical = _physicalPicker.SelectedItem as DetectedDcsDevice;
+            _linkPhysicalButton.IsEnabled = session is not null && device is not null && physical is not null;
+            _addControllerButton.IsEnabled = session is { CanAddNativeControllers: true }
+                && physical is { Connected: true }
+                && physical.ProductGuid != Guid.Empty
+                && !session.IsPhysicalPinned(physical.PhysicalGuid);
+            _removeControllerButton.IsEnabled = session is not null
+                && _context.Backend is ISimControllerRemoval
+                && device is not null
+                && _devicesList.Items.Count > 1;
+        }
+
+        private void AddControllerClicked()
+        {
+            if (_context.Session is not { CanAddNativeControllers: true } session
+                || _physicalPicker.SelectedItem is not DetectedDcsDevice physical)
+                return;
+            _inputFeedback.Stop();
+            _capture.Stop();
+            try
+            {
+                var change = session.PreviewAddNativeController(physical.PhysicalGuid, physical.Name);
+                if (new ControllerChangeReviewWindow(this, change).ShowDialog() != true) return;
+                session.ApplyControllerChange(change);
+                if (!string.IsNullOrWhiteSpace(change.ResultDeviceId))
+                {
+                    var matchedDrawing = FindMatchingDrawing(physical.Name);
+                    if (matchedDrawing is not null)
+                        session.ChangeDrawing(change.ResultDeviceId, matchedDrawing.DeviceId);
+                }
+                RefreshView();
+                SelectDeviceById(change.ResultDeviceId);
+                _statusText.Text = $"Added controller \"{physical.Name}\". Click Save to keep this change.";
+            }
+            catch (Exception error) { _statusText.Text = "Unable to add controller: " + error.Message; }
+        }
+
+        private void RemoveControllerClicked()
+        {
+            if (_context.Session is not { } session
+                || _devicesList.SelectedItem is not GenericGameDeviceItem item)
+                return;
+            _inputFeedback.Stop();
+            _capture.Stop();
+            try
+            {
+                var change = session.PreviewRemoveController(item.Device.LogicalId);
+                if (new ControllerChangeReviewWindow(this, change).ShowDialog() != true) return;
+                session.ApplyControllerChange(change);
+                RefreshView();
+                _statusText.Text = $"Removed controller \"{item.Label}\". Click Save to keep this change.";
+            }
+            catch (Exception error) { _statusText.Text = "Unable to remove controller: " + error.Message; }
+        }
+
+        private void SelectDeviceById(string? logicalId)
+        {
+            if (string.IsNullOrWhiteSpace(logicalId)) return;
+            var match = _devicesList.Items.OfType<GenericGameDeviceItem>()
+                .FirstOrDefault(item => string.Equals(item.Device.LogicalId, logicalId, StringComparison.Ordinal));
+            if (match is not null) _devicesList.SelectedItem = match;
         }
 
         private void StartInputTestClicked()
@@ -756,7 +863,7 @@ namespace Heimdall.App.Games
             {
                 var pin = (device is not null ? _context.Session?.HardwarePin(device.LogicalId) : null)
                     ?? new GameHardwarePin((_drawingPicker.SelectedItem as WorkspaceHardware)?.DeviceId ?? "", physical);
-                _inputFeedback.Start(pin, _physicalDevices);
+                _inputFeedback.Start(pin, _physicalDevices, device?.LogicalId);
             }
             catch (Exception error) { _statusText.Text = "Unable to start input test: " + error.Message; }
         }
@@ -806,10 +913,13 @@ namespace Heimdall.App.Games
                 return;
             try
             {
-                var drawingId = (_drawingPicker.SelectedItem as WorkspaceHardware)?.DeviceId ?? "";
-                session.Associate(item.Device.LogicalId, drawingId, physical.PhysicalGuid);
+                var drawingId = (_drawingPicker.SelectedItem as WorkspaceHardware)?.DeviceId;
+                session.Associate(item.Device.LogicalId, drawingId ?? "", physical.PhysicalGuid);
+                if (!string.IsNullOrWhiteSpace(drawingId))
+                    ApplyControllerDrawing(session, item.Device.LogicalId, drawingId);
                 RefreshPhysicalState();
-                _statusText.Text = $"Linked \"{physical.Name}\". Click Save to keep this hardware link.";
+                RefreshWorkspaceState();
+                _statusText.Text = $"Linked \"{physical.Name}\". Click Save to keep this hardware link and drawing.";
             }
             catch (Exception error) { _statusText.Text = "Unable to link controller: " + error.Message; }
         }
@@ -921,7 +1031,8 @@ namespace Heimdall.App.Games
                     : new[] { primaryKey };
                 var mode = string.Equals(_modePicker.SelectedItem as string, "Hold", StringComparison.Ordinal)
                     ? Heimdall.Domain.MultiSim.BindingMode.Hold : Heimdall.Domain.MultiSim.BindingMode.Press;
-                session.ApplyNativeEdit(editor.CreateRebindEdit(row.CommandId, slot, keys, mode));
+                var deviceId = (_devicesList.SelectedItem as GenericGameDeviceItem)?.Device.LogicalId;
+                session.ApplyNativeEdit(editor.CreateRebindEdit(row.CommandId, slot, keys, mode, deviceId));
                 RefreshView();
                 SelectCommandRow(row.CommandId);
                 _statusText.Text = $"Assigned {row.Command} ({slot}) → {string.Join(" + ", keys)}. Click Save to persist.";
@@ -937,7 +1048,8 @@ namespace Heimdall.App.Games
             try
             {
                 var slot = string.IsNullOrWhiteSpace(row.Slot) ? _slotPicker.SelectedItem as string ?? editor.AvailableSlots[0] : row.Slot;
-                session.ApplyNativeEdit(editor.CreateClearEdit(row.CommandId, slot));
+                var deviceId = (_devicesList.SelectedItem as GenericGameDeviceItem)?.Device.LogicalId;
+                session.ApplyNativeEdit(editor.CreateClearEdit(row.CommandId, slot, deviceId));
                 RefreshView();
                 SelectCommandRow(row.CommandId);
                 _statusText.Text = $"Cleared {row.Command} ({slot}). Click Save to persist.";
@@ -1139,7 +1251,8 @@ namespace Heimdall.App.Games
                 var slot = _slotPicker.SelectedItem as string ?? editor.AvailableSlots[0];
                 var mode = string.Equals(_modePicker.SelectedItem as string, "Hold", StringComparison.Ordinal)
                     ? Heimdall.Domain.MultiSim.BindingMode.Hold : Heimdall.Domain.MultiSim.BindingMode.Press;
-                session.ApplyNativeEdit(editor.CreateRebindEdit(commandId, slot, [control.InputKey], mode));
+                var deviceId = (_devicesList.SelectedItem as GenericGameDeviceItem)?.Device.LogicalId;
+                session.ApplyNativeEdit(editor.CreateRebindEdit(commandId, slot, [control.InputKey], mode, deviceId));
                 _selectedCalloutKey = control.InputKey;
                 RefreshView();
                 SelectCommandRow(commandId);
@@ -1177,7 +1290,8 @@ namespace Heimdall.App.Games
             if (_context.Session is not { } session || _context.Backend is not IGenericBindingEditor editor) return;
             try
             {
-                session.ApplyNativeEdit(editor.CreateClearEdit(commandId, slot));
+                var deviceId = (_devicesList.SelectedItem as GenericGameDeviceItem)?.Device.LogicalId;
+                session.ApplyNativeEdit(editor.CreateClearEdit(commandId, slot, deviceId));
                 RefreshView();
                 SelectCommandRow(commandId);
                 _statusText.Text = $"Cleared {label} ({slot}). Click Save to persist.";

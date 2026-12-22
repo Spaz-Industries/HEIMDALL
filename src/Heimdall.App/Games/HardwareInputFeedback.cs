@@ -22,6 +22,7 @@ namespace Heimdall.App.Games
         private Dictionary<string, double> _previous = new(StringComparer.Ordinal);
         private readonly Dictionary<string, DateTime> _axisUntil = new(StringComparer.Ordinal);
         private Guid _physical;
+        private string? _logicalDeviceId;
         private readonly IGameWorkspaceContext? _context;
         private IWorkspaceActivityLease? _lease;
         internal HardwareInputFeedback(Window owner, HardwareDiagramPresenter diagram, Action<string> status, Action<string> activity,
@@ -40,7 +41,7 @@ namespace Heimdall.App.Games
         /// <summary>Gets whether native feedback is currently sampling.</summary>
         internal bool Running => _source is not null;
         /// <summary>Starts only after Owner entitlement and one exact attached instance are verified.</summary>
-        internal void Start(GameHardwarePin pin, IReadOnlyList<DetectedDcsDevice> observed)
+        internal void Start(GameHardwarePin pin, IReadOnlyList<DetectedDcsDevice> observed, string? logicalDeviceId = null)
         {
             Stop(); EditionAccess.Policy.RequirePremium();
             if (!GameInputReadiness.Ready(pin, observed))
@@ -52,6 +53,7 @@ namespace Heimdall.App.Games
                 _lease!.RegisterCleanup(Stop);
             }
             _physical = pin.Device.PhysicalGuid;
+            _logicalDeviceId = logicalDeviceId;
             try { _source = _factory(new WindowInteropHelper(_owner).EnsureHandle(), [_physical]); }
             catch { Stop(); throw; }
             _activityText = new(pin.Device.Name, _physical); _activity(_activityText.Text);
@@ -64,7 +66,7 @@ namespace Heimdall.App.Games
             var lease = _lease; _lease = null;
             var wasRunning = _source is not null;
             _timer.Stop(); _source?.Dispose(); _source = null; _previous.Clear(); _axisUntil.Clear();
-            _activityText = null; _activity(""); lease?.Dispose();
+            _activityText = null; _logicalDeviceId = null; _activity(""); lease?.Dispose();
             foreach (var region in _diagram.Regions) region.Outline.BorderBrush = Brushes.Transparent;
             if (wasRunning) { _status("Input test stopped."); StateChanged?.Invoke(this, EventArgs.Empty); }
         }
@@ -82,7 +84,11 @@ namespace Heimdall.App.Games
                     Stop(); throw new InvalidOperationException("The associated controller disconnected or returned ambiguous samples.");
                 }
                 var values = frames[0].Inputs;
-                var entries = _activityText!.SampleEntries(values, ResolveCommands);
+                var pressedKeys = values
+                    .Where(kv => kv.Key.StartsWith("JOY_BTN", StringComparison.Ordinal) && kv.Value >= .5)
+                    .Select(kv => kv.Key)
+                    .ToArray();
+                var entries = _activityText!.SampleEntries(values, key => ResolveEvent(key, pressedKeys));
                 _activity(_activityText.Text);
                 foreach (var entry in entries)
                     EventRecorded?.Invoke(entry);
@@ -104,47 +110,39 @@ namespace Heimdall.App.Games
         }
         #endregion END Public
         #region BEGIN private helpers
-        private string ResolveCommands(string inputKey)
+        private (string ActiveModifiers, string Commands) ResolveEvent(string inputKey, string[] pressedKeys)
         {
-            var fromDiagram = _diagram.ResolveCommands(inputKey);
-            if (!string.IsNullOrWhiteSpace(fromDiagram)) return fromDiagram;
-            return ResolveProfileCommands(inputKey);
-        }
-
-        private string ResolveProfileCommands(string inputKey)
-        {
-            if (_context is not GameProfileWorkspaceContextBase { Session: { } session }) return "";
-            var snapshot = session.Snapshot;
-            var pinnedIds = snapshot.Hardware
-                .Where(kv => kv.Value.Device.PhysicalGuid == _physical)
-                .Select(kv => kv.Key)
-                .ToHashSet(StringComparer.Ordinal);
-            if (pinnedIds.Count == 0) return "";
-            var catalog = session.Catalog;
-            var commands = new List<string>();
-            foreach (var device in snapshot.Profile.Devices)
+            if (_context is GameProfileWorkspaceContextBase { Session: { } session })
             {
-                if (!pinnedIds.Contains(device.LogicalId)) continue;
-                foreach (var button in device.Buttons)
+                var snapshot = session.Snapshot;
+                var pinnedIds = snapshot.Hardware
+                    .Where(kv => kv.Value.Device.PhysicalGuid == _physical)
+                    .Select(kv => kv.Key)
+                    .ToHashSet(StringComparer.Ordinal);
+                if (!string.IsNullOrWhiteSpace(_logicalDeviceId))
+                    pinnedIds.Add(_logicalDeviceId);
+                if (pinnedIds.Count == 0)
                 {
-                    if (!DcsInputKey.SamePhysicalInput(button.SourceButton, inputKey)) continue;
-                    var name = catalog.Find(button.CommandId)?.DisplayName ?? button.CommandId;
-                    var label = button.Modifiers.Count > 0
-                        ? $"[{string.Join(" + ", button.Modifiers.Select(m => m.Source))}] {name}"
-                        : name;
-                    if (!commands.Contains(label, StringComparer.Ordinal)) commands.Add(label);
+                    foreach (var dev in snapshot.Profile.Devices)
+                    {
+                        var inst = dev.Identity?.InstanceId?.Trim('{', '}');
+                        if (!string.IsNullOrWhiteSpace(inst) && Guid.TryParse(inst, out var parsed) && parsed == _physical)
+                            pinnedIds.Add(dev.LogicalId);
+                    }
                 }
-                foreach (var axis in device.Axes)
+                if (pinnedIds.Count == 0 && snapshot.Profile.Devices.Count == 1)
+                    pinnedIds.Add(snapshot.Profile.Devices[0].LogicalId);
+                if (pinnedIds.Count > 0)
                 {
-                    if (!DcsInputKey.SamePhysicalInput(axis.SourceAxis, inputKey)) continue;
-                    var name = catalog.Find(axis.CommandId)?.DisplayName ?? axis.CommandId;
-                    var label = axis.Modifiers.Count > 0
-                        ? $"[{string.Join(" + ", axis.Modifiers.Select(m => m.Source))}] {name}"
-                        : name;
-                    if (!commands.Contains(label, StringComparer.Ordinal)) commands.Add(label);
+                    var (activeModifiers, commands) = GameInputEventResolver.Resolve(
+                        snapshot.Profile, session.Catalog, pinnedIds, inputKey, pressedKeys);
+                    if (!string.IsNullOrWhiteSpace(commands))
+                        return (activeModifiers, commands);
+                    if (!string.Equals(activeModifiers, "Base", StringComparison.Ordinal))
+                        return (activeModifiers, "");
                 }
             }
-            return string.Join(" | ", commands);
+            return ("Base", _diagram.ResolveCommands(inputKey));
         }
 
         private void Deactivated(object? sender, EventArgs e) { if (!Running) return; Stop(); _status("Input test stopped on focus loss."); }

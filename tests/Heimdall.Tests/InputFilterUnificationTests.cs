@@ -96,6 +96,52 @@ namespace Heimdall.Tests
             Assert.Equal("cmd.chord", Assert.Single(chords).Command.Id);
             Assert.Contains(EliteCommandBrowser.InputTypes, x => x.ChordsOnly && x.Label == "Chords");
         }
+
+        /// <summary>GameInputEventResolver separates base bindings from chorded bindings using live pressed modifier keys.</summary>
+        [Fact]
+        public void GameInputEventResolver_resolves_base_vs_chorded_commands_from_held_modifiers()
+        {
+            var backend = new Heimdall.Msfs2020.Msfs2020ProfileBackend();
+            const string xml = """
+                <Version Num="3134"/>
+                <FriendlyName PlatformAvailability="15">F14 Stick</FriendlyName>
+                <Device DeviceName="VKBSim Gunfighter F14" GUID="{2D5CEC70-5189-11F1-8001-444553540000}" ProductID="100" CompositeID="0">
+                    <Context ContextName="PLANE">
+                        <Action ActionName="KEY_AILERON_TRIM_LEFT" Flag="2">
+                            <Primary><KEY Information="Joystick Button 12">11</KEY></Primary>
+                        </Action>
+                        <Action ActionName="KEY_RUDDER_TRIM_LEFT" Flag="2">
+                            <Secondary>
+                                <KEY Information="Joystick Button 7">6</KEY>
+                                <KEY Information="Joystick Button 12">11</KEY>
+                            </Secondary>
+                        </Action>
+                    </Context>
+                </Device>
+                """;
+            var profile = backend.Import("default", new Dictionary<string, string> { ["f14.xml"] = xml });
+            var catalog = backend.GetCatalog(profile);
+            var ids = new[] { profile.Devices[0].LogicalId };
+
+            // Pressing JOY_BTN12 alone resolves ONLY Aileron Trim Left under Base
+            var (baseMod, baseCmd) = GameInputEventResolver.Resolve(profile, catalog, ids, "JOY_BTN12", ["JOY_BTN12"]);
+            Assert.Equal("Base", baseMod);
+            Assert.Equal("Aileron Trim Left", baseCmd);
+
+            // Pressing JOY_BTN7 alone reports it as a Chord modifier
+            var (modSelf, modCmd) = GameInputEventResolver.Resolve(profile, catalog, ids, "JOY_BTN7", ["JOY_BTN7"]);
+            Assert.Equal("Base", modSelf);
+            Assert.Equal("Chord modifier", modCmd);
+
+            // Pressing JOY_BTN12 while holding JOY_BTN7 resolves ONLY Rudder Trim Left under active JOY_BTN7
+            var (chordMod, chordCmd) = GameInputEventResolver.Resolve(profile, catalog, ids, "JOY_BTN12", ["JOY_BTN7", "JOY_BTN12"]);
+            Assert.Equal("JOY_BTN7", chordMod);
+            Assert.Equal("Rudder Trim Left", chordCmd);
+
+            // Empty input or unknown device returns Base + empty
+            Assert.Equal(("Base", ""), GameInputEventResolver.Resolve(profile, catalog, ids, "", []));
+            Assert.Equal(("Base", ""), GameInputEventResolver.Resolve(profile, catalog, ["missing"], "JOY_BTN12", ["JOY_BTN12"]));
+        }
         #endregion END Public
     }
 }

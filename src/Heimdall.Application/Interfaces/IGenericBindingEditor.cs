@@ -10,10 +10,10 @@ namespace Heimdall.Application.Interfaces
         IReadOnlyList<string> AvailableSlots { get; }
 
         /// <summary>Creates a validated native edit that binds <paramref name="commandId"/> in <paramref name="slot"/> to <paramref name="canonicalKeys"/>.</summary>
-        ISimNativeEdit CreateRebindEdit(string commandId, string slot, IReadOnlyList<string> canonicalKeys, BindingMode mode);
+        ISimNativeEdit CreateRebindEdit(string commandId, string slot, IReadOnlyList<string> canonicalKeys, BindingMode mode, string? logicalDeviceId = null);
 
         /// <summary>Creates a validated native edit that clears <paramref name="commandId"/> from <paramref name="slot"/>.</summary>
-        ISimNativeEdit CreateClearEdit(string commandId, string slot);
+        ISimNativeEdit CreateClearEdit(string commandId, string slot, string? logicalDeviceId = null);
         #endregion END Public
     }
 }

@@ -136,6 +136,24 @@ namespace Heimdall.Msfs2020
             axis.SetAttributeValue("AxisResponseRate", tuning.ResponseRate);
             return SerializeFragment(cloned);
         }
+        /// <summary>Creates a valid blank MSFS 2020 controller XML fragment for a newly added DirectInput controller.</summary>
+        public static string CreateBlank(string deviceName, string deviceGuid, string productId, string friendlyName)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(deviceName);
+            ArgumentException.ThrowIfNullOrWhiteSpace(deviceGuid);
+            var safeFriendly = string.IsNullOrWhiteSpace(friendlyName) ? deviceName.Trim() : friendlyName.Trim();
+            var nodes = new List<XNode>
+            {
+                new XElement("Version", new XAttribute("Num", "3134")),
+                new XElement("FriendlyName", new XAttribute("PlatformAvailability", "15"), safeFriendly),
+                new XElement("Device",
+                    new XAttribute("DeviceName", deviceName.Trim()),
+                    new XAttribute("GUID", deviceGuid.Trim()),
+                    new XAttribute("ProductID", string.IsNullOrWhiteSpace(productId) ? "0" : productId.Trim()),
+                    new XAttribute("CompositeID", "0"))
+            };
+            return SerializeFragment(nodes);
+        }
         #endregion END Public
 
         #region BEGIN private helpers

@@ -16,8 +16,14 @@ namespace Heimdall.Application
         public void Sample(IReadOnlyDictionary<string, double> values) => SampleEntries(values);
         /// <summary>Records digital and axis transitions and returns structured DCS-compatible log entries with resolved command names.</summary>
         public IReadOnlyList<InputTestLogEntry> SampleEntries(IReadOnlyDictionary<string, double> values,
-            Func<string, string>? resolveCommands = null, DateTime? timestamp = null)
+            Func<string, string>? resolveCommands = null, DateTime? timestamp = null) =>
+            SampleEntries(values, key => ("Base", resolveCommands?.Invoke(key) ?? ""), timestamp);
+
+        /// <summary>Records digital and axis transitions and returns structured DCS-compatible log entries with active modifier state and resolved commands.</summary>
+        public IReadOnlyList<InputTestLogEntry> SampleEntries(IReadOnlyDictionary<string, double> values,
+            Func<string, (string ActiveModifiers, string Commands)> resolveEvent, DateTime? timestamp = null)
         {
+            ArgumentNullException.ThrowIfNull(resolveEvent);
             var entries = new List<InputTestLogEntry>();
             var now = timestamp ?? DateTime.Now;
             foreach (var (key, value) in values.OrderBy(x => x.Key, StringComparer.Ordinal))
@@ -36,9 +42,10 @@ namespace Heimdall.Application
                     "Axis " + value.ToString("F3", CultureInfo.InvariantCulture) + " (" + (value * 100).ToString("F1", CultureInfo.InvariantCulture) + "%)";
                 _events.Enqueue(key + " · " + state);
                 while (_events.Count > 20) _events.Dequeue();
-                var resolved = resolveCommands?.Invoke(key);
+                var (activeModifiers, resolved) = resolveEvent(key);
+                var modifiers = string.IsNullOrWhiteSpace(activeModifiers) ? "Base" : activeModifiers;
                 var commands = string.IsNullOrWhiteSpace(resolved) ? "Unassigned" : resolved;
-                entries.Add(new InputTestLogEntry(now, physicalGuid, key, transition, value, "Base", commands));
+                entries.Add(new InputTestLogEntry(now, physicalGuid, key, transition, value, modifiers, commands));
             }
             return entries;
         }
