@@ -417,7 +417,11 @@ namespace Heimdall.App.Games
                 if (key == "assignments") RenderSelectedDiagram();
             };
             _devicesList.SelectionChanged += (_, _) => { if (!_context.Refreshing) { _inputFeedback.Stop(); _capture.Stop(); AutoSelectDrawing(); RefreshPhysicalState(); RefreshBindings(); RenderSelectedDiagram(); } };
-            _drawingPicker.SelectionChanged += (_, _) => { if (!_context.Refreshing) { PopulateInputChoices(_drawingPicker.SelectedItem as WorkspaceHardware); RenderSelectedDiagram(); } };
+            _drawingPicker.SelectionChanged += (_, _) =>
+            {
+                if (_context.Refreshing) return;
+                DrawingSelectionChanged();
+            };
             _linkPhysicalButton.Click += (_, _) => LinkPhysicalClicked();
             _addControllerButton.Click += (_, _) => AddControllerClicked();
             _removeControllerButton.Click += (_, _) => RemoveControllerClicked();
@@ -656,10 +660,32 @@ namespace Heimdall.App.Games
         private void AutoSelectDrawing()
         {
             if (_drawings.Count == 0 || _devicesList.SelectedItem is not GenericGameDeviceItem item) return;
-            if (_drawingPicker.SelectedItem is WorkspaceHardware) return;
-            var deviceName = item.Device.Identity?.WindowsName ?? "";
-            var matched = FindMatchingDrawing(deviceName);
-            if (matched is not null) _context.WithRefreshing(() => _drawingPicker.SelectedItem = matched);
+            var savedId = _context.Session?.DrawingId(item.Device.LogicalId);
+            var matched = !string.IsNullOrWhiteSpace(savedId)
+                ? _drawings.FirstOrDefault(hw => string.Equals(hw.DeviceId, savedId, StringComparison.OrdinalIgnoreCase))
+                : null;
+            matched ??= FindMatchingDrawing(item.Device.Identity?.WindowsName ?? "");
+            _context.WithRefreshing(() => _drawingPicker.SelectedItem = matched);
+        }
+
+        private void DrawingSelectionChanged()
+        {
+            var selected = _drawingPicker.SelectedItem as WorkspaceHardware;
+            if (_context.Session is { } session && _devicesList.SelectedItem is GenericGameDeviceItem item)
+            {
+                var currentId = session.DrawingId(item.Device.LogicalId);
+                if (!string.Equals(currentId, selected?.DeviceId, StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        session.ChangeDrawing(item.Device.LogicalId, selected?.DeviceId);
+                        RefreshWorkspaceState();
+                    }
+                    catch (Exception error) { _statusText.Text = "Unable to update controller drawing: " + error.Message; }
+                }
+            }
+            PopulateInputChoices(selected);
+            RenderSelectedDiagram();
         }
 
         private WorkspaceHardware? FindMatchingDrawing(string deviceName)
@@ -875,10 +901,16 @@ namespace Heimdall.App.Games
                 return;
             try
             {
-                var drawingId = (_drawingPicker.SelectedItem as WorkspaceHardware)?.DeviceId ?? "";
-                session.Associate(item.Device.LogicalId, drawingId, physical.PhysicalGuid);
+                var drawingId = (_drawingPicker.SelectedItem as WorkspaceHardware)?.DeviceId;
+                session.Associate(item.Device.LogicalId, drawingId ?? "", physical.PhysicalGuid);
+                if (!string.IsNullOrWhiteSpace(drawingId)
+                    && !string.Equals(session.DrawingId(item.Device.LogicalId), drawingId, StringComparison.OrdinalIgnoreCase))
+                {
+                    session.ChangeDrawing(item.Device.LogicalId, drawingId);
+                }
                 RefreshPhysicalState();
-                _statusText.Text = $"Linked \"{physical.Name}\". Click Save to keep this hardware link.";
+                RefreshWorkspaceState();
+                _statusText.Text = $"Linked \"{physical.Name}\". Click Save to keep this hardware link and drawing.";
             }
             catch (Exception error) { _statusText.Text = "Unable to link controller: " + error.Message; }
         }
