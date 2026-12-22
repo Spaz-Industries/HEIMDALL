@@ -96,6 +96,84 @@ namespace Heimdall.Tests
             Assert.Equal(2, notifications.Count);
         }
 
+        /// <summary>Concurrent Apply and Reset never deadlock on state lock and always deliver the latest configuration last.</summary>
+        [Fact]
+        public async Task Concurrent_apply_and_reset_deliver_coherent_final_notification_without_holding_lock()
+        {
+            var provider = new HeimdallVisualConfigProvider();
+            var baseline = provider.Current;
+            var delivered = new List<HeimdallVisualConfig>();
+            using var enteredFirstCallback = new ManualResetEventSlim(false);
+            using var releaseFirstCallback = new ManualResetEventSlim(false);
+            var first = true;
+
+            provider.Changed += (_, next) =>
+            {
+                if (first)
+                {
+                    first = false;
+                    enteredFirstCallback.Set();
+                    Assert.True(releaseFirstCallback.Wait(TimeSpan.FromSeconds(5)));
+                }
+                lock (delivered) delivered.Add(next);
+            };
+
+            var writerTask = Task.Run(() => provider.ApplyOverrideJson("""{"Kneeboard":{"BackgroundColor":"#112233"}}"""));
+            Assert.True(enteredFirstCallback.Wait(TimeSpan.FromSeconds(5)));
+
+            // Must complete immediately while writerTask is blocked inside Changed (proving _sync is not held during callbacks).
+            var resetResult = provider.Reset();
+            Assert.Same(baseline, resetResult);
+            Assert.Same(baseline, provider.Current);
+
+            releaseFirstCallback.Set();
+            await writerTask;
+
+            Assert.Equal(2, delivered.Count);
+            Assert.Equal("#112233", delivered[0].Kneeboard.BackgroundColor);
+            Assert.Same(baseline, delivered[1]);
+            Assert.Same(provider.Current, delivered[^1]);
+        }
+
+        /// <summary>Re-entrant mutations and throwing subscribers preserve coherent ordering and never wedge future notifications.</summary>
+        [Fact]
+        public void Reentrant_apply_and_subscriber_exception_keep_provider_coherent()
+        {
+            var provider = new HeimdallVisualConfigProvider();
+            var baseline = provider.Current;
+            var delivered = new List<HeimdallVisualConfig>();
+            var reentered = false;
+            var shouldThrow = false;
+
+            provider.Changed += (_, next) =>
+            {
+                if (shouldThrow)
+                {
+                    shouldThrow = false;
+                    throw new InvalidOperationException("Simulated subscriber failure.");
+                }
+                delivered.Add(next);
+                if (!reentered)
+                {
+                    reentered = true;
+                    provider.Reset();
+                }
+            };
+
+            provider.ApplyOverrideJson("""{"Kneeboard":{"BackgroundColor":"#223344"}}""");
+            Assert.Equal(2, delivered.Count);
+            Assert.Equal("#223344", delivered[0].Kneeboard.BackgroundColor);
+            Assert.Same(baseline, delivered[1]);
+            Assert.Same(baseline, provider.Current);
+
+            shouldThrow = true;
+            Assert.Throws<InvalidOperationException>(() => provider.ApplyOverrideJson("""{"Kneeboard":{"BackgroundColor":"#334455"}}"""));
+
+            var afterRecovery = provider.ApplyOverrideJson("""{"Kneeboard":{"BackgroundColor":"#445566"}}""");
+            Assert.Equal("#445566", afterRecovery.Kneeboard.BackgroundColor);
+            Assert.Same(afterRecovery, delivered[^1]);
+        }
+
         /// <summary>Loader rejects invalid JSON envelopes, duplicate properties, unknown keys, and non-object overrides.</summary>
         [Fact]
         public void Loader_rejects_malformed_oversized_duplicate_and_unknown_json()

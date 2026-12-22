@@ -46,7 +46,14 @@ namespace Heimdall.App
                 VisualConfigProvider.Changed -= _visualConfigHandler;
             VisualConfigProvider = visualConfig ?? new HeimdallVisualConfigProvider();
             VisualConfigStore = visualConfigStore;
-            _visualConfigHandler = (_, _) => Reapply();
+            _visualConfigHandler = (_, _) =>
+            {
+                var dispatcher = System.Windows.Application.Current?.Dispatcher;
+                if (dispatcher is not null && !dispatcher.CheckAccess())
+                    dispatcher.BeginInvoke(Reapply);
+                else
+                    Reapply();
+            };
             VisualConfigProvider.Changed += _visualConfigHandler;
             Store = store;
             if (!_observingContrast)
