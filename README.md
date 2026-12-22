@@ -5,14 +5,14 @@
 HEIMDALL — Simulation Control Manager replaces DCS-IPIA. See the [branding and upgrade guide](docs/heimdall-branding.md) and [release notes](release/RELEASE-NOTES.md).
 [HEIMDALL artwork and asset guide](src/Heimdall.App/Branding/PROVENANCE.md).
 
-## v1.6.0.0
+## v1.7.0.0
 
-This release makes unassigned callouts distinct and useful, adds manufacturer-backed PTO2 function captions, and fixes summary-card drag-and-drop overwriting authored headings. See the [v1.6.0.0 release notes](release/RELEASE-NOTES.md) for changes and upgrade guidance; [v1.5.0.0 notes](release/RELEASE-NOTES-1.5.0.0.md) remain available.
+This release adds **Microsoft Flight Simulator 2020 (MSFS 2020)** support via the new Simulator Plugin Host, unifies live input testing and event filtering with DCS across all five simulators, introduces zoomed split VR kneeboards with cascading readability overrides, and ships redesigned Cougar MFD and Viper TQS artwork. See the [v1.7.0.0 release notes](release/RELEASE-NOTES.md) for full changes and upgrade guidance; [v1.6.0.0 notes](release/RELEASE-NOTES-1.6.0.0.md) remain available.
 
-- Unassigned editor hints show the button number and default function in muted gray italic text. Assigned command labels stay intact; unassigned exported callouts remain blank.
-- PTO2 defaults cover all 41 numbered inputs from WINCTRL's documentation, including corrected light, anti-skid, probe and flap captions. The [hardware default-label guide](docs/hardware-default-labels.md) explains the shared catalog and source.
-- Summary-card reordering preserves headings, descriptions, accents and metadata through saving, reopening and rendering.
-- Callout colors, shift palettes and dimness have one shared configuration owner. Shared CI workflow references are updated to their reviewed immutable revision.
+- **MSFS 2020 (Premium):** Native XML and bulk `wgs` folder import, master command palette, interactive assign/clear/chord/slot/mode editing, axis curve tuning, DirectInput hardware linking, interactive diagram callouts and drag-and-drop, reference pack export, and standard tabbed `Controllers` / `Assignments & Testing` workspace.
+- **Unified live input testing & filters:** All five simulators share the DCS-style `Assign` / `Test inputs` mode toggle, `Both` / `Press` / `Release` + `Show axis values` filters, live bound-command resolution in the Events list, and capability-driven `Chords` command filtering.
+- **VR readability & hardware artwork:** Declarative `HeimdallVisualConfig`, zoomed split VR kneeboards with scoped overrides, unified Controller Drawing picker with live preview, redesigned Cougar MFD and Viper TQS templates, and UI Layer Modifiers auto-enrollment.
+- **Simulator Plugin Host & badges:** Open/Closed simulator registration (`IGameSimulatorModule` / `GenericGameWorkspaceWindow`) and full-color simulator badges on unified game selection cards.
 
 ### Shared devices and controller artwork
 
@@ -31,11 +31,9 @@ See the [Free/Premium contract and activation guide](docs/design/free-edition.md
 
 ## Game and simulator selection
 
-Choose **DCS World**, **Elite Dangerous** or **Star Wars: Squadrons** on the opening cards, or continue the
+Choose **DCS World**, **Elite Dangerous**, **Star Wars: Squadrons**, **War Thunder**, or **Microsoft Flight Simulator 2020** on the opening cards, or continue the
 last saved profile. Compact workspace selectors support guarded game/profile
-switching. The Elite workspace connects native import, assignments, shared
-hardware drawings, save/reopen, input feedback and review/reference exports to
-the ED adapter. See the [game workspace guide](docs/design/game-workspaces.md)
+switching. All five workspaces share the tabbed **Controllers** and **Assignments & Testing** layout, interactive controller drawings, and DCS-style live input testing. See the [game workspace guide](docs/design/game-workspaces.md)
 for supported operations, edition boundaries and manual in-game acceptance.
 
 Star Wars: Squadrons is available from the game selection screen for Premium/Owner users.
@@ -88,7 +86,7 @@ guarantee publication. Reports are attached to Actions runs, not GitHub Pages.
 
 DCS Input Profile Importer Application authors and builds DCS profiles, hardware layouts, UI Layer assignments, documentation, kneeboards and OvGME packages from local SQLite state and portable snapshots. The published installer includes the database-backed editor and compact workspace. Existing consumer repositories and historical releases remain preserved; replacing a particular consumer workflow requires its own measured review.
 
-Start with the [documentation index](docs/README.md), [edition availability](docs/design/free-edition.md), [release notes](release/RELEASE-NOTES.md) and [tested-release process](docs/application-release.md). The current release target is **v1.5.0.0**, defined in `release/version.json`; [GitHub Releases](https://github.com/Spaz-Industries/HEIMDALL/releases) lists published versions. A release target or CI candidate is not a published release; use the source commit and checksums to identify tested artifacts.
+Start with the [documentation index](docs/README.md), [edition availability](docs/design/free-edition.md), [release notes](release/RELEASE-NOTES.md) and [tested-release process](docs/application-release.md). The current release target is **v1.7.0.0**, defined in `release/version.json`; [GitHub Releases](https://github.com/Spaz-Industries/HEIMDALL/releases) lists published versions. A release target or CI candidate is not a published release; use the source commit and checksums to identify tested artifacts.
 
 ## Visual Studio
 

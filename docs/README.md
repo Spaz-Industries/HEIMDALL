@@ -1,6 +1,6 @@
 # HEIMDALL documentation
 
-The current documented release baseline is **v1.1.1.0**. Read the [release notes](../release/RELEASE-NOTES.md) for that baseline and [GitHub Releases](https://github.com/ScottyMac52/DCS-IPIA/releases) for published downloads. `main` may contain newer unreleased changes. Guides describe implemented behavior unless explicitly marked historical, proposed or pending acceptance.
+The current documented release baseline is **v1.7.0.0**. Read the [release notes](../release/RELEASE-NOTES.md) for that baseline and [GitHub Releases](https://github.com/Spaz-Industries/HEIMDALL/releases) for published downloads. `main` may contain newer unreleased changes. Guides describe implemented behavior unless explicitly marked historical, proposed or pending acceptance.
 
 ## Start and use the application
 
@@ -12,7 +12,8 @@ The current documented release baseline is **v1.1.1.0**. Read the [release notes
 | Create or import a module | [New module](new-module-creation.md), [authoring and Saved Games import](module-authoring.md) |
 | Navigate the eight feature views | [Workspace navigation](design/module-workspace.md), [compact layout, Fit and preferences](design/compact-workspace.md) |
 | Assign commands, modifiers and axes; author pages and guides | [Module authoring](module-authoring.md), [axis cleanup](axis-cleanup.md), [MFD layouts](mfd-stacked-labels.md) |
-| Test physical inputs or watch demonstrations | [Live input testing](live-input-testing.md), [interactive training](interactive-training.md); training is free on current main, real input testing requires Owner access |
+| Test physical inputs or watch demonstrations | [Live input testing](live-input-testing.md), [interactive training](interactive-training.md); training is free, real input testing requires Premium/Owner access |
+| Author multi-sim workspaces (Elite Dangerous, Squadrons, War Thunder, MSFS 2020) | [Game workspaces](design/game-workspaces.md), [Squadrons guide](design/squadrons-adapter.md), [War Thunder foundation](war-thunder-adapter.md) |
 | Work with unbundled hardware and drawings | [Generic hardware](generic-hardware.md), [custom drawings, replacement and deletion](custom-mappings.md); drawings retain the underlying hardware edition limits |
 | Customize appearance | [Skins](design/themes.md), [per-window backgrounds and artwork opacity](design/appearance-editor.md); Owner access required |
 | Deploy and remove files | [Fly Now and Clear](fly-now.md) |
