@@ -118,6 +118,66 @@ namespace Heimdall.Tests
             Assert.False(resolved.DarkCockpitContrast);
         }
 
+        /// <summary>Partial overrides across all five kneeboard fields merge cleanly without clobbering inherited values, and controlId beats inputKey within each layer.</summary>
+        [Fact]
+        public void Partial_kneeboard_and_control_overrides_preserve_inherited_fields_and_precedence()
+        {
+            var config = HeimdallVisualConfigLoader.ParseAndApplyOverride(HeimdallVisualConfigLoader.LoadBuiltIn(), """
+                {
+                  "Kneeboard": {
+                    "SplitMode": "Single",
+                    "SplitLandscapeAspectRatio": 1.40,
+                    "SplitTopBottomOverlap": 0.05,
+                    "SplitLeftRightOverlap": 0.04,
+                    "DarkCockpitContrast": false,
+                    "ControlOverrides": {
+                      "JOY_BTN5": { "FontSize": 14, "Color": "#111111" },
+                      "ctrl5": { "Color": "#222222" }
+                    },
+                    "ModuleOverrides": {
+                      "F-16C_50": {
+                        "SplitLandscapeAspectRatio": 1.55,
+                        "SplitTopBottomOverlap": 0.11,
+                        "Controls": {
+                          "JOY_BTN5": { "MinFontSize": 12, "Color": "#333333" },
+                          "ctrl5": { "Color": "#444444" }
+                        },
+                        "Devices": {
+                          "viper-tqs": {
+                            "DarkCockpitContrast": true
+                          }
+                        }
+                      }
+                    },
+                    "DeviceOverrides": {
+                      "viper-tqs": {
+                        "SplitMode": "TopBottom",
+                        "SplitLeftRightOverlap": 0.09
+                      }
+                    }
+                  }
+                }
+                """);
+
+            // Global < Module < Device < Module+Device: every layer patches only its non-null fields.
+            var merged = KneeboardReadabilityResolver.ResolveKneeboard(config, deviceId: "viper-tqs", moduleId: "F-16C_50").Kneeboard;
+            Assert.Equal("TopBottom", merged.SplitMode);
+            Assert.Equal(1.55f, merged.SplitLandscapeAspectRatio, precision: 4);
+            Assert.Equal(0.11f, merged.SplitTopBottomOverlap, precision: 4);
+            Assert.Equal(0.09f, merged.SplitLeftRightOverlap, precision: 4);
+            Assert.True(merged.DarkCockpitContrast);
+
+            // Within each layer, controlId beats inputKey while preserving non-overlapping fields from inputKey.
+            var globalCtrl = KneeboardReadabilityResolver.ResolveControl(config, controlId: "ctrl5", inputKey: "JOY_BTN5");
+            Assert.Equal(14f, globalCtrl.FontSize);
+            Assert.Equal("#222222", globalCtrl.Color);
+
+            var moduleCtrl = KneeboardReadabilityResolver.ResolveControl(config, controlId: "ctrl5", inputKey: "JOY_BTN5", moduleId: "F-16C_50");
+            Assert.Equal(14f, moduleCtrl.FontSize);
+            Assert.Equal(12f, moduleCtrl.MinFontSize);
+            Assert.Equal("#444444", moduleCtrl.Color);
+        }
+
         /// <summary>Scoped device, module, and control overrides drive CompositeKneeboardRenderer page counts, SVG font-size, and colors.</summary>
         [Fact]
         public void Rendering_honors_scoped_device_module_and_control_overrides()
