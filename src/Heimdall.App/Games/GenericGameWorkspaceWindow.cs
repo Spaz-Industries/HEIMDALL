@@ -259,7 +259,7 @@ namespace Heimdall.App.Games
             panel.Children.Add(heading);
             panel.Children.Add(_deviceDetailsText);
 
-            var drawingLabel = new TextBlock { Text = "Controller drawing", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 2) };
+            var drawingLabel = new TextBlock { Text = "Controller drawing (for selected controller)", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 2) };
             ApplyStyle(drawingLabel, "AppLabel");
             panel.Children.Add(drawingLabel);
             panel.Children.Add(_drawingPicker);
@@ -804,6 +804,12 @@ namespace Heimdall.App.Games
                 var change = session.PreviewAddNativeController(physical.PhysicalGuid, physical.Name);
                 if (new ControllerChangeReviewWindow(this, change).ShowDialog() != true) return;
                 session.ApplyControllerChange(change);
+                if (!string.IsNullOrWhiteSpace(change.ResultDeviceId))
+                {
+                    var matchedDrawing = FindMatchingDrawing(physical.Name);
+                    if (matchedDrawing is not null)
+                        session.ChangeDrawing(change.ResultDeviceId, matchedDrawing.DeviceId);
+                }
                 RefreshView();
                 SelectDeviceById(change.ResultDeviceId);
                 _statusText.Text = $"Added controller \"{physical.Name}\". Click Save to keep this change.";
