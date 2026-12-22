@@ -127,7 +127,8 @@ namespace Heimdall.Tests
             Assert.Equal("Flight", entry.Category);
             Assert.Equal(CommandType.Axis, Assert.Single(entry.InputTypes));
             Assert.Equal("left", Assert.Single(entry.AssignedControllers));
-            Assert.Equal(new CommandType?[] { null, CommandType.Button, CommandType.Axis }, EliteCommandBrowser.InputTypes.Select(x => x.Type));
+            Assert.Equal(new CommandType?[] { null, CommandType.Button, CommandType.Axis, null }, EliteCommandBrowser.InputTypes.Select(x => x.Type));
+            Assert.Equal("Chords", Assert.Single(EliteCommandBrowser.InputTypes, x => x.ChordsOnly).Label);
             Assert.All(EliteCommandBrowser.InputTypes, x => Assert.NotEmpty(x.Label));
             Assert.Equal(Enum.GetValues<GameCommandAssignmentStatus>(), EliteCommandBrowser.AssignmentStatuses.Select(x => x.Status));
             Assert.All(EliteCommandBrowser.AssignmentStatuses, x => Assert.NotEmpty(x.Label));
