@@ -81,8 +81,8 @@ namespace Heimdall.App.Games
             };
         }
 
-        /// <summary>Feeds a live input sample into the shared Events log panel.</summary>
-        internal void UpdateInputTestEvents(string text) => _inputTestPanel.UpdateSample(text);
+        /// <summary>Appends a structured live input event to the shared Events log panel.</summary>
+        internal void AddInputTestEvent(InputTestLogEntry entry) => _inputTestPanel.AddEntry(entry);
 
         /// <summary>Switches between Assign and Test inputs modes programmatically.</summary>
         internal void SetInputTestMode(bool testing)

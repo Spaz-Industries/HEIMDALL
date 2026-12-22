@@ -136,7 +136,8 @@ namespace Heimdall.App.Features.Commands
             _browser.Query(new(_assignmentScope ?? AssignmentLayer.Module, _assignmentDeviceId,
                 CommandCategoryFilter.SelectedItem as string is { } category && category != "All" ? category : null,
                 CommandTypeFilter.SelectedIndex switch { 1 => CommandType.Button, 2 => CommandType.Axis, _ => null },
-                (DcsCommandAssignmentStatus)Math.Max(0, CommandStateFilter.SelectedIndex)), CommandSearch.Text);
+                (DcsCommandAssignmentStatus)Math.Max(0, CommandStateFilter.SelectedIndex),
+                CommandTypeFilter.SelectedIndex == 3), CommandSearch.Text);
             PublishBrowser();
             var normalized = CommandCategoryFilter.SelectedItem as string is { } current && current != "All" ? current : null;
             if (_browser.Filter.Category != normalized) _browser.SetFilter(_browser.Filter with { Category = normalized });

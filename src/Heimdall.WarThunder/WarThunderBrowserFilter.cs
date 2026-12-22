@@ -5,5 +5,5 @@ namespace Heimdall.WarThunder
 {
     /// <summary>Native War Thunder command metadata and captured-device filter.</summary>
     public sealed record WarThunderBrowserFilter(string? ControllerId = null, string? Category = null,
-        CommandType? InputType = null, GameCommandAssignmentStatus Status = GameCommandAssignmentStatus.All);
+        CommandType? InputType = null, GameCommandAssignmentStatus Status = GameCommandAssignmentStatus.All, bool ChordsOnly = false);
 }

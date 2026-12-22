@@ -41,7 +41,10 @@ namespace Heimdall.Dcs
             foreach (var (command, layer) in _layers)
                 _entries[(layer, command.Id)] = new(DcsCommandBrowser.Describe(command), "", command.Category,
                     [command.IsAxis ? Heimdall.Domain.MultiSim.CommandType.Axis : Heimdall.Domain.MultiSim.CommandType.Button],
-                    owners[(layer, command.Id)].Select(x => x.Slot.ProfileId.ToString("D")).Distinct(StringComparer.Ordinal).ToArray());
+                    owners[(layer, command.Id)].Select(x => x.Slot.ProfileId.ToString("D")).Distinct(StringComparer.Ordinal).ToArray())
+                {
+                    HasChords = owners[(layer, command.Id)].Any(x => !string.IsNullOrWhiteSpace(x.Slot.ModifierChord))
+                };
             return module.Concat(ui).OrderBy(x => x.Category, StringComparer.Ordinal).ThenBy(x => x.Name, StringComparer.Ordinal).ThenBy(x => x.Id, StringComparer.Ordinal).ToArray();
         }
         protected override IReadOnlyList<DcsDraftAssignment> ReadRecords() => _records;
@@ -50,7 +53,7 @@ namespace Heimdall.Dcs
         protected override void PrepareQuery(DcsBrowserFilter filter, string search)
         {
             var status = DcsCommandBrowser.SharedStatus(filter.Status, filter.ControllerId);
-            _query = new(Category: filter.Category, InputType: filter.InputType, Search: search, AssignmentStatus: status);
+            _query = new(Category: filter.Category, InputType: filter.InputType, Search: search, AssignmentStatus: status, ChordsOnly: filter.ChordsOnly);
         }
         protected override bool IncludeCommand(DcsCommandPaletteEntry command, DcsBrowserFilter filter, string search)
         {

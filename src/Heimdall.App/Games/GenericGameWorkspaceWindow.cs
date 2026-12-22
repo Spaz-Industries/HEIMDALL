@@ -90,10 +90,15 @@ namespace Heimdall.App.Games
             _module = module;
             EditionAccess.Policy.RequireSimulator(module.Descriptor.BackendId);
             _context = new(module, services);
+            _typeFilter.ItemsSource = _context.Backend.Capabilities.ModifierChords
+                ? new[] { "All types", "Buttons", "Axes", "Chords" }
+                : new[] { "All types", "Buttons", "Axes" };
+            _typeFilter.SelectedIndex = 0;
             _diagramPresenter = new(_drawingView.Surface);
             _diagramViewport = new(_drawingView.Viewport, _drawingView.Surface, _drawingView.Zoom, module.Descriptor.BackendId + ".diagram.zoom");
             _inputFeedback = new(this, _diagramPresenter, message => _statusText.Text = message, UpdateInputActivity, context: _context);
             _inputFeedback.StateChanged += (_, _) => UpdateInputTestButtons();
+            _inputFeedback.EventRecorded += _eventsPanel.AddEntry;
             _capture = new(this, OnInputCaptured, message => _statusText.Text = message, UpdateCaptureButton);
             _operations = new(
                 _context,
@@ -767,7 +772,6 @@ namespace Heimdall.App.Games
         private void UpdateInputActivity(string text)
         {
             _drawingView.Activity.Visibility = Visibility.Collapsed;
-            _eventsPanel.UpdateSample(text);
         }
 
         private void UpdateInputTestButtons()

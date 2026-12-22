@@ -109,7 +109,6 @@ namespace Heimdall.App.Games.Elite
             _assignmentsView.StartInputButton.Click += _controllers.StartInputClicked;
             _assignmentsView.StopInputButton.Click += _controllers.StopInputClicked;
             _assignmentsView.EnableInputTestMode(StopLiveInput);
-            _assignmentsView.InputActivity.TextChanged += (_, _) => _assignmentsView.UpdateInputTestEvents(_assignmentsView.InputActivity.Text);
             _assignmentsView.ExportSheetButton.Click += _references.ExportSheetClicked;
             _assignmentsView.FitDiagramButton.Click += _drawing.FitDiagramClicked;
             _assignmentsView.AssignmentsGrid.SelectionChanged += _browser.AssignmentSelected;
@@ -147,7 +146,7 @@ namespace Heimdall.App.Games.Elite
             ExportToReviewFolder.IsChecked = exportPicker is not null;
             _assignmentsView.AssignmentStatusPicker.SelectedItem = EliteCommandBrowser.AssignmentStatuses.Single(x => x.Status == GameCommandAssignmentStatus.All);
             InitializeSimulatorPicker(GamePicker); SectionPicker.SelectedIndex = 0; _assignmentsView.SlotPicker.SelectedIndex = 0; _assignmentsView.ModePicker.SelectedIndex = 0;
-            _assignmentsView.CommandCategoryPicker.ItemsSource = new[] { "All categories" }; _assignmentsView.CommandCategoryPicker.SelectedIndex = 0; _assignmentsView.CommandTypePicker.SelectedItem = EliteCommandBrowser.InputTypes.Single(x => x.Type is null);
+            _assignmentsView.CommandCategoryPicker.ItemsSource = new[] { "All categories" }; _assignmentsView.CommandCategoryPicker.SelectedIndex = 0; _assignmentsView.CommandTypePicker.SelectedItem = EliteCommandBrowser.InputTypes.Single(x => x.Type is null && !x.ChordsOnly);
             _referenceView.ReferenceLayoutPicker.SelectedIndex = 0; _referenceView.ReferencePaperPicker.SelectedIndex = 0; _referenceView.ReferenceOrientationPicker.SelectedIndex = 0;
             _devicesView.HardwarePicker.ItemsSource = hardware.Where(x => EditionAccess.Policy.AllowsHardware(x.DeviceId)).ToArray();
             _refreshing = false;
@@ -156,6 +155,7 @@ namespace Heimdall.App.Games.Elite
             RegisterWorkspaceCleanup(Dispose);
             AppearanceManager.ObserveArtwork(this, () => Run(() => { _drawing.RenderDevice(); _references.InvalidateReferenceSheets(); }));
             _controllers.Rescan(); UpdateAvailability(); _controllers.Start();
+            _controllers.Input.EventRecorded += _assignmentsView.AddInputTestEvent;
         }
         #region BEGIN Public
         /// <summary>Releases native subscriptions and input handles exactly once.</summary>

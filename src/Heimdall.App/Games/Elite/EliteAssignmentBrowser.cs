@@ -16,7 +16,9 @@ namespace Heimdall.App.Games.Elite
     {
         private readonly GameCommandDragSource _commandDrag = new(_assignmentsView.CommandsList, "heimdall.elite.command", () => context.Session?.AccessMessage.Length == 0);
         private string? CommandCategory => _assignmentsView.CommandCategoryPicker.SelectedItem is string category && category != "All categories" ? category : null;
-        private CommandType? InputType => (_assignmentsView.CommandTypePicker.SelectedItem as GameCommandTypeOption)?.Type;
+        private GameCommandTypeOption? InputOption => _assignmentsView.CommandTypePicker.SelectedItem as GameCommandTypeOption;
+        private CommandType? InputType => InputOption?.Type;
+        private bool ChordsOnly => InputOption?.ChordsOnly == true;
         private GameProfileSession? _session => context.Session;
         private bool _refreshing { get => context.Refreshing; set => context.Refreshing = value; }
         private IReadOnlyList<SimCommand> _commands => context.Commands;
@@ -33,7 +35,8 @@ namespace Heimdall.App.Games.Elite
             try
             {
                 Query(new(Section, Device?.Id, CommandCategory, InputType,
-                    (_assignmentsView.AssignmentStatusPicker.SelectedItem as GameCommandStatusOption)?.Status ?? GameCommandAssignmentStatus.All),
+                    (_assignmentsView.AssignmentStatusPicker.SelectedItem as GameCommandStatusOption)?.Status ?? GameCommandAssignmentStatus.All,
+                    ChordsOnly),
                     _assignmentsView.CommandSearch.Text, selected);
                 Publish();
                 if (Filter.Category != CommandCategory) Query(Filter with { Category = CommandCategory }, _assignmentsView.CommandSearch.Text, selected);
@@ -113,7 +116,7 @@ namespace Heimdall.App.Games.Elite
 
         private void ClearCommandFilters(string? selected)
         {
-            _refreshing = true; _assignmentsView.AssignmentStatusPicker.SelectedItem = EliteCommandBrowser.AssignmentStatuses.Single(x => x.Status == GameCommandAssignmentStatus.All); _assignmentsView.CommandCategoryPicker.SelectedIndex = 0; _assignmentsView.CommandTypePicker.SelectedItem = EliteCommandBrowser.InputTypes.Single(x => x.Type is null); _assignmentsView.CommandSearch.Clear(); _refreshing = false;
+            _refreshing = true; _assignmentsView.AssignmentStatusPicker.SelectedItem = EliteCommandBrowser.AssignmentStatuses.Single(x => x.Status == GameCommandAssignmentStatus.All); _assignmentsView.CommandCategoryPicker.SelectedIndex = 0; _assignmentsView.CommandTypePicker.SelectedItem = EliteCommandBrowser.InputTypes.Single(x => x.Type is null && !x.ChordsOnly); _assignmentsView.CommandSearch.Clear(); _refreshing = false;
             FilterCommands(selected);
         }
 

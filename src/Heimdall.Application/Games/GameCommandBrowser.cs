@@ -28,7 +28,8 @@ namespace Heimdall.Application.Games
         private static bool InScope(GameCommandEntry entry, GameCommandQuery query) =>
             (query.Section is null || entry.Section == query.Section) &&
             (query.Category is null || entry.Category == query.Category) &&
-            (query.InputType is null || entry.InputTypes.Contains(query.InputType.Value));
+            (query.InputType is null || entry.InputTypes.Contains(query.InputType.Value)) &&
+            (!query.ChordsOnly || entry.HasChords);
         private static bool MatchesText(GameCommandEntry entry, string search) =>
             entry.Command.DisplayName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
             entry.Command.Id.Contains(search, StringComparison.OrdinalIgnoreCase) ||

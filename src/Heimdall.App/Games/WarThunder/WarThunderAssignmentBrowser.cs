@@ -11,10 +11,12 @@ namespace Heimdall.App.Games.WarThunder
         internal void RefreshCommands()
         {
             var browser = assignments.Browser;
+            var typeOption = browser.CommandTypePicker.SelectedItem as GameCommandTypeOption;
             Query(new(context.SelectedDevice,
                 browser.CommandCategoryPicker.SelectedIndex > 0 ? browser.CommandCategoryPicker.SelectedItem as string : null,
-                (browser.CommandTypePicker.SelectedItem as GameCommandTypeOption)?.Type,
-                (browser.AssignmentStatusPicker.SelectedItem as GameCommandStatusOption)?.Status ?? GameCommandAssignmentStatus.All),
+                typeOption?.Type,
+                (browser.AssignmentStatusPicker.SelectedItem as GameCommandStatusOption)?.Status ?? GameCommandAssignmentStatus.All,
+                typeOption?.ChordsOnly == true),
                 browser.CommandSearch.Text, (browser.CommandsList.SelectedItem as SimCommand)?.Id);
             Publish();
         }

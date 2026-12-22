@@ -13,14 +13,35 @@ namespace Heimdall.App.Games
     internal sealed class HardwareDiagramPresenter(Canvas canvas)
     {
         private readonly HardwareDiagramArtworkCache _artwork = new();
+        private readonly List<(HardwareGraphicControl Control, IReadOnlyList<KneeboardLabelVariant> Labels)> _controlLabels = [];
         #region BEGIN Public
         /// <summary>Gets current physical controls and their feedback outlines.</summary>
         internal List<(HardwareGraphicControl Control, Border Outline)> Regions { get; } = [];
+        /// <summary>Resolves the bound command labels currently projected onto <paramref name="inputKey"/>.</summary>
+        internal string ResolveCommands(string inputKey)
+        {
+            if (string.IsNullOrWhiteSpace(inputKey) || _controlLabels.Count == 0) return "";
+            var resolved = new List<string>();
+            foreach (var (control, labels) in _controlLabels)
+            {
+                if (!DcsInputKey.SamePhysicalInput(control.InputKey, inputKey)) continue;
+                foreach (var variant in labels)
+                {
+                    if (string.IsNullOrWhiteSpace(variant.Text)) continue;
+                    var formatted = string.IsNullOrWhiteSpace(variant.ModifierChord)
+                        ? variant.Text
+                        : $"[{variant.ModifierChord}] {variant.Text}";
+                    if (!resolved.Contains(formatted, StringComparer.Ordinal))
+                        resolved.Add(formatted);
+                }
+            }
+            return string.Join(" | ", resolved);
+        }
         /// <summary>Displays the labeled shared drawing with click, drop and context actions.</summary>
         internal void Show(UiLayerDiagram diagram, KneeboardComposite page, HardwareDiagramInteractions actions,
             double artworkOpacity = 1, Func<HardwareGraphicControl, string>? tooltip = null)
         {
-            canvas.Children.Clear(); Regions.Clear();
+            canvas.Children.Clear(); Regions.Clear(); _controlLabels.Clear();
             canvas.Width = diagram.Width; canvas.Height = diagram.Height;
             canvas.Children.Add(new Image { Source = RenderArtwork(diagram, page, artworkOpacity), Width = diagram.Width, Height = diagram.Height, IsHitTestVisible = false });
 #if PERFORMANCE_TRACE
@@ -31,7 +52,11 @@ namespace Heimdall.App.Games
                 var border = new Border { Width = control.Width, Height = control.Height, Background = Brushes.Transparent,
                     BorderBrush = Brushes.Transparent, BorderThickness = new Thickness(3), AllowDrop = true,
                     ToolTip = tooltip?.Invoke(control) ?? control.Label + " · " + control.InputKey, Tag = control };
-                if (!page.Labels.TryGetValue(control.Control, out var labels) || labels.Count == 0)
+                if (page.Labels.TryGetValue(control.Control, out var labels) && labels.Count > 0)
+                {
+                    _controlLabels.Add((control, labels));
+                }
+                else
                 {
                     var hint = new TextBlock
                     {

@@ -60,6 +60,7 @@
                     <ComboBoxItem Content="All"/>
                     <ComboBoxItem Content="Buttons"/>
                     <ComboBoxItem Content="Axes"/>
+                    <ComboBoxItem Content="Chords"/>
                 </ComboBox>
             </StackPanel>
             <StackPanel>

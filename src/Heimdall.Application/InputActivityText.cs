@@ -13,8 +13,13 @@ namespace Heimdall.Application
             (_events.Count == 0 ? "Waiting for input…" : string.Join(Environment.NewLine, _events));
         /// <summary>Records digital transitions and axis changes exceeding 1.5 percent since the last report.</summary>
         /// <param name="values">One complete sample from the explicitly selected physical controller; axes range from zero to one.</param>
-        public void Sample(IReadOnlyDictionary<string, double> values)
+        public void Sample(IReadOnlyDictionary<string, double> values) => SampleEntries(values);
+        /// <summary>Records digital and axis transitions and returns structured DCS-compatible log entries with resolved command names.</summary>
+        public IReadOnlyList<InputTestLogEntry> SampleEntries(IReadOnlyDictionary<string, double> values,
+            Func<string, string>? resolveCommands = null, DateTime? timestamp = null)
         {
+            var entries = new List<InputTestLogEntry>();
+            var now = timestamp ?? DateTime.Now;
             foreach (var (key, value) in values.OrderBy(x => x.Key, StringComparer.Ordinal))
             {
                 var digital = key.StartsWith("JOY_BTN", StringComparison.Ordinal);
@@ -26,11 +31,16 @@ namespace Heimdall.Application
                 }
                 if (digital ? (previous >= .5) == (value >= .5) : Math.Abs(previous - value) <= .015) continue;
                 _reported[key] = value;
+                var transition = digital ? (value >= .5 ? "Press" : "Release") : "Position";
                 var state = digital ? (value >= .5 ? "Pressed" : "Released") :
                     "Axis " + value.ToString("F3", CultureInfo.InvariantCulture) + " (" + (value * 100).ToString("F1", CultureInfo.InvariantCulture) + "%)";
                 _events.Enqueue(key + " · " + state);
                 while (_events.Count > 20) _events.Dequeue();
+                var resolved = resolveCommands?.Invoke(key);
+                var commands = string.IsNullOrWhiteSpace(resolved) ? "Unassigned" : resolved;
+                entries.Add(new InputTestLogEntry(now, physicalGuid, key, transition, value, "Base", commands));
             }
+            return entries;
         }
         #endregion END Public
     }
