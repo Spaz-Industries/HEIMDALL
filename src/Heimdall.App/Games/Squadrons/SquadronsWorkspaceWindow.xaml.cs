@@ -37,7 +37,7 @@ namespace Heimdall.App.Games.Squadrons
             IReadOnlyList<WorkspaceHardware>? drawings = null,
             Func<nint, IReadOnlyList<Guid>, IDeviceInputSource>? inputFactory = null)
         {
-            EditionAccess.Policy.RequireSimulator("star-wars-squadrons");
+            EditionAccess.Policy.RequireSimulator(GameBackendId);
             _pendingChoice = pendingChoice;
             _context = new(services);
             _context.Drawings = drawings ?? [];
