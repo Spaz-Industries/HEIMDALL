@@ -961,8 +961,13 @@ namespace Heimdall.App.Games
         {
             var device = (_devicesList.SelectedItem as GenericGameDeviceItem)?.Device;
             var hasPhysical = ResolvePhysicalDevice(device) is not null || _physicalPicker.SelectedItem is DetectedDcsDevice;
-            _captureButton.Content = _capture.Running ? "Stop" : "Capture…";
-            _captureButton.IsEnabled = _context.Session is not null && hasPhysical;
+            var state = InputCaptureAvailability.Evaluate(
+                hasOpenProfile: _context.Session is not null,
+                canEdit: device is not null,
+                hasConnectedController: hasPhysical,
+                running: _capture.Running,
+                testingOrBusy: _inputFeedback.Running);
+            GenericDirectInputCapture.ApplyButtonState(_captureButton, state);
         }
 
         private void ExportPackClicked()

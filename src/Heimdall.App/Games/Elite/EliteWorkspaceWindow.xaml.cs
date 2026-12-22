@@ -116,9 +116,10 @@ namespace Heimdall.App.Games.Elite
             _assignmentsView.CommandTypePicker.SelectionChanged += _browser.CommandFilterChanged;
             _assignmentsView.AssignmentStatusPicker.SelectionChanged += _browser.CommandFilterChanged;
             _assignmentsView.InputKey.SelectionChanged += _editing.AssignmentModeChanged;
-            _capture = new(this, ApplyCapturedEliteInput, Status, () => _assignmentsView.CaptureInputButton.Content = _capture?.Running == true ? "Stop" : "Capture…");
+            _capture = new(this, ApplyCapturedEliteInput, Status, UpdateCaptureButton);
             _assignmentsView.CaptureInputButton.Click += (_, _) => _capture.Toggle(() =>
-                Device is not null && _session?.HardwarePin(Device.Id)?.Device is { } dev ? (dev.PhysicalGuid, dev.Name) : null,
+                Device is not null && _session?.HardwarePin(Device.Id) is { } pin && GameInputReadiness.Ready(pin, _services.CurrentDevices)
+                    ? (pin.Device.PhysicalGuid, pin.Device.Name) : null,
                 StopLiveInput);
             _assignmentsView.AxisDeadzone.TextChanged += _editing.AssignmentTextChanged;
             _assignmentsView.ModePicker.SelectionChanged += _editing.AssignmentModeChanged;
@@ -415,7 +416,22 @@ namespace Heimdall.App.Games.Elite
             MoveControllerUpButton.IsEnabled = DevicePicker.SelectedIndex > 0;
             MoveControllerDownButton.IsEnabled = DevicePicker.SelectedIndex >= 0 && DevicePicker.SelectedIndex + 1 < DevicePicker.Items.Count;
             _editing.UpdateAvailability(); _drawing.UpdateInputActivityVisibility();
+            UpdateCaptureButton();
             if (FeaturePicker.SelectedIndex == 2) _references.RefreshReferenceSheets();
+        }
+
+        private void UpdateCaptureButton()
+        {
+            if (_assignmentsView is null) return;
+            var pin = Device is not null ? _session?.HardwarePin(Device.Id) : null;
+            var connected = pin is not null && GameInputReadiness.Ready(pin, _services.CurrentDevices);
+            var state = InputCaptureAvailability.Evaluate(
+                hasOpenProfile: _session is not null,
+                canEdit: Device is not null && _assignmentsView.InputKey.IsEnabled,
+                hasConnectedController: connected,
+                running: _capture?.Running == true,
+                testingOrBusy: _busy || _controllers?.Input?.Running == true);
+            GenericDirectInputCapture.ApplyButtonState(_assignmentsView.CaptureInputButton, state);
         }
         #endregion END private helpers
     }

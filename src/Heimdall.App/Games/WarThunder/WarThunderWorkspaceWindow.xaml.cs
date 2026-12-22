@@ -70,7 +70,7 @@ namespace Heimdall.App.Games.WarThunder
                 _controllers.RefreshDevices(); _drawing.ShowDrawing();
             });
             RegisterWorkspaceCleanup(Dispose);
-            _capture = new(this, ApplyCapturedWarThunderInput, msg => Status.Text = msg, () => _assignments.Editor.CaptureInputButton.Content = _capture?.Running == true ? "Stop" : "Capture…");
+            _capture = new(this, ApplyCapturedWarThunderInput, msg => Status.Text = msg, UpdateCaptureButton);
             WireDevices(); WireAssignments();
             _commandDrag = new(_assignments.Browser.CommandsList, "heimdall.war-thunder.command",
                 () => !WorkspaceActionRunning && !_context.ScanningHardware && _context.Session?.AccessMessage.Length == 0 && !_controllers.Input.Running && _context.PhysicalMap.Inputs.Count > 0);
@@ -78,7 +78,7 @@ namespace Heimdall.App.Games.WarThunder
             {
                 if (_context.Refreshing) return;
                 var key = FeaturePicker.SelectedIndex switch { 1 => "assignments", 2 => "references", _ => "devices" };
-                if (CurrentFeatureKey != key) _controllers.Input.Stop();
+                if (CurrentFeatureKey != key) { _controllers.Input.Stop(); _capture.Stop(); }
                 NavigateToFeature(key);
                 if (key == "assignments") _drawing.ShowDrawing();
             };
@@ -217,7 +217,7 @@ namespace Heimdall.App.Games.WarThunder
             {
                 if (_context.Refreshing || WorkspaceActionRunning) return;
                 SyncContextSelection();
-                _controllers.Input.Stop(); _context.SelectedPhysicalInput = null; _context.Selection.SelectInput(null); _controllers.RefreshDevices(); _browser.RefreshCommands(); _drawing.ShowDrawing();
+                _controllers.Input.Stop(); _capture.Stop(); _context.SelectedPhysicalInput = null; _context.Selection.SelectInput(null); _controllers.RefreshDevices(); _browser.RefreshCommands(); _drawing.ShowDrawing(); UpdateCaptureButton();
             };
             _devices.Rescan.Click += async (_, _) => { await _controllers.RefreshHardwareAsync(); _controllers.RefreshDevices(); _drawing.ShowDrawing(); };
             _devices.Add.Click += (_, _) => Run(_controllers.AddController);
@@ -253,7 +253,8 @@ namespace Heimdall.App.Games.WarThunder
             _assignments.Editor.CaptureInputButton.Click += (_, _) => _capture.Toggle(() =>
             {
                 var targetId = (_assignments.Editor.Target.SelectedItem as GameDeviceChoice)?.Id ?? SelectedDevice;
-                return targetId is not null && _context.Session?.HardwarePin(targetId)?.Device is { } dev ? (dev.PhysicalGuid, dev.Name) : null;
+                return targetId is not null && _context.Session?.HardwarePin(targetId) is { } pin && GameInputReadiness.Ready(pin, _context.Observed)
+                    ? (pin.Device.PhysicalGuid, pin.Device.Name) : null;
             }, () => _controllers.Input.Stop());
             _assignments.Editor.NativeSelectionChanged += (_, _) => _context.SelectedPhysicalInput = null;
             var browser = _assignments.Browser;
@@ -329,7 +330,21 @@ namespace Heimdall.App.Games.WarThunder
             Controllers.SelectedItem = Controllers.Items.Cast<ListBoxItem>().FirstOrDefault(item => item.Tag as string == previous) ?? Controllers.Items[0];
             _browser.Refresh(); _context.Rows = _browser.AllRecords;
             _references.Show(_context.Rows);
-            _context.Refreshing = false; SyncContextSelection(); _controllers.RefreshDevices(); _browser.RefreshCommands(); _assignments.SynchronizeNativeAssignments(); RefreshChrome(); _drawing.ShowDrawing(); _context.NotifyChanged();
+            _context.Refreshing = false; SyncContextSelection(); _controllers.RefreshDevices(); _browser.RefreshCommands(); _assignments.SynchronizeNativeAssignments(); RefreshChrome(); _drawing.ShowDrawing(); _context.NotifyChanged(); UpdateCaptureButton();
+        }
+
+        private void UpdateCaptureButton()
+        {
+            var targetId = (_assignments.Editor.Target.SelectedItem as GameDeviceChoice)?.Id ?? SelectedDevice;
+            var pin = targetId is not null ? _context.Session?.HardwarePin(targetId) : null;
+            var connected = pin is not null && GameInputReadiness.Ready(pin, _context.Observed);
+            var state = InputCaptureAvailability.Evaluate(
+                hasOpenProfile: _context.Session is not null,
+                canEdit: targetId is not null && _assignments.Editor.Input.IsEnabled,
+                hasConnectedController: connected,
+                running: _capture?.Running == true,
+                testingOrBusy: _context.Busy || _context.ScanningHardware || _controllers.Input.Running);
+            GenericDirectInputCapture.ApplyButtonState(_assignments.Editor.CaptureInputButton, state);
         }
 
         private void ReportError(Exception error, string operation = "Operation failed")

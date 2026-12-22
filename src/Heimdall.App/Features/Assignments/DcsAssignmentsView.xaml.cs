@@ -120,15 +120,27 @@ namespace Heimdall.App.Features.Assignments
         {
             if (_capture is null && Window.GetWindow(this) is { } owner)
             {
-                _capture = new(owner, ApplyCapturedDcsInput, msg => SelectedCallout.Text = msg, () => CaptureInputButton.Content = _capture?.Running == true ? "Stop" : "Capture…");
+                _capture = new(owner, ApplyCapturedDcsInput, msg => SelectedCallout.Text = msg, UpdateCaptureButton);
                 Unloaded += (_, _) => _capture?.Dispose();
             }
-            _capture?.Toggle(() =>
-            {
-                var profile = _state.Context?.Working?.Configuration.Profiles.FirstOrDefault(p => p.Id == _state.Diagram?.ProfileId);
-                var raw = profile?.Instance?.Trim('{', '}');
-                return !string.IsNullOrWhiteSpace(raw) && Guid.TryParse(raw, out var guid) ? (guid, profile!.Role) : null;
-            });
+            _capture?.Toggle(ResolveDcsPhysical);
+        }
+        private (Guid Guid, string Name)? ResolveDcsPhysical()
+        {
+            var profile = _state.Context?.Working?.Configuration.Profiles.FirstOrDefault(p => p.Id == _state.Diagram?.ProfileId);
+            var raw = profile?.Instance?.Trim('{', '}');
+            return !string.IsNullOrWhiteSpace(raw) && Guid.TryParse(raw, out var guid) ? (guid, profile!.Role) : null;
+        }
+        private void UpdateCaptureButton()
+        {
+            if (CaptureInputButton is null) return;
+            var state = InputCaptureAvailability.Evaluate(
+                hasOpenProfile: _state.Context?.Working is not null,
+                canEdit: _state.Diagram is not null && InputPicker.IsEnabled,
+                hasConnectedController: ResolveDcsPhysical() is not null,
+                running: _capture?.Running == true,
+                testingOrBusy: _state.Context?.State.Operation is not null);
+            GenericDirectInputCapture.ApplyButtonState(CaptureInputButton, state);
         }
         private void ApplyCapturedDcsInput(string canonicalKey)
         {
@@ -229,6 +241,7 @@ namespace Heimdall.App.Features.Assignments
         private void DeviceChanged(object sender, SelectionChangedEventArgs e)
         {
             if (AssignmentRefreshRunning) return;
+            _capture?.Stop();
             if (_state.Diagram is UiLayerDiagram d)
             {
                 if (_state.DeviceId != d.ProfileId) _inspector.Clear();
@@ -239,6 +252,7 @@ namespace Heimdall.App.Features.Assignments
         private void ScopeChanged(object sender, SelectionChangedEventArgs e)
         {
             if (AssignmentRefreshRunning) return;
+            _capture?.Stop();
             _inspector.Clear();
             RefreshAssignments();
             if (_state.Context is not null) CommandManager.UseAssignmentPalette(_state.Layer);
@@ -309,6 +323,7 @@ namespace Heimdall.App.Features.Assignments
             if (AssignButton is { } assign) AssignmentActionPresentation.Show(assign, AssignmentAction(_state.Selected, WorkspaceAssignmentAction.Apply));
             if (ActionBar.FindButton(this, "Clear assignment") is { } clear) AssignmentActionPresentation.Show(clear, AssignmentAction(_state.Selected, WorkspaceAssignmentAction.Clear));
             if (TuneAxisButton is { } tune) AssignmentActionPresentation.Show(tune, AssignmentAction(_state.Selected, WorkspaceAssignmentAction.TuneAxis));
+            UpdateCaptureButton();
         }
         #endregion END private helpers
     }
