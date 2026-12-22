@@ -63,6 +63,13 @@ namespace Heimdall.Tests
                 var restored = File.ReadAllText(containerFile);
                 Assert.DoesNotContain("KEY_AP_MASTER", restored, StringComparison.Ordinal);
                 Assert.Contains("KEY_GEAR_TOGGLE", restored, StringComparison.Ordinal);
+
+                // DeviceName fallback matches when GUID differs
+                var renamedGuidXml = WarthogOriginalXml.Replace("51FA39B0-CB32-11ED-800A-444553540000", "99999999-CB32-11ED-800A-444553540000", StringComparison.Ordinal);
+                var otherProfile = backend.Import("default", new Dictionary<string, string> { ["other.xml"] = renamedGuidXml });
+                var namePlan = backend.PlanDeployment(otherProfile, wgs);
+                Assert.Single(namePlan.Matched);
+                Assert.Equal(containerFile, namePlan.Matched[0].TargetFilePath);
             }
             finally
             {
