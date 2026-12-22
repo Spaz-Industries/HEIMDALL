@@ -126,11 +126,13 @@ namespace Heimdall.App.Games.Squadrons
             DrawingPanel.Expanded += _drawing.DrawingExpanded;
             TargetDevice.SelectionChanged += _editing.TargetChanged;
             InputPicker.SelectionChanged += _editing.InputChanged;
-            _capture = new(this, ApplyCapturedSquadronsInput, msg => StatusText.Text = msg, () => _assignmentsView.CaptureInputButton.Content = _capture?.Running == true ? "Stop" : "Capture…");
+            TargetDevice.SelectionChanged += (_, _) => { _capture?.Stop(); UpdateCaptureButton(); };
+            _capture = new(this, ApplyCapturedSquadronsInput, msg => StatusText.Text = msg, UpdateCaptureButton);
             _assignmentsView.CaptureInputButton.Click += (_, _) => _capture.Toggle(() =>
             {
                 var targetId = (TargetDevice.SelectedItem as GameDeviceChoice)?.Id ?? SelectedController;
-                return targetId is not null && _context.Session?.HardwarePin(targetId)?.Device is { } dev ? (dev.PhysicalGuid, dev.Name) : null;
+                return targetId is not null && _context.Session?.HardwarePin(targetId) is { } pin && GameInputReadiness.Ready(pin, _context.Services.CurrentDevices)
+                    ? (pin.Device.PhysicalGuid, pin.Device.Name) : null;
             }, _controllers.StopLiveInput);
             _reordering = new(DevicePicker, (source, target, after) =>
             {
@@ -272,6 +274,20 @@ namespace Heimdall.App.Games.Squadrons
             StatusText.Text = $"Captured {canonicalKey}, which is not available on this Squadrons controller.";
         }
 
+        private void UpdateCaptureButton()
+        {
+            var targetId = (TargetDevice.SelectedItem as GameDeviceChoice)?.Id ?? SelectedController;
+            var pin = targetId is not null ? _context.Session?.HardwarePin(targetId) : null;
+            var connected = pin is not null && GameInputReadiness.Ready(pin, _context.Services.CurrentDevices);
+            var state = InputCaptureAvailability.Evaluate(
+                hasOpenProfile: _context.Session is not null,
+                canEdit: targetId is not null && InputPicker.IsEnabled,
+                hasConnectedController: connected,
+                running: _capture?.Running == true,
+                testingOrBusy: _context.Busy || _context.ScanningInputs || _controllers?.Input?.Running == true);
+            GenericDirectInputCapture.ApplyButtonState(_assignmentsView.CaptureInputButton, state);
+        }
+
         private string? SelectedController => DevicePicker.SelectedItem is GameDeviceChoice choice &&
             choice.Id.StartsWith("squadrons.joystick.", StringComparison.Ordinal) ? choice.Id : null;
         private string? SelectedAssignmentSource => (DevicePicker.SelectedItem as GameDeviceChoice)?.Id;
@@ -313,6 +329,7 @@ namespace Heimdall.App.Games.Squadrons
             };
             DevicePicker.ItemsSource = new[] { new GameDeviceChoice("all", "All devices and inputs") }
                 .Concat(devices).Concat(snapshot is null ? [] : systemDevices).ToArray();
+            UpdateCaptureButton();
             DevicePicker.SelectedItem = DevicePicker.Items.Cast<GameDeviceChoice>().FirstOrDefault(x => x.Id == selected) ?? DevicePicker.Items[0];
             _browser.RefreshCommandCatalog(snapshot);
             if (snapshot is null) { _context.FocusedConcept = null; _context.InspectedControl = null; }
