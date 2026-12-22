@@ -18,11 +18,14 @@ namespace Heimdall.EliteDangerous
         {
             var owners = (assignments ?? []).ToLookup(x => x.CommandId, StringComparer.Ordinal);
             return commands.Select(command => new GameCommandEntry(command, command.Category, Category(command),
-                [command.Type], owners[command.Id].Select(x => x.DeviceId).Distinct(StringComparer.Ordinal).ToArray())).ToArray();
+                [command.Type], owners[command.Id].Select(x => x.DeviceId).Distinct(StringComparer.Ordinal).ToArray())
+            {
+                HasChords = owners[command.Id].Any(x => x.Modifiers.Count > 0)
+            }).ToArray();
         }
         /// <summary>Declares native input filters instead of hard-coding them in shared WPF.</summary>
         public static IReadOnlyList<GameCommandTypeOption> InputTypes { get; } =
-            [new("All types", null), new("Buttons", CommandType.Button), new("Axes", CommandType.Axis)];
+            [new("All types", null), new("Buttons", CommandType.Button), new("Axes", CommandType.Axis), new("Chords", null, ChordsOnly: true)];
         /// <summary>Declares ownership filters supported by Elite's assignment projection.</summary>
         public static IReadOnlyList<GameCommandStatusOption> AssignmentStatuses { get; } =
         [

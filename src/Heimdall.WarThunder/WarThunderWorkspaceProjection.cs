@@ -47,7 +47,10 @@ namespace Heimdall.WarThunder
             var owners = rows.ToLookup(x => x.Command.Id, StringComparer.Ordinal);
             return commands.Select(command => new GameCommandEntry(command, "", command.Category, [command.Type],
                 owners[command.Id].SelectMany(row => row.DeviceIds).Distinct(StringComparer.Ordinal).ToArray())
-                { HasAssignments = owners[command.Id].Any(row => Assigned(row.Binding)) }).ToArray();
+            {
+                HasAssignments = owners[command.Id].Any(row => Assigned(row.Binding)),
+                HasChords = owners[command.Id].Any(row => InputFields(row.Binding).Count > 1)
+            }).ToArray();
         }
         /// <summary>Preserves native name/ID search and shared ownership/type/category policy for one indexed command.</summary>
         public static bool MatchesCommand(GameCommandEntry entry, GameCommandQuery query, string search, string? deviceId) =>

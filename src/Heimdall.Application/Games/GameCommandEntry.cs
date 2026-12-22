@@ -9,6 +9,8 @@ namespace Heimdall.Application.Games
         #region BEGIN Public
         /// <summary>Gets whether native assignments exist, including system inputs without a joystick owner.</summary>
         public bool HasAssignments { get; init; } = AssignedControllers.Count > 0;
+        /// <summary>Gets whether any native assignment for this command uses a multi-input chord or modifier.</summary>
+        public bool HasChords { get; init; }
         #endregion END Public
     }
 }

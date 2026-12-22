@@ -258,7 +258,7 @@ namespace Heimdall.App.Games.WarThunder
             _assignments.Editor.NativeSelectionChanged += (_, _) => _context.SelectedPhysicalInput = null;
             var browser = _assignments.Browser;
             _assignments.ShowAssignments.Click += (_, _) => { browser.CommandsList.SelectedItem = null; _assignments.CapturedAssignments.IsExpanded = true; _browser.RefreshRecords(); };
-            browser.Configure([new("All", null), new("Buttons", CommandType.Button), new("Axes", CommandType.Axis)],
+            browser.Configure([new("All", null), new("Buttons", CommandType.Button), new("Axes", CommandType.Axis), new("Chords", null, ChordsOnly: true)],
                 [new("All", GameCommandAssignmentStatus.All), new("Assigned to selected mapping", GameCommandAssignmentStatus.AssignedToController),
                  new("Not assigned to selected mapping", GameCommandAssignmentStatus.NotAssignedToController),
                  new("Assigned anywhere", GameCommandAssignmentStatus.AssignedAnywhere), new("Unassigned everywhere", GameCommandAssignmentStatus.UnassignedEverywhere)]);

@@ -35,7 +35,7 @@ namespace Heimdall.EliteDangerous
         protected override string CommandId(SimCommand command) => command.Id;
         protected override string RecordId(EliteAssignmentRow record) => Address(record);
         protected override void PrepareQuery(EliteBrowserFilter filter, string search) => _query =
-            new(filter.Section == "All" ? null : filter.Section, filter.Category, filter.InputType, search, filter.Status);
+            new(filter.Section == "All" ? null : filter.Section, filter.Category, filter.InputType, search, filter.Status, filter.ChordsOnly);
         protected override bool IncludeCommand(SimCommand command, EliteBrowserFilter filter, string search) =>
             GameCommandBrowser.Matches(_entries[command.Id], _query, filter.ControllerId);
         protected override bool IncludeRecord(EliteAssignmentRow record, EliteBrowserFilter filter, string search) =>

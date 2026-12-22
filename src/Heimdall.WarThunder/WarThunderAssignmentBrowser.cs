@@ -26,7 +26,7 @@ namespace Heimdall.WarThunder
         protected override IReadOnlyList<WarThunderWorkspaceRow> ReadRecords() => _rows;
         protected override string CommandId(SimCommand command) => command.Id;
         protected override string RecordId(WarThunderWorkspaceRow record) => record.RecordId;
-        protected override void PrepareQuery(WarThunderBrowserFilter filter, string search) => _query = new(Category: filter.Category, InputType: filter.InputType, AssignmentStatus: filter.Status);
+        protected override void PrepareQuery(WarThunderBrowserFilter filter, string search) => _query = new(Category: filter.Category, InputType: filter.InputType, AssignmentStatus: filter.Status, ChordsOnly: filter.ChordsOnly);
         protected override bool IncludeCommand(SimCommand command, WarThunderBrowserFilter filter, string search) =>
             WarThunderWorkspaceProjection.MatchesCommand(_entries[command.Id], _query, search, filter.ControllerId);
         protected override bool IncludeRecord(WarThunderWorkspaceRow record, WarThunderBrowserFilter filter, string search) =>
