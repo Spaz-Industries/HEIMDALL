@@ -673,19 +673,25 @@ namespace Heimdall.App.Games
             var selected = _drawingPicker.SelectedItem as WorkspaceHardware;
             if (_context.Session is { } session && _devicesList.SelectedItem is GenericGameDeviceItem item)
             {
-                var currentId = session.DrawingId(item.Device.LogicalId);
-                if (!string.Equals(currentId, selected?.DeviceId, StringComparison.OrdinalIgnoreCase))
+                try
                 {
-                    try
-                    {
-                        session.ChangeDrawing(item.Device.LogicalId, selected?.DeviceId);
-                        RefreshWorkspaceState();
-                    }
-                    catch (Exception error) { _statusText.Text = "Unable to update controller drawing: " + error.Message; }
+                    ApplyControllerDrawing(session, item.Device.LogicalId, selected?.DeviceId);
+                    RefreshWorkspaceState();
                 }
+                catch (Exception error) { _statusText.Text = "Unable to update controller drawing: " + error.Message; }
             }
             PopulateInputChoices(selected);
             RenderSelectedDiagram();
+        }
+
+        private static void ApplyControllerDrawing(GameProfileSession session, string logicalId, string? drawingId)
+        {
+            var currentId = session.DrawingId(logicalId);
+            if (string.Equals(currentId, drawingId, StringComparison.OrdinalIgnoreCase)) return;
+            if (!string.IsNullOrWhiteSpace(currentId))
+                session.ChangeDrawing(logicalId, null);
+            if (!string.IsNullOrWhiteSpace(drawingId))
+                session.ChangeDrawing(logicalId, drawingId);
         }
 
         private WorkspaceHardware? FindMatchingDrawing(string deviceName)
@@ -909,11 +915,8 @@ namespace Heimdall.App.Games
             {
                 var drawingId = (_drawingPicker.SelectedItem as WorkspaceHardware)?.DeviceId;
                 session.Associate(item.Device.LogicalId, drawingId ?? "", physical.PhysicalGuid);
-                if (!string.IsNullOrWhiteSpace(drawingId)
-                    && !string.Equals(session.DrawingId(item.Device.LogicalId), drawingId, StringComparison.OrdinalIgnoreCase))
-                {
-                    session.ChangeDrawing(item.Device.LogicalId, drawingId);
-                }
+                if (!string.IsNullOrWhiteSpace(drawingId))
+                    ApplyControllerDrawing(session, item.Device.LogicalId, drawingId);
                 RefreshPhysicalState();
                 RefreshWorkspaceState();
                 _statusText.Text = $"Linked \"{physical.Name}\". Click Save to keep this hardware link and drawing.";
