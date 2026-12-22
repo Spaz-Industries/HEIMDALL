@@ -8,7 +8,16 @@ import xml.etree.ElementTree as ET
 from publish_test_results import cell, read_metrics
 
 ASSEMBLIES = tuple("Heimdall." + name for name in
-                   ("Domain", "Application", "Infrastructure", "Dcs", "EliteDangerous", "Squadrons", "WarThunder", "Rendering", "Packaging"))
+                   ("Domain", "Application", "Infrastructure", "Dcs", "EliteDangerous", "Squadrons", "WarThunder", "Msfs2020", "Rendering", "Packaging"))
+
+EXCLUDED_PRODUCTION_PROJECTS = {
+    "Heimdall.App": "Windows-only WPF presentation executable verified via Windows build and Heimdall.App.Smoke.",
+}
+
+
+def coverage_include_filter(assemblies=ASSEMBLIES):
+    """Return the exact Coverlet include expression expected in CI and release workflows."""
+    return "%2c".join(f"[{assembly}]*" for assembly in assemblies)
 
 
 def coverage_rows(report, assemblies=ASSEMBLIES, line_threshold=80, branch_threshold=80):

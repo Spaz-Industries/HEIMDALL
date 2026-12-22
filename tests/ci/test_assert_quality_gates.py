@@ -139,6 +139,45 @@ class QualityGateTests(unittest.TestCase):
         self.assertIn("FAIL", buffer.getvalue().decode("cp1252"))
         self.assertIn("配置.xml", (self.root / "output/QualityGateSummary.md").read_text(encoding="utf-8"))
 
+    def test_authoritative_inventory_covers_every_src_project(self):
+        repo_root = SCRIPTS.parent
+        discovered = {p.stem for p in (repo_root / "src").glob("*/*.csproj")}
+        measured = set(gate.ASSEMBLIES)
+        excluded = set(gate.EXCLUDED_PRODUCTION_PROJECTS)
+        self.assertIn("Heimdall.Msfs2020", measured)
+        self.assertFalse(measured & excluded, "An assembly cannot be both measured and excluded.")
+        self.assertEqual(discovered, measured | excluded,
+                         "Every src/*/*.csproj must be explicitly measured or documented as excluded.")
+        for name, reason in gate.EXCLUDED_PRODUCTION_PROJECTS.items():
+            self.assertTrue(reason.strip(), f"Excluded project {name} must have a documented reason.")
+
+    def test_workflows_coverage_include_matches_authoritative_assemblies(self):
+        repo_root = SCRIPTS.parent
+        expected = f"coverage_include: '{gate.coverage_include_filter()}'"
+        for workflow in (".github/workflows/ci.yml", ".github/workflows/release.yml"):
+            with self.subTest(workflow=workflow):
+                content = (repo_root / workflow).read_text(encoding="utf-8")
+                self.assertIn(expected, content,
+                              f"{workflow} coverage_include drifted from assert_quality_gates.ASSEMBLIES")
+
+    def test_missing_msfs2020_assembly_fails_both_coverage_and_crap(self):
+        package = self.coverage()
+        self.metrics()
+        without_msfs = [name for name in gate.ASSEMBLIES if name != "Heimdall.Msfs2020"]
+        self.report.write_text("<coverage><packages>" +
+                               "".join(package.replace('name="Example"', f'name="{name}"') for name in without_msfs) +
+                               "</packages></coverage>")
+        _, cov_failures = gate.coverage_rows(self.report)
+        self.assertTrue(any("Heimdall.Msfs2020" in f for f in cov_failures))
+
+        raw = self.root / "coverage.opencover.xml"
+        module = raw.read_text().split("<Modules>")[1].split("</Modules>")[0]
+        raw.write_text("<CoverageSession><Modules>" +
+                       "".join(module.replace("<ModuleName>Example</ModuleName>", f"<ModuleName>{name}</ModuleName>")
+                               for name in without_msfs) + "</Modules></CoverageSession>")
+        _, risk_failures = gate.risk_rows(self.root)
+        self.assertTrue(any("Heimdall.Msfs2020" in f for f in risk_failures))
+
 
 if __name__ == "__main__":
     unittest.main()

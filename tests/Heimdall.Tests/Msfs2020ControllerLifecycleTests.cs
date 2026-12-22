@@ -65,6 +65,18 @@ namespace Heimdall.Tests
             Assert.Single(removal.Profile.Devices);
             Assert.Single(removal.RemainingIds);
 
+            // Clearing on an additional controller and removing the primary controller promotes the remaining controller
+            var clearedAdded = backend.CreateClearEdit(commandId, "Primary", addedDevice.LogicalId).Apply(rebound);
+            var afterClear = Assert.Single(clearedAdded.Devices, d => d.LogicalId == addedDevice.LogicalId);
+            Assert.Empty(afterClear.Buttons);
+
+            var primaryId = profile.Devices[0].LogicalId;
+            var removePrimary = backend.RemoveController(clearedAdded, primaryId);
+            Assert.Equal(addedDevice.LogicalId, Assert.Single(removePrimary.Profile.Devices).LogicalId);
+
+            // Unknown device ID throws
+            Assert.Throws<InvalidOperationException>(() => backend.RemoveController(rebound, "msfs:missing"));
+
             // Removing the last remaining controller is rejected
             Assert.Throws<InvalidOperationException>(() => backend.RemoveController(removal.Profile, removal.Profile.Devices[0].LogicalId));
         }
