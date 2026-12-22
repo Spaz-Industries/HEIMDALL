@@ -139,6 +139,7 @@ namespace Heimdall.App.Smoke
                 VerifySwitch(services, hardware, saved.Id, stick.LogicalId, command);
                 VerifyProfileSwitch(services, hardware, saved.Id, stick.LogicalId, command);
                 SimulatorEditionSmoke.Verify(services, hardware, saved.Id, issuer);
+                Msfs2020WorkspaceSmoke.Verify();
             }
             finally { EditionAccess.SetForTests(previous); Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); if (Directory.Exists(root)) Directory.Delete(root, true); }
         }
