@@ -22,6 +22,7 @@ namespace Heimdall.App.Games
         private Dictionary<string, double> _previous = new(StringComparer.Ordinal);
         private readonly Dictionary<string, DateTime> _axisUntil = new(StringComparer.Ordinal);
         private Guid _physical;
+        private string? _logicalDeviceId;
         private readonly IGameWorkspaceContext? _context;
         private IWorkspaceActivityLease? _lease;
         internal HardwareInputFeedback(Window owner, HardwareDiagramPresenter diagram, Action<string> status, Action<string> activity,
@@ -40,7 +41,7 @@ namespace Heimdall.App.Games
         /// <summary>Gets whether native feedback is currently sampling.</summary>
         internal bool Running => _source is not null;
         /// <summary>Starts only after Owner entitlement and one exact attached instance are verified.</summary>
-        internal void Start(GameHardwarePin pin, IReadOnlyList<DetectedDcsDevice> observed)
+        internal void Start(GameHardwarePin pin, IReadOnlyList<DetectedDcsDevice> observed, string? logicalDeviceId = null)
         {
             Stop(); EditionAccess.Policy.RequirePremium();
             if (!GameInputReadiness.Ready(pin, observed))
@@ -52,6 +53,7 @@ namespace Heimdall.App.Games
                 _lease!.RegisterCleanup(Stop);
             }
             _physical = pin.Device.PhysicalGuid;
+            _logicalDeviceId = logicalDeviceId;
             try { _source = _factory(new WindowInteropHelper(_owner).EnsureHandle(), [_physical]); }
             catch { Stop(); throw; }
             _activityText = new(pin.Device.Name, _physical); _activity(_activityText.Text);
@@ -64,7 +66,7 @@ namespace Heimdall.App.Games
             var lease = _lease; _lease = null;
             var wasRunning = _source is not null;
             _timer.Stop(); _source?.Dispose(); _source = null; _previous.Clear(); _axisUntil.Clear();
-            _activityText = null; _activity(""); lease?.Dispose();
+            _activityText = null; _logicalDeviceId = null; _activity(""); lease?.Dispose();
             foreach (var region in _diagram.Regions) region.Outline.BorderBrush = Brushes.Transparent;
             if (wasRunning) { _status("Input test stopped."); StateChanged?.Invoke(this, EventArgs.Empty); }
         }
@@ -117,6 +119,19 @@ namespace Heimdall.App.Games
                     .Where(kv => kv.Value.Device.PhysicalGuid == _physical)
                     .Select(kv => kv.Key)
                     .ToHashSet(StringComparer.Ordinal);
+                if (!string.IsNullOrWhiteSpace(_logicalDeviceId))
+                    pinnedIds.Add(_logicalDeviceId);
+                if (pinnedIds.Count == 0)
+                {
+                    foreach (var dev in snapshot.Profile.Devices)
+                    {
+                        var inst = dev.Identity?.InstanceId?.Trim('{', '}');
+                        if (!string.IsNullOrWhiteSpace(inst) && Guid.TryParse(inst, out var parsed) && parsed == _physical)
+                            pinnedIds.Add(dev.LogicalId);
+                    }
+                }
+                if (pinnedIds.Count == 0 && snapshot.Profile.Devices.Count == 1)
+                    pinnedIds.Add(snapshot.Profile.Devices[0].LogicalId);
                 if (pinnedIds.Count > 0)
                 {
                     var (activeModifiers, commands) = GameInputEventResolver.Resolve(

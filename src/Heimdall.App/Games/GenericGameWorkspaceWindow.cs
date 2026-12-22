@@ -851,7 +851,7 @@ namespace Heimdall.App.Games
             {
                 var pin = (device is not null ? _context.Session?.HardwarePin(device.LogicalId) : null)
                     ?? new GameHardwarePin((_drawingPicker.SelectedItem as WorkspaceHardware)?.DeviceId ?? "", physical);
-                _inputFeedback.Start(pin, _physicalDevices);
+                _inputFeedback.Start(pin, _physicalDevices, device?.LogicalId);
             }
             catch (Exception error) { _statusText.Text = "Unable to start input test: " + error.Message; }
         }
