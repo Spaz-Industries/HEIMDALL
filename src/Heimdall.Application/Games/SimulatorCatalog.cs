@@ -6,17 +6,23 @@ namespace Heimdall.Application.Games
         private readonly IReadOnlyList<SimulatorDescriptor> _all;
         private readonly Dictionary<string, SimulatorDescriptor> _byBackendId;
 
-        /// <summary>Initializes a catalog from the supplied simulator descriptors.</summary>
+        /// <summary>Initializes a catalog from the supplied simulator descriptors, enforcing unique backend IDs and unambiguous picker indices.</summary>
         public SimulatorCatalog(IEnumerable<SimulatorDescriptor> descriptors)
         {
             ArgumentNullException.ThrowIfNull(descriptors);
             var list = descriptors.ToArray();
             var map = new Dictionary<string, SimulatorDescriptor>(StringComparer.Ordinal);
+            var pickerIndices = new HashSet<int>();
             foreach (var descriptor in list)
             {
                 ArgumentNullException.ThrowIfNull(descriptor);
                 ArgumentException.ThrowIfNullOrWhiteSpace(descriptor.BackendId);
-                map[descriptor.BackendId] = descriptor;
+                if (descriptor.PickerIndex < -1)
+                    throw new ArgumentOutOfRangeException(nameof(descriptors), $"Simulator '{descriptor.BackendId}' has invalid picker index {descriptor.PickerIndex}; expected -1 or >= 0.");
+                if (!map.TryAdd(descriptor.BackendId, descriptor))
+                    throw new ArgumentException($"Duplicate simulator backend ID '{descriptor.BackendId}'.", nameof(descriptors));
+                if (descriptor.PickerIndex >= 0 && !pickerIndices.Add(descriptor.PickerIndex))
+                    throw new ArgumentException($"Duplicate simulator picker index {descriptor.PickerIndex} for '{descriptor.BackendId}'.", nameof(descriptors));
             }
             _all = Array.AsReadOnly(list);
             _byBackendId = map;
@@ -63,21 +69,30 @@ namespace Heimdall.Application.Games
         public SimulatorDescriptor? FindByPickerIndex(int index) =>
             index < 0 ? null : _all.FirstOrDefault(descriptor => descriptor.PickerIndex == index);
 
-        /// <summary>Resolves the display name for a backend identifier, preserving the legacy fallback when unrecognized.</summary>
-        public string DisplayNameFor(string? backendId, string fallback = "Elite Dangerous") =>
-            Find(backendId)?.DisplayName ?? fallback;
+        /// <summary>Resolves the display name for a backend identifier, surfacing unknown persisted IDs rather than misattributing them to another simulator.</summary>
+        public string DisplayNameFor(string? backendId, string? fallback = null)
+        {
+            if (Find(backendId) is { } descriptor) return descriptor.DisplayName;
+            if (!string.IsNullOrWhiteSpace(fallback)) return fallback;
+            return string.IsNullOrWhiteSpace(backendId) ? "Unknown simulator" : backendId.Trim();
+        }
 
-        /// <summary>Infers the performance-trace component name from the owning type prefix.</summary>
+        /// <summary>Infers the performance-trace component name using the most specific matching type prefix.</summary>
         public string TraceComponentFor(Type owner)
         {
             ArgumentNullException.ThrowIfNull(owner);
             var name = owner.Name;
+            SimulatorDescriptor? best = null;
             foreach (var descriptor in _all)
             {
-                if (descriptor.TypePrefix.Length > 0 && name.StartsWith(descriptor.TypePrefix, StringComparison.Ordinal))
-                    return descriptor.TraceComponent;
+                if (descriptor.TypePrefix.Length > 0
+                    && name.StartsWith(descriptor.TypePrefix, StringComparison.Ordinal)
+                    && (best is null || descriptor.TypePrefix.Length > best.TypePrefix.Length))
+                {
+                    best = descriptor;
+                }
             }
-            return "Shared";
+            return best?.TraceComponent ?? "Shared";
         }
 
         /// <summary>Returns a new catalog with <paramref name="descriptor"/> added or replacing an existing entry with the same backend ID.</summary>
