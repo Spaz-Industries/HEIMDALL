@@ -26,31 +26,9 @@ namespace Heimdall.Application.Games
             if (devices.Length == 0) return ("Base", "");
 
             var declaredModifiers = CollectDeclaredModifiers(devices);
-            var activeMods = pressedKeys
-                .Where(k => !DcsInputKey.SamePhysicalInput(k, inputKey) && declaredModifiers.Any(m => DcsInputKey.SamePhysicalInput(m, k)))
-                .Distinct(StringComparer.Ordinal)
-                .OrderBy(k => k, StringComparer.Ordinal)
-                .ToArray();
+            var activeMods = ActiveModifiersFor(declaredModifiers, inputKey, pressedKeys);
             var activeModifierText = activeMods.Length == 0 ? "Base" : string.Join(" + ", activeMods);
-
-            var commands = new List<string>();
-            foreach (var device in devices)
-            {
-                foreach (var button in device.Buttons)
-                {
-                    if (!DcsInputKey.SamePhysicalInput(button.SourceButton, inputKey)) continue;
-                    if (!ModifiersMatch(button.Modifiers, activeMods)) continue;
-                    var name = catalog.Find(button.CommandId)?.DisplayName ?? button.CommandId;
-                    if (!commands.Contains(name, StringComparer.Ordinal)) commands.Add(name);
-                }
-                foreach (var axis in device.Axes)
-                {
-                    if (!DcsInputKey.SamePhysicalInput(axis.SourceAxis, inputKey)) continue;
-                    if (!ModifiersMatch(axis.Modifiers, activeMods)) continue;
-                    var name = catalog.Find(axis.CommandId)?.DisplayName ?? axis.CommandId;
-                    if (!commands.Contains(name, StringComparer.Ordinal)) commands.Add(name);
-                }
-            }
+            var commands = CollectMatchingCommands(devices, catalog, inputKey, activeMods);
 
             if (commands.Count == 0 && declaredModifiers.Any(m => DcsInputKey.SamePhysicalInput(m, inputKey)))
                 return (activeModifierText, "Chord modifier");
@@ -60,6 +38,39 @@ namespace Heimdall.Application.Games
         #endregion END Public
 
         #region BEGIN private helpers
+        private static string[] ActiveModifiersFor(string[] declaredModifiers, string inputKey, IReadOnlyCollection<string> pressedKeys) =>
+            pressedKeys
+                .Where(k => !DcsInputKey.SamePhysicalInput(k, inputKey) && declaredModifiers.Any(m => DcsInputKey.SamePhysicalInput(m, k)))
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(k => k, StringComparer.Ordinal)
+                .ToArray();
+
+        private static List<string> CollectMatchingCommands(LogicalDevice[] devices, ICommandCatalog catalog, string inputKey, string[] activeMods)
+        {
+            var commands = new List<string>();
+            foreach (var device in devices)
+            {
+                AddMatchingCommands(commands, device.Buttons.Select(b => (b.SourceButton, b.CommandId, (IReadOnlyList<Modifier>)b.Modifiers)), catalog, inputKey, activeMods);
+                AddMatchingCommands(commands, device.Axes.Select(a => (a.SourceAxis, a.CommandId, (IReadOnlyList<Modifier>)a.Modifiers)), catalog, inputKey, activeMods);
+            }
+            return commands;
+        }
+
+        private static void AddMatchingCommands(
+            List<string> commands,
+            IEnumerable<(string Source, string CommandId, IReadOnlyList<Modifier> Modifiers)> bindings,
+            ICommandCatalog catalog,
+            string inputKey,
+            string[] activeMods)
+        {
+            foreach (var (source, commandId, modifiers) in bindings)
+            {
+                if (!DcsInputKey.SamePhysicalInput(source, inputKey) || !ModifiersMatch(modifiers, activeMods)) continue;
+                var name = catalog.Find(commandId)?.DisplayName ?? commandId;
+                if (!commands.Contains(name, StringComparer.Ordinal)) commands.Add(name);
+            }
+        }
+
         private static string[] CollectDeclaredModifiers(LogicalDevice[] devices)
         {
             var keys = new List<string>();

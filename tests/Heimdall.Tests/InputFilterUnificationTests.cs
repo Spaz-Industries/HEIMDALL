@@ -137,6 +137,10 @@ namespace Heimdall.Tests
             var (chordMod, chordCmd) = GameInputEventResolver.Resolve(profile, catalog, ids, "JOY_BTN12", ["JOY_BTN7", "JOY_BTN12"]);
             Assert.Equal("JOY_BTN7", chordMod);
             Assert.Equal("Rudder Trim Left", chordCmd);
+
+            // Empty input or unknown device returns Base + empty
+            Assert.Equal(("Base", ""), GameInputEventResolver.Resolve(profile, catalog, ids, "", []));
+            Assert.Equal(("Base", ""), GameInputEventResolver.Resolve(profile, catalog, ["missing"], "JOY_BTN12", ["JOY_BTN12"]));
         }
         #endregion END Public
     }
