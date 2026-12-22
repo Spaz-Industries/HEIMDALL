@@ -8,7 +8,7 @@ using Heimdall.Domain.MultiSim;
 namespace Heimdall.Msfs2020
 {
     /// <summary>Native Microsoft Flight Simulator 2020 profile backend preserving XML fragments losslessly.</summary>
-    public sealed class Msfs2020ProfileBackend : SimProfileBackendBase, IGenericBindingEditor, IGenericAxisTuningEditor, IGenericFolderImporter, INativeControllerCreator, ISimControllerRemoval
+    public sealed class Msfs2020ProfileBackend : SimProfileBackendBase, IGenericBindingEditor, IGenericAxisTuningEditor, IGenericFolderImporter, INativeControllerCreator, ISimControllerRemoval, IGenericContainerDeployer
     {
         private const string EvidenceKey = "msfs.v1";
         private const long MaxImportFileBytes = 4 * 1024 * 1024;
@@ -160,6 +160,27 @@ namespace Heimdall.Msfs2020
 
         /// <inheritdoc/>
         public string FolderImportDialogTitle => "Choose MSFS 2020 profiles or wgs folder";
+
+        /// <inheritdoc/>
+        public string DeployDialogTitle => "Choose MSFS 2020 wgs or Steam remote folder to deploy into";
+
+        /// <inheritdoc/>
+        public string? DefaultDeployFolder => DefaultImportFolder;
+
+        /// <inheritdoc/>
+        public string RunningProcessName => "FlightSimulator";
+
+        /// <inheritdoc/>
+        public GenericDeployPlan PlanDeployment(ProfileDocument profile, string targetFolder) =>
+            Msfs2020ContainerDeployer.Plan(this, profile, targetFolder);
+
+        /// <inheritdoc/>
+        public GenericDeployResult ExecuteDeployment(GenericDeployPlan plan, string backupRootFolder) =>
+            Msfs2020ContainerDeployer.Execute(plan, backupRootFolder);
+
+        /// <inheritdoc/>
+        public void RestoreBackup(string backupZipPath, string targetFolder) =>
+            Msfs2020ContainerDeployer.Restore(backupZipPath, targetFolder);
 
         /// <inheritdoc/>
         public string? DefaultImportFolder

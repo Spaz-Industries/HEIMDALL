@@ -26,6 +26,8 @@ namespace Heimdall.App.Games
         private readonly Button _saveButton = new() { Content = "Save", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0) };
         private readonly Button _discardButton = new() { Content = "Discard", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0) };
         private readonly Button _exportButton = new() { Content = "Export…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0) };
+        private readonly Button _deployButton = new() { Content = "Deploy to Game…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false, ToolTip = "Deploy directly into existing simulator profile containers with automatic ZIP backup." };
+        private readonly Button _restoreBackupButton = new() { Content = "Restore Backup…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), ToolTip = "Restore simulator profile containers from a previous HEIMDALL backup archive." };
         private readonly Button _exportPngButton = new() { Content = "Export PNG…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false };
         private readonly Button _exportPackButton = new() { Content = "Export Pack…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), ToolTip = "Export PNG reference sheets for all saved profiles in this simulator." };
         private readonly Button _axisCurvesButton = new() { Content = "Axis curves…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0), IsEnabled = false, ToolTip = "Edit per-axis sensitivity, deadzone, neutral, and reactivity curves." };
@@ -207,6 +209,11 @@ namespace Heimdall.App.Games
             toolbar.Children.Add(_saveButton);
             toolbar.Children.Add(_discardButton);
             toolbar.Children.Add(_exportButton);
+            if (_context.Backend is IGenericContainerDeployer)
+            {
+                toolbar.Children.Add(_deployButton);
+                toolbar.Children.Add(_restoreBackupButton);
+            }
             toolbar.Children.Add(_exportPngButton);
             toolbar.Children.Add(_exportPackButton);
             toolbar.Children.Add(_renameButton);
@@ -431,7 +438,7 @@ namespace Heimdall.App.Games
             _stopTestButton.Click += (_, _) => _inputFeedback.Stop();
             _assignModeRadio.Checked += (_, _) => SetTestMode(false);
             _testModeRadio.Checked += (_, _) => SetTestMode(true);
-            _contextFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) { RefreshBindings(); RenderSelectedDiagram(); } };
+            _contextFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) RefreshBindings(); };
             _typeFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) RefreshBindings(); };
             _statusFilter.SelectionChanged += (_, _) => { if (!_context.Refreshing) RefreshBindings(); };
             _clearFiltersButton.Click += (_, _) => ClearFiltersClicked();
@@ -447,6 +454,8 @@ namespace Heimdall.App.Games
             _saveButton.Click += SaveClicked;
             _discardButton.Click += DiscardClicked;
             _exportButton.Click += (_, _) => ExportClicked();
+            _deployButton.Click += (_, _) => DeployToGameClicked();
+            _restoreBackupButton.Click += (_, _) => RestoreBackupClicked();
             _exportPngButton.Click += (_, _) => ExportPngClicked();
             _exportPackButton.Click += (_, _) => ExportPackClicked();
             _axisCurvesButton.Click += (_, _) => AxisCurvesClicked();
@@ -569,11 +578,10 @@ namespace Heimdall.App.Games
             try
             {
                 var commands = _context.Backend.GetCatalog(_context.Session.Snapshot.Profile).Commands.ToDictionary(c => c.Id, StringComparer.Ordinal);
-                var selectedContext = _contextFilter.SelectedItem as string ?? "All";
                 var title = string.IsNullOrWhiteSpace(item.Device.Identity?.WindowsName) ? hardware.Label : item.Device.Identity.WindowsName;
                 var composite = GameDrawingProjection.CreateComposite(
-                    title, $"{GameName} · {selectedContext}", hardware.Diagram,
-                    control => LabelsForControl(item.Device, commands, control.InputKey, selectedContext));
+                    title, GameName, hardware.Diagram,
+                    control => LabelsForControl(item.Device, commands, control.InputKey, "All"));
                 var png = CompositeKneeboardRenderer.Render(hardware.Diagram, composite, $"{GameName} — {_context.Session.Name}");
                 File.WriteAllBytes(dialog.FileName, png);
                 _statusText.Text = "Saved reference PNG to " + dialog.FileName + ".";
@@ -644,6 +652,7 @@ namespace Heimdall.App.Games
                 _contextFilter.SelectedItem = contexts.Contains(previousContext) ? previousContext : "All";
             });
             _exportButton.IsEnabled = _context.Session is not null && _context.Revision is not null && !HasWorkspaceChanges;
+            _deployButton.IsEnabled = _exportButton.IsEnabled && _context.Backend is IGenericContainerDeployer;
             _exportPackButton.IsEnabled = GameStoreProfileCatalog.ListEntries(_context.Services.Store, GameBackendId).Length > 0;
             _axisCurvesButton.IsEnabled = _context.Session is not null;
             _renameButton.IsEnabled = _context.Session is not null;
@@ -719,7 +728,6 @@ namespace Heimdall.App.Games
                 _searchBox.Text = "";
             });
             RefreshBindings();
-            RenderSelectedDiagram();
             RefreshWorkspaceState();
         }
 
@@ -973,6 +981,92 @@ namespace Heimdall.App.Games
             catch (Exception error) { _statusText.Text = "Reference pack export failed: " + error.Message; }
         }
 
+        private void DeployToGameClicked()
+        {
+            if (_context.Session is not { } session || _context.Backend is not IGenericContainerDeployer deployer) return;
+            if (System.Diagnostics.Process.GetProcessesByName(deployer.RunningProcessName).Length > 0)
+            {
+                ThemeMessageBox.Show(this,
+                    $"{GameName} ({deployer.RunningProcessName}.exe) is currently running.\n\nClose {GameName} completely before deploying so cloud storage does not overwrite your changes.",
+                    $"Close {GameName} first", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            var dialog = new OpenFolderDialog { Title = deployer.DeployDialogTitle };
+            if (!string.IsNullOrWhiteSpace(deployer.DefaultDeployFolder) && Directory.Exists(deployer.DefaultDeployFolder))
+                dialog.InitialDirectory = deployer.DefaultDeployFolder;
+            if (dialog.ShowDialog(this) != true) return;
+            try
+            {
+                var plan = deployer.PlanDeployment(session.Snapshot.Profile, dialog.FolderName);
+                var backupDir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "HEIMDALL", "backups", GameBackendId);
+                if (plan.Matched.Count == 0)
+                {
+                    var missing = string.Join("\n", plan.Unmatched.Select(u => $"• {u.ControllerName}: {u.Reason}"));
+                    ThemeMessageBox.Show(this,
+                        $"No existing {GameName} custom profile containers matched in:\n{dialog.FolderName}\n\n{missing}",
+                        "No matching containers found", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+                var summary = $"Ready to deploy {plan.Matched.Count} controller(s) into:\n{dialog.FolderName}\n\nMatched containers:\n"
+                    + string.Join("\n", plan.Matched.Select(m => $"• {m.ControllerName} → {Path.GetFileName(m.TargetFilePath)} ({m.ExistingFriendlyName})"));
+                if (plan.Unmatched.Count > 0)
+                {
+                    summary += "\n\nSkipped (no existing custom container yet):\n"
+                        + string.Join("\n", plan.Unmatched.Select(u => $"• {u.ControllerName}"));
+                }
+                summary += $"\n\nAn automatic ZIP backup will be saved in:\n{backupDir}\n\nProceed with deployment?";
+                if (ThemeMessageBox.Show(this, summary, $"Deploy to {GameName}", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                    return;
+
+                var result = deployer.ExecuteDeployment(plan, backupDir);
+                _statusText.Text = $"Deployed {result.WrittenFiles.Count} controller(s) to {GameName}. Backup saved to {Path.GetFileName(result.BackupZipPath)}.";
+                ThemeMessageBox.Show(this,
+                    $"Deployed {result.WrittenFiles.Count} controller profile(s) cleanly.\n\nBackup archive:\n{result.BackupZipPath}\n\nIf Xbox Cloud Sync prompts when launching {GameName}, choose Local.",
+                    "Deployment complete", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception error) { _statusText.Text = "Deployment failed: " + error.Message; }
+        }
+
+        private void RestoreBackupClicked()
+        {
+            if (_context.Backend is not IGenericContainerDeployer deployer) return;
+            if (System.Diagnostics.Process.GetProcessesByName(deployer.RunningProcessName).Length > 0)
+            {
+                ThemeMessageBox.Show(this,
+                    $"{GameName} ({deployer.RunningProcessName}.exe) is currently running. Close {GameName} before restoring a backup.",
+                    $"Close {GameName} first", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            var backupDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "HEIMDALL", "backups", GameBackendId);
+            var zipDialog = new OpenFileDialog
+            {
+                Title = $"Choose {GameName} backup archive to restore",
+                Filter = "HEIMDALL backup archives (*.zip)|*.zip|All files (*.*)|*.*"
+            };
+            if (Directory.Exists(backupDir)) zipDialog.InitialDirectory = backupDir;
+            if (zipDialog.ShowDialog(this) != true) return;
+
+            var folderDialog = new OpenFolderDialog { Title = $"Choose {GameName} wgs or remote folder to restore into" };
+            if (!string.IsNullOrWhiteSpace(deployer.DefaultDeployFolder) && Directory.Exists(deployer.DefaultDeployFolder))
+                folderDialog.InitialDirectory = deployer.DefaultDeployFolder;
+            if (folderDialog.ShowDialog(this) != true) return;
+
+            if (ThemeMessageBox.Show(this,
+                $"Restore backup:\n{zipDialog.FileName}\n\nInto:\n{folderDialog.FolderName}\n\nThis will overwrite the matching container files with their backed-up versions. Continue?",
+                "Confirm backup restore", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                return;
+            try
+            {
+                deployer.RestoreBackup(zipDialog.FileName, folderDialog.FolderName);
+                _statusText.Text = $"Restored {GameName} backup from {Path.GetFileName(zipDialog.FileName)}.";
+            }
+            catch (Exception error) { _statusText.Text = "Restore failed: " + error.Message; }
+        }
+
         private void PopulateInputChoices(WorkspaceHardware? hardware)
         {
             var inputs = new List<string>();
@@ -1160,13 +1254,12 @@ namespace Heimdall.App.Games
             try
             {
                 var commands = _context.Backend.GetCatalog(_context.Session.Snapshot.Profile).Commands.ToDictionary(c => c.Id, StringComparer.Ordinal);
-                var selectedContext = _contextFilter.SelectedItem as string ?? "All";
                 var title = string.IsNullOrWhiteSpace(item.Device.Identity?.WindowsName) ? hardware.Label : item.Device.Identity.WindowsName;
                 var composite = GameDrawingProjection.CreateComposite(
                     title,
-                    $"{GameName} · {selectedContext}",
+                    GameName,
                     hardware.Diagram,
-                    control => LabelsForControl(item.Device, commands, control.InputKey, selectedContext));
+                    control => LabelsForControl(item.Device, commands, control.InputKey, "All"));
                 var interactions = BuildDiagramInteractions(item.Device, commands);
                 _diagramPresenter.Show(hardware.Diagram, composite, interactions);
                 HighlightSelectedCallout();
