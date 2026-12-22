@@ -43,22 +43,25 @@ namespace Heimdall.Application.VisualConfig
         #endregion END Public
 
         #region BEGIN private helpers
-        private static KneeboardVisualConfig ApplyDevice(KneeboardVisualConfig kb, KneeboardReadabilityOverride patch) => kb with
-        {
-            SplitMode = patch.SplitMode ?? kb.SplitMode,
-            SplitLandscapeAspectRatio = patch.SplitLandscapeAspectRatio ?? kb.SplitLandscapeAspectRatio,
-            SplitTopBottomOverlap = patch.SplitTopBottomOverlap ?? kb.SplitTopBottomOverlap,
-            SplitLeftRightOverlap = patch.SplitLeftRightOverlap ?? kb.SplitLeftRightOverlap,
-            DarkCockpitContrast = patch.DarkCockpitContrast ?? kb.DarkCockpitContrast
-        };
+        private static KneeboardVisualConfig ApplyDevice(KneeboardVisualConfig kb, KneeboardReadabilityOverride patch) =>
+            ApplyPatch(kb, patch.SplitMode, patch.SplitLandscapeAspectRatio, patch.SplitTopBottomOverlap, patch.SplitLeftRightOverlap, patch.DarkCockpitContrast);
 
-        private static KneeboardVisualConfig ApplyModule(KneeboardVisualConfig kb, ModuleKneeboardOverride patch) => kb with
+        private static KneeboardVisualConfig ApplyModule(KneeboardVisualConfig kb, ModuleKneeboardOverride patch) =>
+            ApplyPatch(kb, patch.SplitMode, patch.SplitLandscapeAspectRatio, patch.SplitTopBottomOverlap, patch.SplitLeftRightOverlap, patch.DarkCockpitContrast);
+
+        private static KneeboardVisualConfig ApplyPatch(
+            KneeboardVisualConfig kb,
+            string? splitMode,
+            float? splitLandscapeAspectRatio,
+            float? splitTopBottomOverlap,
+            float? splitLeftRightOverlap,
+            bool? darkCockpitContrast) => kb with
         {
-            SplitMode = patch.SplitMode ?? kb.SplitMode,
-            SplitLandscapeAspectRatio = patch.SplitLandscapeAspectRatio ?? kb.SplitLandscapeAspectRatio,
-            SplitTopBottomOverlap = patch.SplitTopBottomOverlap ?? kb.SplitTopBottomOverlap,
-            SplitLeftRightOverlap = patch.SplitLeftRightOverlap ?? kb.SplitLeftRightOverlap,
-            DarkCockpitContrast = patch.DarkCockpitContrast ?? kb.DarkCockpitContrast
+            SplitMode = splitMode ?? kb.SplitMode,
+            SplitLandscapeAspectRatio = splitLandscapeAspectRatio ?? kb.SplitLandscapeAspectRatio,
+            SplitTopBottomOverlap = splitTopBottomOverlap ?? kb.SplitTopBottomOverlap,
+            SplitLeftRightOverlap = splitLeftRightOverlap ?? kb.SplitLeftRightOverlap,
+            DarkCockpitContrast = darkCockpitContrast ?? kb.DarkCockpitContrast
         };
 
         private static ControlReadabilityOverride MergeLayer(
