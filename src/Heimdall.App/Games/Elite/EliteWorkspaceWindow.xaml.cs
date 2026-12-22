@@ -109,7 +109,6 @@ namespace Heimdall.App.Games.Elite
             _assignmentsView.StartInputButton.Click += _controllers.StartInputClicked;
             _assignmentsView.StopInputButton.Click += _controllers.StopInputClicked;
             _assignmentsView.EnableInputTestMode(StopLiveInput);
-            _assignmentsView.InputActivity.TextChanged += (_, _) => _assignmentsView.UpdateInputTestEvents(_assignmentsView.InputActivity.Text);
             _assignmentsView.ExportSheetButton.Click += _references.ExportSheetClicked;
             _assignmentsView.FitDiagramButton.Click += _drawing.FitDiagramClicked;
             _assignmentsView.AssignmentsGrid.SelectionChanged += _browser.AssignmentSelected;
@@ -156,6 +155,7 @@ namespace Heimdall.App.Games.Elite
             RegisterWorkspaceCleanup(Dispose);
             AppearanceManager.ObserveArtwork(this, () => Run(() => { _drawing.RenderDevice(); _references.InvalidateReferenceSheets(); }));
             _controllers.Rescan(); UpdateAvailability(); _controllers.Start();
+            _controllers.Input.EventRecorded += _assignmentsView.AddInputTestEvent;
         }
         #region BEGIN Public
         /// <summary>Releases native subscriptions and input handles exactly once.</summary>

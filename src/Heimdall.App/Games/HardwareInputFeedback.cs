@@ -3,12 +3,12 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Heimdall.Application;
-using Heimdall.Application.Interfaces;
 using Heimdall.Application.Games;
+using Heimdall.Application.Interfaces;
 
 namespace Heimdall.App.Games
 {
-    /// <summary>Foreground-only raw hardware feedback; it does not emulate native game command execution.</summary>
+    /// <summary>Foreground-only live hardware feedback with DCS-compatible event log emission and bound command resolution.</summary>
     internal sealed class HardwareInputFeedback : IDisposable
     {
         private readonly Window _owner;
@@ -35,6 +35,8 @@ namespace Heimdall.App.Games
         #region BEGIN Public
         /// <summary>Raised after every transition into or out of sampling, including focus loss and disconnect.</summary>
         internal event EventHandler? StateChanged;
+        /// <summary>Raised for each live digital or axis transition with resolved bound command names.</summary>
+        internal event Action<InputTestLogEntry>? EventRecorded;
         /// <summary>Gets whether native feedback is currently sampling.</summary>
         internal bool Running => _source is not null;
         /// <summary>Starts only after Owner entitlement and one exact attached instance are verified.</summary>
@@ -54,7 +56,7 @@ namespace Heimdall.App.Games
             catch { Stop(); throw; }
             _activityText = new(pin.Device.Name, _physical); _activity(_activityText.Text);
             StateChanged?.Invoke(this, EventArgs.Empty);
-            _timer.Start(); _status("Live hardware feedback · " + pin.Device.Name + ". Move an axis or press a button; feedback appears on the drawing or in the activity text.");
+            _timer.Start(); _status("Live hardware feedback · " + pin.Device.Name + ". Move an axis or press a button; feedback appears on the drawing or in the events log.");
         }
         /// <summary>Stops sampling and clears feedback before view, device, profile or focus changes.</summary>
         internal void Stop()
@@ -80,7 +82,10 @@ namespace Heimdall.App.Games
                     Stop(); throw new InvalidOperationException("The associated controller disconnected or returned ambiguous samples.");
                 }
                 var values = frames[0].Inputs;
-                _activityText!.Sample(values); _activity(_activityText.Text);
+                var entries = _activityText!.SampleEntries(values, ResolveCommands);
+                _activity(_activityText.Text);
+                foreach (var entry in entries)
+                    EventRecorded?.Invoke(entry);
                 foreach (var (control, border) in _diagram.Regions)
                 {
                     var pair = values.FirstOrDefault(x => DcsInputKey.SamePhysicalInput(x.Key, control.InputKey));
@@ -99,6 +104,49 @@ namespace Heimdall.App.Games
         }
         #endregion END Public
         #region BEGIN private helpers
+        private string ResolveCommands(string inputKey)
+        {
+            var fromDiagram = _diagram.ResolveCommands(inputKey);
+            if (!string.IsNullOrWhiteSpace(fromDiagram)) return fromDiagram;
+            return ResolveProfileCommands(inputKey);
+        }
+
+        private string ResolveProfileCommands(string inputKey)
+        {
+            if (_context is not GameProfileWorkspaceContextBase { Session: { } session }) return "";
+            var snapshot = session.Snapshot;
+            var pinnedIds = snapshot.Hardware
+                .Where(kv => kv.Value.Device.PhysicalGuid == _physical)
+                .Select(kv => kv.Key)
+                .ToHashSet(StringComparer.Ordinal);
+            if (pinnedIds.Count == 0) return "";
+            var catalog = session.Catalog;
+            var commands = new List<string>();
+            foreach (var device in snapshot.Profile.Devices)
+            {
+                if (!pinnedIds.Contains(device.LogicalId)) continue;
+                foreach (var button in device.Buttons)
+                {
+                    if (!DcsInputKey.SamePhysicalInput(button.SourceButton, inputKey)) continue;
+                    var name = catalog.Find(button.CommandId)?.DisplayName ?? button.CommandId;
+                    var label = button.Modifiers.Count > 0
+                        ? $"[{string.Join(" + ", button.Modifiers.Select(m => m.Source))}] {name}"
+                        : name;
+                    if (!commands.Contains(label, StringComparer.Ordinal)) commands.Add(label);
+                }
+                foreach (var axis in device.Axes)
+                {
+                    if (!DcsInputKey.SamePhysicalInput(axis.SourceAxis, inputKey)) continue;
+                    var name = catalog.Find(axis.CommandId)?.DisplayName ?? axis.CommandId;
+                    var label = axis.Modifiers.Count > 0
+                        ? $"[{string.Join(" + ", axis.Modifiers.Select(m => m.Source))}] {name}"
+                        : name;
+                    if (!commands.Contains(label, StringComparer.Ordinal)) commands.Add(label);
+                }
+            }
+            return string.Join(" | ", commands);
+        }
+
         private void Deactivated(object? sender, EventArgs e) { if (!Running) return; Stop(); _status("Input test stopped on focus loss."); }
         private void Poll(object? sender, EventArgs e)
         {
@@ -108,4 +156,3 @@ namespace Heimdall.App.Games
         #endregion END private helpers
     }
 }
-

@@ -1,3 +1,4 @@
+using Heimdall.Application;
 using Heimdall.Application.Games;
 using Heimdall.Domain.MultiSim;
 using Heimdall.EliteDangerous;
@@ -5,42 +6,77 @@ using Xunit;
 
 namespace Heimdall.Tests
 {
-    /// <summary>Verifies shared live input event filtering and capability-driven Chords command filtering.</summary>
+    /// <summary>Verifies unified live input event filtering, command resolution, and chord command filtering.</summary>
     public sealed class InputFilterUnificationTests
     {
         #region BEGIN Public
-        /// <summary>InputTestEventFilter filters Buttons, Axes, Both, and toggles numeric axis values while keeping device headers.</summary>
+        /// <summary>Live event filter matches DCS Press/Release/Both and Show axis values semantics.</summary>
         [Fact]
-        public void Input_test_event_filter_handles_buttons_axes_both_and_axis_values()
+        public void InputTestEventFilter_matches_dcs_transition_and_axis_rules()
         {
-            const string sample = """
-                Ava [R] Viper
-                f77212b0-00a8-11f1-8001-444553540000
-                JOY_BTN1 · Pressed
-                JOY_RX · Axis 0.000 (0.0%)
-                JOY_SLIDER1 · Axis 1.000 (100.0%)
-                """;
+            var guid = Guid.Parse("11111111-1111-1111-1111-111111111111");
+            var now = new DateTime(2026, 12, 21, 16, 0, 0, DateTimeKind.Local);
+            var entries = new[]
+            {
+                new InputTestLogEntry(now, guid, "JOY_BTN1", "Press", 1.0, "Base", "Fire Primary"),
+                new InputTestLogEntry(now, guid, "JOY_BTN1", "Release", 0.0, "Base", "Fire Primary"),
+                new InputTestLogEntry(now, guid, "JOY_X", "Position", 0.75, "Base", "Roll Axis")
+            };
 
-            var bothWithValues = InputTestEventFilter.Filter(sample, InputTestEventKind.Both, showAxisValues: true);
-            Assert.Contains("JOY_BTN1 · Pressed", bothWithValues, StringComparison.Ordinal);
-            Assert.Contains("JOY_RX · Axis 0.000 (0.0%)", bothWithValues, StringComparison.Ordinal);
+            var bothNoAxis = InputTestEventFilter.Filter(entries, InputTestEventKind.Both, showAxisValues: false);
+            Assert.Equal(2, bothNoAxis.Count);
+            Assert.DoesNotContain(bothNoAxis, e => e.Transition == "Position");
 
-            var bothNoValues = InputTestEventFilter.Filter(sample, InputTestEventKind.Both, showAxisValues: false);
-            Assert.Contains("JOY_BTN1 · Pressed", bothNoValues, StringComparison.Ordinal);
-            Assert.Contains("JOY_RX · Axis", bothNoValues, StringComparison.Ordinal);
-            Assert.DoesNotContain("0.000", bothNoValues, StringComparison.Ordinal);
+            var bothWithAxis = InputTestEventFilter.Filter(entries, InputTestEventKind.Both, showAxisValues: true);
+            Assert.Equal(3, bothWithAxis.Count);
 
-            var buttonsOnly = InputTestEventFilter.Filter(sample, InputTestEventKind.Buttons, showAxisValues: true);
-            Assert.Contains("Ava [R] Viper", buttonsOnly, StringComparison.Ordinal);
-            Assert.Contains("JOY_BTN1 · Pressed", buttonsOnly, StringComparison.Ordinal);
-            Assert.DoesNotContain("JOY_RX", buttonsOnly, StringComparison.Ordinal);
+            var pressOnly = InputTestEventFilter.Filter(entries, InputTestEventKind.Press, showAxisValues: false);
+            Assert.Single(pressOnly);
+            Assert.Equal("Press", pressOnly[0].Transition);
 
-            var axesOnly = InputTestEventFilter.Filter(sample, InputTestEventKind.Axes, showAxisValues: true);
-            Assert.Contains("Ava [R] Viper", axesOnly, StringComparison.Ordinal);
-            Assert.DoesNotContain("JOY_BTN1", axesOnly, StringComparison.Ordinal);
-            Assert.Contains("JOY_SLIDER1 · Axis 1.000 (100.0%)", axesOnly, StringComparison.Ordinal);
+            var releaseOnly = InputTestEventFilter.Filter(entries, InputTestEventKind.Release, showAxisValues: false);
+            Assert.Single(releaseOnly);
+            Assert.Equal("Release", releaseOnly[0].Transition);
+        }
 
-            Assert.Equal("", InputTestEventFilter.Filter("   ", InputTestEventKind.Both, true));
+        /// <summary>InputActivityText.SampleEntries emits structured DCS-format log rows with resolved command names.</summary>
+        [Fact]
+        public void InputActivityText_SampleEntries_resolves_bound_commands_and_transitions()
+        {
+            var guid = Guid.Parse("22222222-2222-2222-2222-222222222222");
+            var activity = new InputActivityText("Viper TQS", guid);
+            static string Resolver(string key) => key switch
+            {
+                "JOY_BTN1" => "Deploy Heat Sink",
+                "JOY_X" => "Throttle Axis",
+                _ => ""
+            };
+
+            // Initial neutral baseline should not emit events
+            var baseline = activity.SampleEntries(new Dictionary<string, double> { ["JOY_BTN1"] = 0, ["JOY_BTN2"] = 0, ["JOY_X"] = 0.5 }, Resolver);
+            Assert.Empty(baseline);
+
+            // Press bound button + move bound axis + press unbound button
+            var pressed = activity.SampleEntries(new Dictionary<string, double> { ["JOY_BTN1"] = 1, ["JOY_BTN2"] = 1, ["JOY_X"] = 0.8 }, Resolver);
+            Assert.Equal(3, pressed.Count);
+            var btn1 = Assert.Single(pressed, e => e.InputKey == "JOY_BTN1");
+            Assert.Equal("Press", btn1.Transition);
+            Assert.Equal("Deploy Heat Sink", btn1.Commands);
+            Assert.Contains("→ Deploy Heat Sink", btn1.Display, StringComparison.Ordinal);
+
+            var btn2 = Assert.Single(pressed, e => e.InputKey == "JOY_BTN2");
+            Assert.Equal("Press", btn2.Transition);
+            Assert.Equal("Unassigned", btn2.Commands);
+
+            var axis = Assert.Single(pressed, e => e.InputKey == "JOY_X");
+            Assert.Equal("Position", axis.Transition);
+            Assert.Equal("Throttle Axis", axis.Commands);
+
+            // Release bound button
+            var released = activity.SampleEntries(new Dictionary<string, double> { ["JOY_BTN1"] = 0, ["JOY_BTN2"] = 1, ["JOY_X"] = 0.8 }, Resolver);
+            var rel = Assert.Single(released);
+            Assert.Equal("Release", rel.Transition);
+            Assert.Equal("Deploy Heat Sink", rel.Commands);
         }
 
         /// <summary>GameCommandBrowser ChordsOnly filter matches only commands with chord/modifier assignments.</summary>

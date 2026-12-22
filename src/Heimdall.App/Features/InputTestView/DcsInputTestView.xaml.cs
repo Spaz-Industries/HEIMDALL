@@ -441,10 +441,15 @@ namespace Heimdall.App.Features.InputTest
         private void RefreshEventLog()
         {
             if (InputTestLog is null || EventFilter is null || ShowAxis is null) return;
-            var filter = (EventFilter.SelectedItem as ComboBoxItem)?.Content as string ?? "Both";
+            var kind = ((EventFilter.SelectedItem as ComboBoxItem)?.Content as string) switch
+            {
+                "Press" => InputTestEventKind.Press,
+                "Release" => InputTestEventKind.Release,
+                _ => InputTestEventKind.Both
+            };
             InputTestLog.Items.Clear();
-            foreach (var entry in _events.Where(x => x.Transition == "Position" ? ShowAxis.IsChecked == true
-                : filter == "Both" || x.Transition == filter)) InputTestLog.Items.Add(entry);
+            foreach (var entry in InputTestEventFilter.Filter(_events, kind, ShowAxis.IsChecked == true))
+                InputTestLog.Items.Add(entry);
             UpdateLogButtons();
         }
 

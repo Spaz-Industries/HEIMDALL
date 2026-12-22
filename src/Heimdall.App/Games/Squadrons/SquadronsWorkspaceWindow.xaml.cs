@@ -141,7 +141,7 @@ namespace Heimdall.App.Games.Squadrons
             StartInputButton.Click += _controllers.StartInputClicked;
             StopInputButton.Click += _controllers.StopInputClicked;
             _assignmentsView.EnableInputTestMode(_controllers.StopLiveInput);
-            InputActivity.TextChanged += (_, _) => _assignmentsView.UpdateInputTestEvents(InputActivity.Text);
+            _controllers.Input.EventRecorded += _assignmentsView.AddInputTestEvent;
             InitializeSimulatorPicker(GamePicker);
             SectionPicker.ItemsSource = new[] { "All", "Flight", "Menus & General", "Hangar & Briefing Room", "Other" }; SectionPicker.SelectedIndex = 0;
             TypePicker.ItemsSource = new[] { "All inputs", "Supported physical inputs", "Axes", "Buttons and hats", "Preserved inputs" }; TypePicker.SelectedIndex = 0;
