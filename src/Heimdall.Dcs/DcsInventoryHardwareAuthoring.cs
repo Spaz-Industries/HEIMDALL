@@ -1,6 +1,5 @@
 using Heimdall.Application;
 using Heimdall.Domain;
-using System.Text.Json;
 
 namespace Heimdall.Dcs
 {
@@ -123,17 +122,14 @@ namespace Heimdall.Dcs
         /// <summary>Associates verified shared artwork with its hardware identity while preserving physical profile and native evidence.</summary>
         private static DcsEditorWorkspaceSnapshot PinSharedHardware(DcsEditorWorkspaceSnapshot workspace, Guid profileId, WorkspaceHardware hardware)
         {
-            var configuration = workspace.Configuration;
+            var pinned = DcsDeviceAuthoringWorkflow.PinInventoryHardware(workspace, hardware);
+            var configuration = pinned.Configuration;
             var profiles = configuration.Profiles.Select(profile => profile.Id == profileId
                 ? new DcsDeviceProfile(profile.Id, hardware.DeviceId, profile.Instance, profile.Role, profile.SourceName) : profile).ToArray();
-            var sources = new Dictionary<string, string>(workspace.Sources ?? new Dictionary<string, string>(), StringComparer.Ordinal);
-            sources["config/ipia-hardware.json"] = JsonSerializer.Serialize(DcsWorkspaceStructureEditor.Hardware(workspace)
-                .Where(x => x.DeviceId != hardware.DeviceId).Append(hardware).ToArray());
-            return workspace with
+            return pinned with
             {
                 Configuration = new(configuration.Module, profiles, configuration.Modifiers, configuration.Bindings, configuration.Provenance),
-                Sources = sources,
-                Diagrams = workspace.Diagrams.Select(diagram => diagram.ProfileId == profileId
+                Diagrams = pinned.Diagrams.Select(diagram => diagram.ProfileId == profileId
                     ? diagram with { Device = hardware.Diagram.Device, GenericCapabilities = null } : diagram).ToArray()
             };
         }

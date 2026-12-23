@@ -4,7 +4,6 @@ using Heimdall.Application.Interfaces;
 using Heimdall.Dcs;
 using Heimdall.App;
 using System.IO;
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -151,7 +150,7 @@ namespace Heimdall.App.Features.Devices
 
             AdvancedProperties.IsEnabled = true;
             SelectedDeviceTitle.Text = device.Title;
-            var inventoryGuid = device.PhysicalGuid ?? DcsPhysicalIdentity.FromFileName(device.FileName);
+            var inventoryGuid = DcsDeviceAuthoringWorkflow.ResolvePhysicalGuid(device);
             InventoryUnits.SelectedItem = InventoryUnits.Items.Cast<InventoryHardwareChoice>()
                 .FirstOrDefault(x => x.Instance.PhysicalGuid == inventoryGuid);
             var profile = _context.Working.Configuration.Profiles.Single(x => x.Id == device.ProfileId);
@@ -176,7 +175,7 @@ namespace Heimdall.App.Features.Devices
             ManagedKneeboardSubtitle.Text = page.Kicker;
 
             RefreshControllerDrawingPicker(device);
-            var guid = device.PhysicalGuid ?? DcsPhysicalIdentity.FromFileName(device.FileName);
+            var guid = DcsDeviceAuthoringWorkflow.ResolvePhysicalGuid(device);
             _showingSavedLink = true;
             try
             {
@@ -194,7 +193,7 @@ namespace Heimdall.App.Features.Devices
         private void ApplyLinkState(DcsWorkspaceDevice? device)
         {
             var diagram = device is null ? null : _context?.Working?.Diagrams.FirstOrDefault(x => x.ProfileId == device.ProfileId);
-            var linked = device is not null && (device.PhysicalGuid ?? DcsPhysicalIdentity.FromFileName(device.FileName)) is not null;
+            var linked = device is not null && DcsDeviceAuthoringWorkflow.ResolvePhysicalGuid(device) is not null;
             var state = ControllerLinkState.For(linked, diagram is { DrawingUnlinked: false }, _context?.Working is not null, false);
             DetectedDevice.IsEnabled = state.SelectPhysical;
             ManagedFileName.IsReadOnly = linked;
@@ -367,17 +366,7 @@ namespace Heimdall.App.Features.Devices
             {
                 StatusMessage.Text = "Loading committed shared hardware…";
                 var hardware = await DcsModuleWorkspaceLoader.LoadHardwareAsync(BundledSharedCatalog.Root);
-                if (!StageEdit(workspace =>
-                {
-                    var sources = new Dictionary<string, string>(workspace.Sources ?? new Dictionary<string, string>(), StringComparer.Ordinal);
-                    foreach (var pair in hardware)
-                        if (pair.Key is "config/ipia-hardware.json" or "config/ipia-device-map.json" or "config/ipia-hardware-diagnostics.json" || !sources.ContainsKey(pair.Key))
-                            sources[pair.Key] = pair.Value;
-                    var generic = DcsWorkspaceStructureEditor.Hardware(workspace).Where(x => x.Diagram.GenericCapabilities is not null);
-                    var bundled = JsonSerializer.Deserialize<WorkspaceHardware[]>(sources["config/ipia-hardware.json"]) ?? [];
-                    sources["config/ipia-hardware.json"] = JsonSerializer.Serialize(bundled.Concat(generic).DistinctBy(x => x.DeviceId).ToArray());
-                    return workspace with { Sources = sources };
-                })) return;
+                if (!StageEdit(workspace => DcsDeviceAuthoringWorkflow.MergeBundledHardwareSources(workspace, hardware))) return;
                 StatusMessage.Text = "Shared hardware loaded. Save to database to keep it.";
             }
             catch (Exception ex)
@@ -504,11 +493,10 @@ namespace Heimdall.App.Features.Devices
                     choices = choices.Where(x => connected.Contains(x.Instance.PhysicalGuid)).ToArray();
                 }
                 _inventorySources = await DcsModuleWorkspaceLoader.LoadHardwareAsync(BundledSharedCatalog.Root);
-                _inventoryHardware = EditionAccess.Hardware(JsonSerializer.Deserialize<WorkspaceHardware[]>(
-                    _inventorySources["config/ipia-hardware.json"]) ?? [], EditionAccess.Training(_context)).ToArray();
+                _inventoryHardware = EditionAccess.Hardware(DcsDeviceAuthoringWorkflow.ReadBundledHardware(_inventorySources), EditionAccess.Training(_context)).ToArray();
                 var selectedGuid = (InventoryUnits.SelectedItem as InventoryHardwareChoice)?.Instance.PhysicalGuid
                     ?? (ManagedDevices.SelectedItem is DcsWorkspaceDevice managed
-                        ? managed.PhysicalGuid ?? DcsPhysicalIdentity.FromFileName(managed.FileName) : null);
+                        ? DcsDeviceAuthoringWorkflow.ResolvePhysicalGuid(managed) : null);
                 var eligible = choices.Where(choice => EditionAccess.Policy.HasPremium ||
                     _context.DeviceDiscovery is InventoryDeviceDiscovery && choice.Instance.PreferredHardwareId is { } preferred &&
                     EditionAccess.Policy.AllowsHardware(preferred)).ToArray();
@@ -552,9 +540,8 @@ namespace Heimdall.App.Features.Devices
 
         private async Task<bool> StageInventoryAdditionAsync(InventoryHardwareChoice choice, WorkspaceHardware hardware)
         {
-            if (DcsInputKey.SamePhysicalInputs(hardware.Diagram.Controls.Select(c => c.InputKey), choice.Definition.Capabilities.DcsKeys) &&
-                (hardware.Diagram.GenericCapabilities is not null || !HasUncustomizedGenericProfile(_context!.Working!, choice)))
-                return StageEdit(workspace => AddInventoryMembership(workspace, choice, hardware));
+            if (!DcsDeviceAuthoringWorkflow.RequiresArtworkSource(_context!.Working!, choice, hardware))
+                return StageEdit(workspace => DcsDeviceAuthoringWorkflow.AddInventoryMembership(workspace, choice, _layer, hardware, _inventorySources));
             var version = _context!.ContentVersion;
             var layer = _layer;
             try
@@ -565,7 +552,7 @@ namespace Heimdall.App.Features.Devices
                 {
                     if (_context.ContentVersion != version || _layer != layer)
                         throw new InvalidOperationException("Workspace changed while artwork was loading. Add the device again.");
-                    return StageEdit(workspace => AddInventoryWithArtwork(workspace, choice, hardware, source));
+                    return StageEdit(workspace => DcsDeviceAuthoringWorkflow.AddInventoryWithArtwork(workspace, choice, _layer, hardware, _inventorySources, source));
                 });
             }
             catch (Exception ex)
@@ -573,35 +560,6 @@ namespace Heimdall.App.Features.Devices
                 StatusMessage.Text = "Device was not added: " + ex.Message;
                 return false;
             }
-        }
-
-        private DcsEditorWorkspaceSnapshot AddInventoryWithArtwork(DcsEditorWorkspaceSnapshot workspace,
-            InventoryHardwareChoice choice, WorkspaceHardware hardware, string source)
-        {
-            var existing = DcsWorkspaceStructureEditor.Describe(workspace).Devices.FirstOrDefault(x =>
-                (x.PhysicalGuid ?? DcsPhysicalIdentity.FromFileName(x.FileName)) == choice.Instance.PhysicalGuid);
-            var added = AddInventoryMembership(workspace, choice, GenericHardwareLayout.Create(choice.Definition));
-            if (existing is not null && !HasUncustomizedGenericProfile(workspace, choice)) return added;
-            var profile = DcsWorkspaceStructureEditor.Describe(added).Devices.Single(x => x.PhysicalGuid == choice.Instance.PhysicalGuid && x.Layer == _layer);
-            return DcsInventoryHardwareAuthoring.ApplyDrawing(DcsWorkspaceStructureEditor.SetDrawingLinked(added, profile.ProfileId, false), profile.ProfileId, choice with { Instance = choice.Instance with { PreferredHardwareId = hardware.DeviceId } }, hardware, source);
-        }
-
-        private static bool HasUncustomizedGenericProfile(DcsEditorWorkspaceSnapshot workspace, InventoryHardwareChoice choice)
-        {
-            var device = DcsWorkspaceStructureEditor.Describe(workspace).Devices.FirstOrDefault(x =>
-                (x.PhysicalGuid ?? DcsPhysicalIdentity.FromFileName(x.FileName)) == choice.Instance.PhysicalGuid);
-            var diagram = device is null ? null : workspace.Diagrams.Single(x => x.ProfileId == device.ProfileId);
-            return diagram?.GenericCapabilities is not null && diagram.CustomMapping is null;
-        }
-
-        private DcsEditorWorkspaceSnapshot AddInventoryMembership(DcsEditorWorkspaceSnapshot workspace,
-            InventoryHardwareChoice choice, WorkspaceHardware hardware)
-        {
-            var existing = DcsWorkspaceStructureEditor.Describe(workspace).Devices.FirstOrDefault(x =>
-                (x.PhysicalGuid ?? DcsPhysicalIdentity.FromFileName(x.FileName)) == choice.Instance.PhysicalGuid);
-            // Adding a second scope must not replace the imported profile's pinned hardware or artwork.
-            return DcsInventoryHardwareAuthoring.Add(existing is null ? PinInventoryHardware(workspace, hardware) : workspace,
-                choice, _layer, hardware);
         }
 
         private void InventoryUnitSelected(object sender, SelectionChangedEventArgs e) => RefreshInventoryMembership();
@@ -612,7 +570,7 @@ namespace Heimdall.App.Features.Devices
 
         private bool IsAssignedToScope(InventoryHardwareChoice choice) =>
             _context?.Working is { } workspace && DcsWorkspaceStructureEditor.Describe(workspace).Devices.Any(x =>
-                x.Layer == _layer && (x.PhysicalGuid ?? DcsPhysicalIdentity.FromFileName(x.FileName)) == choice.Instance.PhysicalGuid);
+                x.Layer == _layer && DcsDeviceAuthoringWorkflow.ResolvePhysicalGuid(x) == choice.Instance.PhysicalGuid);
 
         private void RefreshInventoryMembership()
         {
@@ -665,19 +623,9 @@ namespace Heimdall.App.Features.Devices
             RemoveDeviceClicked(sender, e);
         }
 
-        private DcsEditorWorkspaceSnapshot PinInventoryHardware(DcsEditorWorkspaceSnapshot workspace, WorkspaceHardware hardware)
-        {
-            var sources = new Dictionary<string, string>(workspace.Sources ?? new Dictionary<string, string>(), StringComparer.Ordinal);
-            foreach (var pair in _inventorySources)
-                if (!sources.ContainsKey(pair.Key)) sources[pair.Key] = pair.Value;
-            var catalog = DcsWorkspaceStructureEditor.Hardware(workspace).Where(x => x.DeviceId != hardware.DeviceId).Append(hardware);
-            sources["config/ipia-hardware.json"] = JsonSerializer.Serialize(catalog.ToArray());
-            return workspace with { Sources = sources };
-        }
-
         private InventoryHardwareChoice? MatchInventoryChoice(DcsWorkspaceDevice device)
         {
-            var deviceGuid = device.PhysicalGuid ?? DcsPhysicalIdentity.FromFileName(device.FileName);
+            var deviceGuid = DcsDeviceAuthoringWorkflow.ResolvePhysicalGuid(device);
             return InventoryUnits.SelectedItem as InventoryHardwareChoice is { } selected && selected.Instance.PhysicalGuid == deviceGuid
                 ? selected
                 : InventoryUnits.Items.Cast<InventoryHardwareChoice>().FirstOrDefault(x => x.Instance.PhysicalGuid == deviceGuid);
@@ -817,7 +765,7 @@ namespace Heimdall.App.Features.Devices
                 {
                     if (_context.ContentVersion != version)
                         throw new InvalidOperationException("The workspace changed while artwork was loading. Select it again.");
-                    if (!StageEdit(workspace => ApplySelectedInventoryDrawing(workspace, device, choice, hardware, source))) return;
+                    if (!StageEdit(workspace => DcsDeviceAuthoringWorkflow.ApplyBundledDrawing(workspace, device.ProfileId, choice, hardware, source))) return;
                     if (saveGlobal) await PersistGlobalDefaultDrawingAsync(choice, hardware.DeviceId);
                     StatusMessage.Text = "Artwork applied. Save to database to keep it. Assignments and physical identity retained.";
                 });
@@ -832,33 +780,9 @@ namespace Heimdall.App.Features.Devices
         {
             if (_context?.Inventory is null) return;
             var candidates = await _context.Inventory.LoadAsync();
-            var edits = candidates.Select(candidate =>
-            {
-                var isTarget = candidate.PhysicalGuid == choice.Instance.PhysicalGuid;
-                var existing = candidate.Saved;
-                var templates = isTarget
-                    ? (preferredHardwareId is null ? Array.Empty<string>() : [preferredHardwareId])
-                    : (existing?.TemplateCandidates ?? []);
-                return new HardwareInventoryEdit(
-                    candidate,
-                    existing?.Selected ?? false,
-                    existing?.Label ?? candidate.Observed?.Device.Name ?? "",
-                    existing?.Role ?? "",
-                    false,
-                    templates,
-                    ReviewMapping: isTarget);
-            }).ToArray();
+            var edits = DcsDeviceAuthoringWorkflow.BuildGlobalDefaultEdits(candidates, choice.Instance.PhysicalGuid, preferredHardwareId);
             await _context.Inventory.SaveAsync(edits);
             await LoadInventoryChoicesAsync();
-        }
-
-        private static DcsEditorWorkspaceSnapshot ApplySelectedInventoryDrawing(DcsEditorWorkspaceSnapshot workspace,
-            DcsWorkspaceDevice device, InventoryHardwareChoice choice, WorkspaceHardware hardware, string source)
-        {
-            var diagram = workspace.Diagrams.Single(x => x.ProfileId == device.ProfileId);
-            if (!diagram.DrawingUnlinked)
-                workspace = DcsWorkspaceStructureEditor.SetDrawingLinked(workspace, device.ProfileId, false);
-            return DcsInventoryHardwareAuthoring.ApplyDrawing(workspace, device.ProfileId, choice with { Instance = choice.Instance with { PreferredHardwareId = hardware.DeviceId } }, hardware, source);
         }
 
         private async Task LoadUserMappingsAsync()
@@ -891,8 +815,7 @@ namespace Heimdall.App.Features.Devices
                 var current = _context.Working.Diagrams.Single(x => x.ProfileId == device.ProfileId);
                 var choice = MatchInventoryChoice(device);
                 var review = DcsMappingRevisionReview.Create(current, revision);
-                var capabilityConflicts = review.Conflicts.Where(x => x.StartsWith("Native controls differ", StringComparison.Ordinal)).ToArray();
-                var markerOnlySwitch = choice is not null && review.Conflicts.Count > 0 && capabilityConflicts.Length == 0;
+                var markerOnlySwitch = DcsDeviceAuthoringWorkflow.IsMarkerOnlyCustomSwitch(choice, review);
                 if (review.Conflicts.Count > 0 && !markerOnlySwitch)
                 {
                     StatusMessage.Text = string.Join("\n", review.Conflicts);
@@ -909,15 +832,7 @@ namespace Heimdall.App.Features.Devices
 
                 if (!confirmed) return;
 
-                if (!StageEdit(workspace =>
-                {
-                    if (markerOnlySwitch && choice is not null)
-                        return ControllerDrawingCatalog.ReplaceDrawingWithRevision(workspace, device.ProfileId, choice, revision);
-                    var diagram = workspace.Diagrams.Single(x => x.ProfileId == device.ProfileId);
-                    if (!diagram.DrawingUnlinked)
-                        workspace = DcsWorkspaceStructureEditor.SetDrawingLinked(workspace, device.ProfileId, false);
-                    return DcsUserMappingAdoption.Apply(workspace, device.ProfileId, revision);
-                })) return;
+                if (!StageEdit(workspace => DcsDeviceAuthoringWorkflow.ApplyCustomDrawing(workspace, device.ProfileId, choice, revision, markerOnlySwitch))) return;
                 StatusMessage.Text = "Drawing applied and staged. Save to database to keep it, or Discard draft.";
             }
             catch (Exception ex)
