@@ -20,7 +20,7 @@ namespace Heimdall.Rendering
         {
             GenericHardwareLayout.Validate(diagram);
             if (diagram.GenericCapabilities is null) throw new InvalidDataException("A generic layout is required.");
-            var config = visualConfig ?? HeimdallVisualConfigLoader.LoadBuiltIn();
+            var config = visualConfig ?? HeimdallVisualConfigLoader.ResolveCurrent();
             var kb = config.Kneeboard;
             var typo = config.Typography;
             var typeface = PinnedFontCatalog.BoldFor(typo);
@@ -80,7 +80,7 @@ namespace Heimdall.Rendering
         /// <returns>All ordered PNG pages without any filesystem reads.</returns>
         public static IReadOnlyList<byte[]> RenderPages(UiLayerDiagram diagram, KneeboardComposite page, string footer = "", IReadOnlySet<string>? inputKeys = null, bool transparent = false, HeimdallVisualConfig? visualConfig = null)
         {
-            var config = visualConfig ?? HeimdallVisualConfigLoader.LoadBuiltIn();
+            var config = visualConfig ?? HeimdallVisualConfigLoader.ResolveCurrent();
             var kb = config.Kneeboard;
             var typeface = PinnedFontCatalog.BoldFor(config.Typography);
             var result = new List<byte[]>();

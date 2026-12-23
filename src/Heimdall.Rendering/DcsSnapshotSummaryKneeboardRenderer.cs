@@ -14,7 +14,7 @@ namespace Heimdall.Rendering
         public static IReadOnlyDictionary<string, byte[]> Generate(DcsEditorWorkspaceSnapshot workspace, bool transparent = false, HeimdallVisualConfig? visualConfig = null)
         {
             ArgumentNullException.ThrowIfNull(workspace);
-            var config = visualConfig ?? HeimdallVisualConfigLoader.LoadBuiltIn();
+            var config = visualConfig ?? HeimdallVisualConfigLoader.ResolveCurrent();
             using var document = ReadManifest(workspace);
             var summaries = ReadSummaries(document.RootElement);
             var pages = workspace.Pages.Where(x => x.Kind == KneeboardPageKind.Summary).ToArray();

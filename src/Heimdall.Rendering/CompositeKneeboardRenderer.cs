@@ -89,17 +89,21 @@ namespace Heimdall.Rendering
         /// <returns>One complete SVG page with device image and modifier legend.</returns>
         public static string BuildPageSvg(UiLayerDiagram diagram, KneeboardComposite page,
                                           string footer = "HEIMDALL • current draft preview",
-                                          HeimdallVisualConfig? visualConfig = null)
+                                          HeimdallVisualConfig? visualConfig = null,
+                                          string? deviceId = null, string? moduleId = null)
         {
             ArgumentNullException.ThrowIfNull(diagram);
             ArgumentNullException.ThrowIfNull(page);
-            var config = visualConfig ?? HeimdallVisualConfigLoader.LoadBuiltIn();
+            var effectiveDevice = deviceId ?? diagram.Device;
+            var config = KneeboardReadabilityResolver.ResolveKneeboard(
+                visualConfig ?? HeimdallVisualConfigLoader.ResolveCurrent(), effectiveDevice, moduleId);
+            page = KneeboardContrastPalette.ApplyScoped(page, diagram, config, effectiveDevice, moduleId);
             var kb = config.Kneeboard;
             var typo = config.Typography;
             if (diagram.GenericCapabilities is not null && diagram.CustomMapping is null)
                 return GenericKneeboardRenderer.BuildPages(diagram, page, footer, visualConfig: config)[0];
             diagram = DeviceArtworkProjection.Create(diagram);
-            var device = BuildDeviceSvg(diagram, page, config);
+            var device = BuildDeviceSvg(diagram, page, config, effectiveDevice, moduleId);
             var png = CanonicalSvgRenderer.RenderCompleteScaled(
                 device, diagram.Width, diagram.Height,
                 Math.Min(2, (int)Math.Floor(4096 / Math.Max(diagram.Width, diagram.Height))));
@@ -129,8 +133,9 @@ namespace Heimdall.Rendering
         {
             ArgumentNullException.ThrowIfNull(diagram);
             ArgumentNullException.ThrowIfNull(page);
-            var config = visualConfig ?? HeimdallVisualConfigLoader.ResolveCurrent();
             var effectiveDevice = deviceId ?? diagram.Device;
+            var config = KneeboardReadabilityResolver.ResolveKneeboard(
+                visualConfig ?? HeimdallVisualConfigLoader.ResolveCurrent(), effectiveDevice, moduleId);
             page = KneeboardContrastPalette.ApplyScoped(page, diagram, config, effectiveDevice, moduleId);
             var typo = config.Typography;
             if (diagram.DrawingUnlinked) return EmptyDrawing(diagram);
@@ -161,14 +166,15 @@ namespace Heimdall.Rendering
                     if (!double.IsFinite(control.LabelTopInset) || control.LabelTopInset < 0 || control.LabelTopInset >= control.Height - 2)
                         throw new InvalidDataException("Control assignment label inset is outside its callout: " + control.Control);
                     var labelArea = control with { Y = control.Y + control.LabelTopInset, Height = control.Height - control.LabelTopInset };
-                    if (label.Attribute("data-ipia-text-layout")?.Value == "stacked")
-                        FitStackedCallout(label, labelArea, page.Labels[control.Control], typeface!);
-                    else FitCallout(label, labelArea, page.Labels[control.Control], typeface!);
-                    ApplyControlFontOverride(label, KneeboardReadabilityResolver.ResolveControl(
+                    var stacked = label.Attribute("data-ipia-text-layout")?.Value == "stacked";
+                    if (stacked)
+                        FitStackedCallout(label, labelArea, page.Labels[control.Control], typeface!, typo);
+                    else FitCallout(label, labelArea, page.Labels[control.Control], typeface!, typo);
+                    ApplyControlFontOverride(label, labelArea, stacked, typeface!, KneeboardReadabilityResolver.ResolveControl(
                         config, control.Control, control.InputKey, effectiveDevice, moduleId));
                 }
             }
-            FitCategories(labels, diagram, page, typeface!);
+            FitCategories(labels, diagram, page, typeface!, typo);
             return root.ToString(SaveOptions.DisableFormatting);
         }
         #endregion END Public
@@ -252,7 +258,7 @@ namespace Heimdall.Rendering
                                            new XAttribute("font-weight", "700"), lines[i]));
         }
         private static void FitCategories(IReadOnlyDictionary<string, XElement> labels, UiLayerDiagram diagram,
-                                          KneeboardComposite page, SKTypeface typeface)
+                                          KneeboardComposite page, SKTypeface typeface, TypographyVisualConfig typo)
         {
             foreach (var (name, text) in page.CategoryLabels.Where(x => x.Value.Length > 0))
             {
@@ -289,16 +295,17 @@ namespace Heimdall.Rendering
                 var categoryControl = new HardwareGraphicControl(name, name, "", fitted.Left, fitted.Top, fitted.Width, fitted.Height);
                 IReadOnlyList<KneeboardLabelVariant> variants = [new(text, "#ffffff", AssignmentLayer.Module, "")];
                 if (label.Attribute("data-ipia-text-layout")?.Value == "stacked")
-                    FitStackedCallout(label, categoryControl, variants, typeface);
-                else FitCallout(label, categoryControl, variants, typeface);
+                    FitStackedCallout(label, categoryControl, variants, typeface, typo);
+                else FitCallout(label, categoryControl, variants, typeface, typo);
             }
         }
         private static void FitCallout(XElement label, HardwareGraphicControl control,
-                                       IReadOnlyList<KneeboardLabelVariant> variants, SKTypeface typeface)
+                                       IReadOnlyList<KneeboardLabelVariant> variants, SKTypeface typeface, TypographyVisualConfig typo)
         {
             if (!double.IsFinite(control.Width) || !double.IsFinite(control.Height) || control.Width <= 4 || control.Height <= 2)
                 throw new InvalidDataException("Authored callout has no usable text area: " + control.Control);
-            using var font = new SKFont(typeface, AuthoredFontSize(label, variants.Count > 1 ? 13 : 16));
+            var fallback = variants.Count > 1 ? Math.Min(13f, typo.CalloutFallbackSize) : typo.CalloutFallbackSize;
+            using var font = new SKFont(typeface, AuthoredFontSize(label, fallback, typo));
             var available = (float)control.Width - 4;
             var lines = new List<(string Text, KneeboardLabelVariant Variant)>();
             float spacing;
@@ -349,11 +356,11 @@ namespace Heimdall.Rendering
             }
         }
         private static void FitStackedCallout(XElement label, HardwareGraphicControl control,
-                                              IReadOnlyList<KneeboardLabelVariant> variants, SKTypeface typeface)
+                                              IReadOnlyList<KneeboardLabelVariant> variants, SKTypeface typeface, TypographyVisualConfig typo)
         {
             if (!double.IsFinite(control.Width) || !double.IsFinite(control.Height) || control.Width <= 4 || control.Height <= 2)
                 throw new InvalidDataException("Authored stacked callout has no usable text area: " + control.Control);
-            using var font = new SKFont(typeface, AuthoredFontSize(label, 16));
+            using var font = new SKFont(typeface, AuthoredFontSize(label, typo.CalloutFallbackSize, typo));
             var columns = variants.Select(v => v.Text.EnumerateRunes().Select(r => r.ToString()).ToArray()).ToArray();
             var columnWidth = (float)(control.Width - 4) / variants.Count;
             float spacing;
@@ -385,10 +392,10 @@ namespace Heimdall.Rendering
                         columns[column][row]));
             }
         }
-        private static float AuthoredFontSize(XElement label, float fallback) =>
+        private static float AuthoredFontSize(XElement label, float fallback, TypographyVisualConfig typo) =>
             label.Attribute("data-ipia-text-layout") is not null &&
             float.TryParse(label.Attribute("font-size")?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var size) &&
-            float.IsFinite(size) && size >= 8 && size <= 72 ? size : fallback;
+            float.IsFinite(size) && size >= typo.CalloutMinSize && size <= typo.CalloutMaxSize ? size : fallback;
         private static void ValidateGlyphs(KneeboardComposite page, string footer, TypographyVisualConfig typo)
         {
             using var font = new SKFont(PinnedFontCatalog.BoldFor(typo), typo.CalloutFallbackSize);
@@ -483,7 +490,7 @@ namespace Heimdall.Rendering
                 var spans = label.Elements().Where(element => element.Name.LocalName == "tspan").ToArray();
                 if (spans.Length == 0)
                 {
-                    Draw(label.Value, x, y, Size(label, 16),
+                    Draw(label.Value, x, y, Size(label, typo.CalloutFallbackSize),
                          label.Attribute("fill")?.Value ?? "#ffffff");
                     return;
                 }
@@ -491,7 +498,7 @@ namespace Heimdall.Rendering
                 {
                     x = span.Attribute("x") is null ? x : Position(span, "x", kind);
                     y = span.Attribute("y") is not null ? Position(span, "y", kind) : y + Position(span, "dy", kind);
-                    Draw(span.Value, x, y, Size(span, 16),
+                    Draw(span.Value, x, y, Size(span, typo.CalloutFallbackSize),
                          span.Attribute("fill")?.Value ?? label.Attribute("fill")?.Value ?? "#ffffff");
                 }
 
@@ -564,20 +571,56 @@ namespace Heimdall.Rendering
             return width > 1040 ? typo.KneeboardLegendItemSize * 1040 / width : typo.KneeboardLegendItemSize;
         }
         private static string Escape(string value) => SecurityElement.Escape(value) ?? "";
-        private static void ApplyControlFontOverride(XElement label, ControlReadabilityOverride controlOverride)
+        private static void ApplyControlFontOverride(XElement label, HardwareGraphicControl labelArea, bool stacked,
+            SKTypeface typeface, ControlReadabilityOverride controlOverride)
         {
             if (controlOverride.FontSize is null && controlOverride.MinFontSize is null) return;
+            float? appliedSize = null;
             foreach (var element in label.DescendantsAndSelf().Where(x => x.Name.LocalName is "text" or "tspan"))
             {
                 if (controlOverride.FontSize is { } explicitSize)
                 {
                     element.SetAttributeValue("font-size", explicitSize.ToString(CultureInfo.InvariantCulture));
+                    appliedSize = explicitSize;
                     continue;
                 }
                 if (controlOverride.MinFontSize is { } floor &&
                     float.TryParse(element.Attribute("font-size")?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var current) &&
                     current < floor)
+                {
                     element.SetAttributeValue("font-size", floor.ToString(CultureInfo.InvariantCulture));
+                    appliedSize = floor;
+                }
+            }
+            if (appliedSize is not { } effectiveSize) return;
+            var spans = label.Elements().Where(x => x.Name.LocalName == "tspan").ToArray();
+            if (spans.Length <= 1) return;
+            using var font = new SKFont(typeface, effectiveSize);
+            var spacing = font.Metrics.Descent - font.Metrics.Ascent;
+            if (stacked)
+            {
+                ReflowStackedSpans(spans, labelArea.Y + 2 - font.Metrics.Ascent, spacing);
+                return;
+            }
+            var y = labelArea.Y + labelArea.Height / 2 - (font.Metrics.Ascent + font.Metrics.Descent) / 2;
+            label.SetAttributeValue("y", y.ToString(CultureInfo.InvariantCulture));
+            for (var i = 0; i < spans.Length; i++)
+                spans[i].SetAttributeValue("dy", (i == 0 ? -(spans.Length - 1) * spacing / 2 : spacing).ToString(CultureInfo.InvariantCulture));
+        }
+        private static void ReflowStackedSpans(XElement[] spans, double topBaseline, float spacing)
+        {
+            string? currentColumnX = null;
+            var row = 0;
+            foreach (var span in spans)
+            {
+                var colX = span.Attribute("x")?.Value;
+                if (!string.Equals(colX, currentColumnX, StringComparison.Ordinal))
+                {
+                    currentColumnX = colX;
+                    row = 0;
+                }
+                span.SetAttributeValue("y", (topBaseline + row * spacing).ToString(CultureInfo.InvariantCulture));
+                row++;
             }
         }
         private static string AppendPart(string kicker, string part) =>

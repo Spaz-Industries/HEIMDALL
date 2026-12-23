@@ -471,7 +471,8 @@ namespace Heimdall.App.Features.Pages
                     if (settings.Kind == KneeboardPageKind.Summary)
                     {
                         var prefix = $"KNEEBOARD/{updated.Configuration.Module.DcsId}/{settings.File}";
-                        images = DcsSnapshotSummaryKneeboardRenderer.Generate(updated, AppearanceManager.HasBackground(preview))
+                        images = DcsSnapshotSummaryKneeboardRenderer.Generate(
+                            updated, AppearanceManager.HasBackground(preview), AppearanceManager.VisualConfig)
                             .Where(x => x.Key == prefix + ".png" ||
                                 (x.Key.StartsWith(prefix + "-", StringComparison.Ordinal) &&
                                  x.Key.EndsWith(".png", StringComparison.Ordinal)))
