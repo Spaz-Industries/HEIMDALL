@@ -16,16 +16,7 @@ namespace Heimdall.Infrastructure
             if (!Directory.Exists(directory)) return [];
             var revisions = new List<UserMappingRevision>();
             foreach (var file in Directory.EnumerateFiles(directory, "*.json").Order(StringComparer.Ordinal))
-            {
-                RejectLink(file);
-                if (new FileInfo(file).Length > 20_000_000) throw new InvalidDataException("Mapping revision exceeds 20 MB.");
-                var revision = JsonSerializer.Deserialize<UserMappingRevision>(await File.ReadAllTextAsync(file))
-                    ?? throw new InvalidDataException("Empty user mapping revision.");
-                DrawioMappingImporter.Validate(revision);
-                if (Path.GetFileNameWithoutExtension(file) != revision.Id)
-                    throw new InvalidDataException("Mapping revision filename differs from its identity.");
-                revisions.Add(revision);
-            }
+                revisions.Add(await ReadRevisionAsync(file));
             return revisions;
         }
         /// <inheritdoc/>
@@ -60,17 +51,32 @@ namespace Heimdall.Infrastructure
             var path = Path.Combine(directory, revisionId + ".json");
             RejectLink(path);
             if (!File.Exists(path)) throw new FileNotFoundException("The saved mapping revision was not found.", path);
-            if (new FileInfo(path).Length > 20_000_000) throw new InvalidDataException("Mapping revision exceeds 20 MB.");
-            var revision = JsonSerializer.Deserialize<UserMappingRevision>(await File.ReadAllTextAsync(path))
-                ?? throw new InvalidDataException("Empty user mapping revision.");
-            DrawioMappingImporter.Validate(revision);
-            if (!string.Equals(Path.GetFileNameWithoutExtension(path), revision.Id, StringComparison.Ordinal) ||
-                !string.Equals(revision.Id, revisionId, StringComparison.Ordinal))
+            var revision = await ReadRevisionAsync(path);
+            if (!string.Equals(revision.Id, revisionId, StringComparison.Ordinal))
                 throw new InvalidDataException("Mapping revision filename differs from its identity.");
             File.Delete(path);
         }
         #endregion END Public
         #region BEGIN private helpers
+        private static async Task<UserMappingRevision> ReadRevisionAsync(string path)
+        {
+            RejectLink(path);
+            if (new FileInfo(path).Length > 20_000_000) throw new InvalidDataException("Mapping revision exceeds 20 MB.");
+            UserMappingRevision revision;
+            try
+            {
+                revision = JsonSerializer.Deserialize<UserMappingRevision>(await File.ReadAllTextAsync(path))
+                    ?? throw new InvalidDataException("Empty user mapping revision.");
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidDataException("Malformed user mapping revision JSON: " + ex.Message, ex);
+            }
+            DrawioMappingImporter.Validate(revision);
+            if (!string.Equals(Path.GetFileNameWithoutExtension(path), revision.Id, StringComparison.Ordinal))
+                throw new InvalidDataException("Mapping revision filename differs from its identity.");
+            return revision;
+        }
         private string DirectoryPath()
         {
             var path = Path.Combine(Path.GetFullPath(dataDirectory), "UserMappings");
