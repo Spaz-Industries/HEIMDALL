@@ -41,6 +41,8 @@ jobs:
       - name: Prepare self-hosted Windows tools
         if: runner.os == 'Windows' && runner.environment == 'self-hosted'
         shell: powershell -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File {0}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: ./scripts/Initialize-WindowsRunner.ps1
       - uses: actions/setup-dotnet@v6
         with:
