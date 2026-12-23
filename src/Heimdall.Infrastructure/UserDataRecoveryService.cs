@@ -129,7 +129,7 @@ namespace Heimdall.Infrastructure
             var path = DataDirectory + ".restore.json";
             if (!File.Exists(path)) return;
             RejectLinks(path);
-            var journal = DeserializeJson<UserDataRestoreJournal>(File.ReadAllText(path), "Invalid restore recovery journal.");
+            var journal = InfrastructureJson.Deserialize<UserDataRestoreJournal>(File.ReadAllText(path), "Invalid restore recovery journal.");
             ValidateJournal(journal);
             if (Directory.Exists(journal.Previous))
             {
@@ -204,7 +204,7 @@ namespace Heimdall.Infrastructure
                 throw new InvalidDataException("Backup manifest is missing or oversized.");
             using var manifestStream = manifestEntry.Open();
             using var manifestReader = new StreamReader(manifestStream);
-            var manifest = DeserializeJson<UserDataBackupManifest>(manifestReader.ReadToEnd(), "Invalid backup manifest.");
+            var manifest = InfrastructureJson.Deserialize<UserDataBackupManifest>(manifestReader.ReadToEnd(), "Invalid backup manifest.");
             if (manifest.FormatVersion != 1 || manifest.Files is null || string.IsNullOrWhiteSpace(manifest.ApplicationVersion) ||
                 manifest.DatabaseSchemaVersion < 1 || manifest.DatabaseSchemaVersion > SqliteMigrationRunner.CurrentVersion)
                 throw new InvalidDataException("Unsupported backup format or database schema.");
@@ -309,11 +309,6 @@ namespace Heimdall.Infrastructure
                 stream.Flush(true);
             }
             File.Move(temporary, path, true);
-        }
-        private static T DeserializeJson<T>(string json, string errorMessage) where T : class
-        {
-            try { return JsonSerializer.Deserialize<T>(json) ?? throw new InvalidDataException(errorMessage); }
-            catch (JsonException ex) { throw new InvalidDataException(errorMessage + " " + ex.Message, ex); }
         }
         private static void DeleteDirectory(string path)
         {

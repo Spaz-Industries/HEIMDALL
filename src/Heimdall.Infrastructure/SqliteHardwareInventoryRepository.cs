@@ -63,6 +63,7 @@ namespace Heimdall.Infrastructure
         #endregion END Public
         #region BEGIN private helpers
         private static async Task<IReadOnlyList<T>> Read<T>(SqliteConnection db, SqliteTransaction transaction, string table, CancellationToken ct)
+            where T : class
         {
             await using var command = db.CreateCommand();
             command.Transaction = transaction;
@@ -70,7 +71,7 @@ namespace Heimdall.Infrastructure
             var rows = new List<T>();
             await using var reader = await command.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
-                rows.Add(JsonSerializer.Deserialize<T>(reader.GetString(0)) ?? throw new InvalidDataException("Incomplete hardware inventory row."));
+                rows.Add(InfrastructureJson.Deserialize<T>(reader.GetString(0), "Incomplete hardware inventory row."));
             return rows;
         }
         private static async Task Insert<T>(SqliteConnection db, SqliteTransaction transaction, string sql,

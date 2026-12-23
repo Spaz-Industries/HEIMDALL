@@ -107,11 +107,8 @@ namespace Heimdall.Infrastructure
                 throw new InvalidDataException("Saved game profile filename and identity differ.");
             return new(workspace, Hash(bytes));
         }
-        private static T Deserialize<T>(byte[] bytes) where T : class
-        {
-            try { return JsonSerializer.Deserialize<T>(bytes, Options) ?? throw new InvalidDataException("Empty game document."); }
-            catch (JsonException error) { throw new InvalidDataException("Invalid saved game JSON: " + error.Message, error); }
-        }
+        private static T Deserialize<T>(byte[] bytes) where T : class =>
+            InfrastructureJson.Deserialize<T>(bytes, "Empty game document.", "Invalid saved game JSON:", Options);
         private static byte[] Read(string path)
         {
             RejectLink(path);

@@ -62,16 +62,8 @@ namespace Heimdall.Infrastructure
         {
             RejectLink(path);
             if (new FileInfo(path).Length > 20_000_000) throw new InvalidDataException("Mapping revision exceeds 20 MB.");
-            UserMappingRevision revision;
-            try
-            {
-                revision = JsonSerializer.Deserialize<UserMappingRevision>(await File.ReadAllTextAsync(path))
-                    ?? throw new InvalidDataException("Empty user mapping revision.");
-            }
-            catch (JsonException ex)
-            {
-                throw new InvalidDataException("Malformed user mapping revision JSON: " + ex.Message, ex);
-            }
+            var revision = InfrastructureJson.Deserialize<UserMappingRevision>(
+                await File.ReadAllTextAsync(path), "Malformed user mapping revision JSON.");
             DrawioMappingImporter.Validate(revision);
             if (!string.Equals(Path.GetFileNameWithoutExtension(path), revision.Id, StringComparison.Ordinal))
                 throw new InvalidDataException("Mapping revision filename differs from its identity.");

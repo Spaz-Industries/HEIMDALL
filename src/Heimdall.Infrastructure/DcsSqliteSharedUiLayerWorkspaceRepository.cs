@@ -29,7 +29,7 @@ namespace Heimdall.Infrastructure
             var json = reader.GetString(2);
             var hash = reader.GetString(3);
             if (Hash(commit, json) != hash) throw new InvalidDataException("Shared default UI Layer revision failed its content check.");
-            return new(reader.GetInt32(0), commit, JsonSerializer.Deserialize<Dictionary<string, string>>(json)!, hash);
+            return new(reader.GetInt32(0), commit, InfrastructureJson.Deserialize<Dictionary<string, string>>(json, "Shared default UI Layer sources could not be read."), hash);
         }
         /// <summary>Appends defaults atomically and rejects stale baselines without altering history or modules.</summary>
         /// <param name="workspace">Sources and expected latest revision.</param>
