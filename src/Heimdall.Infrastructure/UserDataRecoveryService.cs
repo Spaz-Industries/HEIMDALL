@@ -129,8 +129,7 @@ namespace Heimdall.Infrastructure
             var path = DataDirectory + ".restore.json";
             if (!File.Exists(path)) return;
             RejectLinks(path);
-            var journal = JsonSerializer.Deserialize<UserDataRestoreJournal>(File.ReadAllText(path))
-                ?? throw new InvalidDataException("Invalid restore recovery journal.");
+            var journal = InfrastructureJson.Deserialize<UserDataRestoreJournal>(File.ReadAllText(path), "Invalid restore recovery journal.");
             ValidateJournal(journal);
             if (Directory.Exists(journal.Previous))
             {
@@ -204,8 +203,8 @@ namespace Heimdall.Infrastructure
             if (!entries.TryGetValue(ManifestName, out var manifestEntry) || manifestEntry.Length > 2 * 1024 * 1024)
                 throw new InvalidDataException("Backup manifest is missing or oversized.");
             using var manifestStream = manifestEntry.Open();
-            var manifest = JsonSerializer.Deserialize<UserDataBackupManifest>(manifestStream)
-                ?? throw new InvalidDataException("Invalid backup manifest.");
+            using var manifestReader = new StreamReader(manifestStream);
+            var manifest = InfrastructureJson.Deserialize<UserDataBackupManifest>(manifestReader.ReadToEnd(), "Invalid backup manifest.");
             if (manifest.FormatVersion != 1 || manifest.Files is null || string.IsNullOrWhiteSpace(manifest.ApplicationVersion) ||
                 manifest.DatabaseSchemaVersion < 1 || manifest.DatabaseSchemaVersion > SqliteMigrationRunner.CurrentVersion)
                 throw new InvalidDataException("Unsupported backup format or database schema.");
@@ -238,7 +237,10 @@ namespace Heimdall.Infrastructure
             command.CommandText = "PRAGMA integrity_check";
             if (command.ExecuteScalar() as string != "ok") throw new InvalidDataException("Backup database integrity check failed.");
             command.CommandText = "SELECT max(version) FROM schema_migrations";
-            var version = Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
+            var scalar = command.ExecuteScalar();
+            if (scalar is null or DBNull)
+                throw new InvalidDataException("Backup database migration history is empty.");
+            var version = Convert.ToInt32(scalar, System.Globalization.CultureInfo.InvariantCulture);
             if (version < 1 || version > SqliteMigrationRunner.CurrentVersion) throw new InvalidDataException("Database schema is not supported by this application.");
             command.CommandText = "SELECT count(*) FROM schema_migrations";
             if (Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture) != version)

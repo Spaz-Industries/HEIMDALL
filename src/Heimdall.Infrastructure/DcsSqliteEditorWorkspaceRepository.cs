@@ -30,8 +30,7 @@ namespace Heimdall.Infrastructure
             var json = await command.ExecuteScalarAsync(ct) as string;
             if (json is null)
                 return null;
-            var payload = JsonSerializer.Deserialize<DcsEditorWorkspacePayload>(json, JsonOptions) ??
-                          throw new InvalidDataException("Stored editor workspace could not be read.");
+            var payload = InfrastructureJson.Deserialize<DcsEditorWorkspacePayload>(json, "Stored editor workspace could not be read.", JsonOptions);
             var configuration =
                 await new DcsSqliteConfigurationRepository(connectionString).GetAsync(moduleId, ct) ??
                 throw new InvalidDataException("The editor workspace has no stored module configuration.");
@@ -120,7 +119,7 @@ namespace Heimdall.Infrastructure
             command.CommandText = "SELECT snapshot_json FROM editor_workspaces WHERE module_id=$id";
             command.Parameters.AddWithValue("$id", id.ToString("D"));
             var currentJson = await command.ExecuteScalarAsync(ct) as string;
-            var current = currentJson is null ? null : JsonSerializer.Deserialize<DcsEditorWorkspacePayload>(currentJson, JsonOptions);
+            var current = currentJson is null ? null : InfrastructureJson.Deserialize<DcsEditorWorkspacePayload>(currentJson, "Stored editor workspace could not be read.", JsonOptions);
             var configuration = await new DcsSqliteConfigurationRepository(connectionString).GetAsync(id, ct);
             if (current is null || JsonSerializer.Serialize(current, JsonOptions) != JsonSerializer.Serialize(Payload(expected), JsonOptions) ||
                 JsonSerializer.Serialize(configuration, JsonOptions) != JsonSerializer.Serialize(expected.Configuration, JsonOptions))
@@ -150,8 +149,7 @@ namespace Heimdall.Infrastructure
             var json = reader.GetString(0);
             if (Hash(json) != reader.GetString(1))
                 throw new InvalidDataException("Prior module state failed its content check.");
-            var prior = JsonSerializer.Deserialize<DcsModuleUpdateHistoryPayload>(json, JsonOptions) ??
-                throw new InvalidDataException("The prior module state could not be read.");
+            var prior = InfrastructureJson.Deserialize<DcsModuleUpdateHistoryPayload>(json, "The prior module state could not be read.", JsonOptions);
             var editor = prior.Editor;
             return new(ReadConfiguration(prior.Configuration), editor.Pages, editor.Images, editor.Diagrams,
                 editor.ModuleCommands, editor.UiCommands, editor.Assignments, editor.Labels, editor.Sources)
@@ -195,7 +193,7 @@ namespace Heimdall.Infrastructure
                 existing.Parameters.AddWithValue("$id", snapshot.Configuration.Module.Id.ToString("D"));
                 if (await existing.ExecuteScalarAsync(ct) is string currentJson)
                 {
-                    var previous = JsonSerializer.Deserialize<DcsEditorWorkspacePayload>(currentJson, JsonOptions)?.SharedDefault;
+                    var previous = InfrastructureJson.Deserialize<DcsEditorWorkspacePayload>(currentJson, "Stored editor workspace could not be read.", JsonOptions).SharedDefault;
                     if (previous is not null && (reference is null || previous.Revision != reference.Revision ||
                         previous.ContentSha256 != reference.ContentSha256 || previous.SourceCommit != reference.SourceCommit))
                         throw new InvalidOperationException("The module's shared default reference changed. Reopen it before saving; baseline changes require reviewed adoption.");

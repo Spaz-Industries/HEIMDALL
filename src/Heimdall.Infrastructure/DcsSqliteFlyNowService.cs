@@ -132,8 +132,7 @@ namespace Heimdall.Infrastructure
             using var cmd = db.CreateCommand();
             cmd.CommandText = "SELECT journal_json FROM fly_now_deployment WHERE id=1";
             var json = cmd.ExecuteScalar() as string;
-            return json is null ? null : JsonSerializer.Deserialize<DcsFlyNowJournal>(json)
-                ?? throw new InvalidDataException("The Fly Now! deployment record is invalid.");
+            return json is null ? null : InfrastructureJson.Deserialize<DcsFlyNowJournal>(json, "The Fly Now! deployment record is invalid.");
         }
 
         private void Save(DcsFlyNowJournal? journal)

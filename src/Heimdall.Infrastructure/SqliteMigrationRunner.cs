@@ -42,7 +42,9 @@ namespace Heimdall.Infrastructure
                 if (Convert.ToInt32(await existing.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture) > 0)
                 {
                     existing.CommandText = "SELECT max(version) FROM schema_migrations";
-                    if (Convert.ToInt32(await existing.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture) > CurrentVersion)
+                    var scalar = await existing.ExecuteScalarAsync(ct);
+                    if (scalar is not null and not DBNull &&
+                        Convert.ToInt32(scalar, System.Globalization.CultureInfo.InvariantCulture) > CurrentVersion)
                         throw new InvalidDataException("The database was created by a newer HEIMDALL version. Use that version or restore a compatible backup.");
                 }
             }
