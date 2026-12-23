@@ -117,7 +117,8 @@ namespace Heimdall.App.Features.Kneeboards
                 }
                 else if (page.Kind == KneeboardPageKind.Summary)
                 {
-                    var rendered = DcsSnapshotSummaryKneeboardRenderer.Generate(workspace, AppearanceManager.HasBackground(this));
+                    var rendered = DcsSnapshotSummaryKneeboardRenderer.Generate(
+                        workspace, AppearanceManager.HasBackground(this), AppearanceManager.VisualConfig);
                     var pages = rendered.Where(x => x.Key == path ||
                         (x.Key.StartsWith(path[..^4] + "-", StringComparison.Ordinal) &&
                          x.Key.EndsWith(".png", StringComparison.Ordinal)))
