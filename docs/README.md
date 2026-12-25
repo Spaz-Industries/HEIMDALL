@@ -16,6 +16,7 @@ The current documented release baseline is **v1.7.0.0**. Read the [release notes
 | Author multi-sim workspaces (Elite Dangerous, Squadrons, War Thunder, MSFS 2020) | [Game workspaces](design/game-workspaces.md), [Squadrons guide](design/squadrons-adapter.md), [War Thunder foundation](war-thunder-adapter.md) |
 | Work with unbundled hardware and drawings | [Generic hardware](generic-hardware.md), [custom drawings, replacement and deletion](custom-mappings.md); drawings retain the underlying hardware edition limits |
 | Customize appearance | [Skins](design/themes.md), [per-window backgrounds and artwork opacity](design/appearance-editor.md); Owner access required |
+| Configure kneeboard typography, split modes & overrides | [Visual configuration reference (`HeimdallVisualConfig`)](reference/visual-config.md) |
 | Deploy and remove files | [Fly Now and Clear](fly-now.md) |
 | Back up, restore and isolate test data | [Database and recovery](operations/database.md), [test profiles and reset](operations/test-profiles.md) |
 | Diagnose problems | [Logs](logging.md), [support-report privacy and acceptance](distribution-readiness.md); F1 opens offline workflow help |
@@ -31,7 +32,7 @@ The Free release supports its explicit reviewed Thrustmaster catalog and a fixed
 
 ## Historical evidence and design prototypes
 
-[Application completion](migration/application-completion.md) records the delivered migration scope. #83, #9 and #111 are closed; current acceptance work is indexed by [#245](https://github.com/ScottyMac52/DCS-IPIA/issues/245). Real-device/DCS observations, older-release recovery/upgrade evidence and distribution decisions remain pending where no results are recorded.
+[Application completion](migration/application-completion.md) records the delivered migration scope. #83, #9 and #111 are closed; current acceptance work is tracked in [#360](https://github.com/Spaz-Industries/HEIMDALL/issues/360). Real-device/DCS observations, older-release recovery/upgrade evidence and distribution decisions remain pending where no results are recorded.
 
 The Phase 1 status, repository inventory, domain-schema-v1, configuration-snapshot-v1 and generated Common capability inventory retain their original baseline/version and evidence. Their historical pending work is not the current backlog. Do not rewrite pinned source hashes, captured consumer documents or fixture release versions to resemble the application release.
 

@@ -58,6 +58,10 @@ connect to controllers, DCS, or the application database, and is not a feature
 specification. See [enhancement #264](https://github.com/ScottyMac52/DCS-IPIA/issues/264)
 and the [concept images and design notes](docs/design/workspace-layout-concepts/README.md).
 
+## Visual configuration
+
+Kneeboard typography, callout colors, zoomed VR split modes, dark-cockpit contrast, reference-sheet geometry, and UI appearance defaults are driven by a declarative configuration schema (`heimdall-visual-config.v1.json`) that can be partially overridden in your user-data `visual-config.json`. See the [visual configuration reference](docs/reference/visual-config.md) for every option, built-in default, validation bound, and cascading override example.
+
 ## Test and coverage reports
 
 See [the local test guide](tests/README.md) for prerequisites, each PowerShell
@@ -75,7 +79,7 @@ The run summary lists the highest 20 method CRAP scores and the number at or abo
 30. CRAP combines Coverlet's IL-derived method complexity with method line
 coverage: `complexity² × (1 − coverage fraction)³ + complexity`. These scores
 include compiler-generated methods. The separate consumer quality gate enforces
-CRAP ≤ 50 for methods in the nine measured production assemblies. The independent **80% line / 80% branch gates for every included
+CRAP ≤ 50 for methods in the ten measured production assemblies. The independent **80% line / 80% branch gates for every included
 assembly** remain enforced by the shared workflow. Linux and Windows test counts
 are displayed as separate runs, rather than counting the same tests twice.
 
@@ -115,7 +119,7 @@ Training is free from v1.2.0.0. Both lessons demonstrate Premium capabilities wi
 
 The app validates and generates native aircraft/UI Layer Lua, device and summary PNGs, and a deterministic consumer-layout OvGME ZIP from frozen saved inputs. Portable snapshots preserve editor state and pinned assets across empty-database restore. Every package is independently verified before writing its ZIP and separate checksum.
 
-The [pinned Step 4 capability inventory](docs/migration/dcs-common-capabilities.md) is historical evidence against its named implementation baseline, not a current backlog. Migration issues #83 and #9 are closed. The [application completion record](docs/migration/application-completion.md) describes the delivered scope; legacy repository scaffolding/cutover is separate operational work. Current real-controller/DCS, upgrade/recovery, usability and distribution acceptance is tracked in [#245](https://github.com/ScottyMac52/DCS-IPIA/issues/245) and [distribution readiness](docs/distribution-readiness.md). Passing automated builds does not establish every controller’s in-game behavior.
+The [pinned Step 4 capability inventory](docs/migration/dcs-common-capabilities.md) is historical evidence against its named implementation baseline, not a current backlog. Migration issues #83 and #9 are closed. The [application completion record](docs/migration/application-completion.md) describes the delivered scope; legacy repository scaffolding/cutover is separate operational work. Current real-controller/DCS, upgrade/recovery, usability and distribution acceptance is tracked in [#360](https://github.com/Spaz-Industries/HEIMDALL/issues/360) and [distribution readiness](docs/distribution-readiness.md). Passing automated builds does not establish every controller’s in-game behavior.
 
 [Hardware SVG authoring](docs/drawio-hardware-workflow.md) uses HEIMDALL-owned draw.io tooling to verify all bundled hardware graphics or export edits into a new staging folder. No Common checkout is required; the installed application does not require Node.
 

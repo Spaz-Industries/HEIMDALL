@@ -6,7 +6,7 @@ The executable initializes isolated data, checks shipped hardware and native PNG
 
 ## Version and notes contract
 
-`release/version.json` and the first line of `release/RELEASE-NOTES.md` must name the same application version. The current release target is 1.5.0.0. Normal source builds read their version from `release/version.json`; tested release packaging supplies that same version explicitly. A candidate is not proof of a published v1.5.0.0 artifact; always identify its full source commit and checksums.
+`release/version.json` and the first line of `release/RELEASE-NOTES.md` must name the same application version. The current release target is 1.7.0.0. Normal source builds read their version from `release/version.json`; tested release packaging supplies that same version explicitly. A candidate is not proof of a published v1.7.0.0 artifact; always identify its full source commit and checksums.
 
 Before publishing a new version:
 
@@ -20,7 +20,7 @@ A main-branch request naming an already-published version succeeds without packa
 
 ## Published release descriptions
 
-Earlier release pages reused notes headed v0.0.0.5, including now-closed migration issues. The [archived v1.1.1.0 notes](../release/RELEASE-NOTES-1.1.1.0.md) describe that historical version; the [archived v1.2.0.0 notes](../release/RELEASE-NOTES-1.2.0.0.md) describe that version and the current source notes describe v1.3.0.0. Neither retroactively describes older tags. The workflow checks prevent version-mismatched notes in future publication, but they cannot prove the factual completeness of a changelog.
+Earlier release pages reused notes headed v0.0.0.5, including now-closed migration issues. The [archived v1.1.1.0 notes](../release/RELEASE-NOTES-1.1.1.0.md) describe that historical version; the [archived v1.2.0.0 notes](../release/RELEASE-NOTES-1.2.0.0.md) describe that version and the current source notes describe v1.7.0.0. Neither retroactively describes older tags. The workflow checks prevent version-mismatched notes in future publication, but they cannot prove the factual completeness of a changelog.
 
 Repository commits do not edit existing GitHub Release descriptions. To correct the current page separately, a maintainer with GitHub CLI access can run:
 
