@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.IO;
 using Heimdall.Rendering;
 using System.Windows;
@@ -295,7 +294,7 @@ namespace Heimdall.App
             try
             {
                 var sources = await DcsModuleWorkspaceLoader.LoadHardwareAsync(BundledSharedCatalog.Root);
-                _outputHardware = JsonSerializer.Deserialize<WorkspaceHardware[]>(sources["config/ipia-hardware.json"]) ?? [];
+                _outputHardware = DcsDeviceAuthoringWorkflow.ReadBundledHardware(sources);
                 OutputHardwareChoice.ItemsSource = EditionAccess.Hardware(_outputHardware).ToArray();
                 EditorStatus.Text = "Select a joystick profile and output hardware, then stage the mapping.";
             }
@@ -308,7 +307,7 @@ namespace Heimdall.App
         private async Task<DcsSharedUiLayerOutputSnapshot> FreezeOutputAsync()
         {
             var sources = await DcsModuleWorkspaceLoader.LoadHardwareAsync(BundledSharedCatalog.Root);
-            var hardware = JsonSerializer.Deserialize<WorkspaceHardware[]>(sources["config/ipia-hardware.json"]) ?? [];
+            var hardware = DcsDeviceAuthoringWorkflow.ReadBundledHardware(sources);
             return DcsSharedUiLayerOutputSerializer.Freeze(_workspace, BundledSharedCatalog.SourceCommit(),
                 DcsSharedUiLayerHardwareMapping.Resolve(_workspace, EditionAccess.Hardware(hardware)));
         }
@@ -317,7 +316,7 @@ namespace Heimdall.App
             if (!EditionAccess.Policy.HasPremium)
             {
                 var sources = await DcsModuleWorkspaceLoader.LoadHardwareAsync(BundledSharedCatalog.Root);
-                var catalog = JsonSerializer.Deserialize<WorkspaceHardware[]>(sources["config/ipia-hardware.json"]) ?? [];
+                var catalog = DcsDeviceAuthoringWorkflow.ReadBundledHardware(sources);
                 EditionAccess.RequireSharedDiagrams(snapshot, catalog);
             }
             var dialog = new ThemeBrowseDialog { Save = true, Filter = "Shared defaults ZIP|*.zip", FileName = "HEIMDALL-Shared-Defaults.zip" };
