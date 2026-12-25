@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Heimdall.App.Games;
 using Heimdall.Application.Games;
 using System.IO;
@@ -308,7 +307,7 @@ namespace Heimdall.App
             try
             {
                 var sources = await DcsModuleWorkspaceLoader.LoadHardwareAsync(BundledSharedCatalog.Root);
-                var bundledHardware = JsonSerializer.Deserialize<WorkspaceHardware[]>(sources["config/ipia-hardware.json"]) ?? [];
+                var bundledHardware = DcsDeviceAuthoringWorkflow.ReadBundledHardware(sources);
                 var bundledInputs = bundledHardware.GroupBy(x => Path.GetFileNameWithoutExtension(x.Diagram.Path) + ".drawio", StringComparer.OrdinalIgnoreCase)
                     .ToDictionary(x => x.Key, x => (IReadOnlyDictionary<string, string>)x.First().Diagram.Controls
                         .ToDictionary(control => control.Control, control => control.InputKey, StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
