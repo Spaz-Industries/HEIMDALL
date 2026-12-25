@@ -1,6 +1,6 @@
 # Game selection and game workspaces
 
-The opening screen offers **DCS World**, **Elite Dangerous** and **Star Wars: Squadrons** cards, plus
+The opening screen offers **DCS World**, **Elite Dangerous**, **Star Wars: Squadrons**, **War Thunder**, and **Microsoft Flight Simulator 2020** cards, plus
 **Continue** for the last explicitly selected game/profile. The same theme and
 per-surface background settings apply throughout. No game or controller is
 selected by guessing an installed folder or a device name.
