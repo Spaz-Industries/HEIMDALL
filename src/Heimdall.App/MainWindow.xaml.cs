@@ -480,7 +480,7 @@ namespace Heimdall.App
         private async void SyncUiLayerClicked(object sender, RoutedEventArgs e)
         {
             if (_moduleOperationBusy || !SyncUiLayerButton.IsEnabled || _flyNow is null) return;
-            if (IsDcsRunning() && MessageBox.Show(this,
+            if (IsDcsRunning() && ThemeMessageBox.Show(this,
                 "DCS World appears to be running. DCS only reads Config/Input/UiLayer/ at startup, so changes will not take effect until DCS restarts.\n\nSync UI Layer anyway?",
                 "DCS World is running", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
                 return;
@@ -503,7 +503,7 @@ namespace Heimdall.App
                 {
                     var report = DcsUiLayerSyncWorkflow.FormatCollisionReport(composition);
                     ImportStatus.Text = "Sync UI Layer blocked: connected-hardware modifier or binding conflict detected.";
-                    MessageBox.Show(this, report, "UI Layer Conflict", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    ThemeMessageBox.Show(this, report, "UI Layer Conflict", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
                 if (!composition.IsDeployable)
