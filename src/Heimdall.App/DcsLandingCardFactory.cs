@@ -70,11 +70,13 @@ namespace Heimdall.App
             DcsLandingModuleCard card,
             bool canDeploy,
             bool canClear,
+            bool canDelete,
             bool isSelected,
             Action<Guid> onSelect,
             Action<Guid> onOpen,
             Action<Guid> onDeploy,
-            Action<Guid> onClear)
+            Action<Guid> onClear,
+            Action<Guid> onDelete)
         {
             var root = new Border
             {
@@ -83,7 +85,8 @@ namespace Heimdall.App
                 Padding = new Thickness(16),
                 CornerRadius = new CornerRadius(10),
                 BorderThickness = new Thickness(isSelected ? 1.5 : 1),
-                Cursor = Cursors.Hand
+                Cursor = Cursors.Hand,
+                ContextMenu = BuildModuleContextMenu(card, canDeploy, canClear, canDelete, onOpen, onDeploy, onClear, onDelete)
             };
             root.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
             root.SetResourceReference(
@@ -117,6 +120,47 @@ namespace Heimdall.App
         #endregion END Public
 
         #region BEGIN private helpers
+        private static ContextMenu BuildModuleContextMenu(
+            DcsLandingModuleCard card,
+            bool canDeploy,
+            bool canClear,
+            bool canDelete,
+            Action<Guid> onOpen,
+            Action<Guid> onDeploy,
+            Action<Guid> onClear,
+            Action<Guid> onDelete)
+        {
+            var menu = new ContextMenu();
+
+            var openItem = new MenuItem { Header = "Open workspace…" };
+            openItem.Click += (_, _) => onOpen(card.ModuleId);
+            menu.Items.Add(openItem);
+
+            var deployItem = new MenuItem
+            {
+                Header = card.IsDeployed ? "Clear Module" : "Deploy Module",
+                IsEnabled = card.IsDeployed ? canClear : canDeploy
+            };
+            deployItem.Click += (_, _) =>
+            {
+                if (card.IsDeployed) onClear(card.ModuleId);
+                else onDeploy(card.ModuleId);
+            };
+            menu.Items.Add(deployItem);
+
+            menu.Items.Add(new Separator());
+
+            var deleteItem = new MenuItem
+            {
+                Header = "Delete module…",
+                IsEnabled = canDelete
+            };
+            deleteItem.Click += (_, _) => onDelete(card.ModuleId);
+            menu.Items.Add(deleteItem);
+
+            return menu;
+        }
+
         private static DockPanel BuildModuleHeader(DcsLandingModuleCard card)
         {
             var header = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };

@@ -305,6 +305,7 @@ namespace Heimdall.App
                 finally { _moduleOperationBusy = false; }
                 if (_settings is SqliteAppSettingsService sqlite) sqlite.ReloadDestination();
                 UpdateFlyNowControls();
+                await RefreshDashboardCardsAsync();
                 if (_recovery is not null && ThemeMessageBox.Show(this,
                     "Setup is saved. Create a verified full-profile backup now? You can then create, import or open a module.",
                     "Setup complete", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) == MessageBoxResult.Yes)
@@ -362,6 +363,7 @@ namespace Heimdall.App
             if (_hardwareInventory is null || OwnedWindows.Count > 0 || _moduleOperationBusy) return;
             using var dialog = new HardwareInventoryWindow(_hardwareInventory, discover) { Owner = this };
             dialog.ShowDialog();
+            _ = RefreshDashboardCardsAsync();
         }
         private void AboutClicked(object sender, RoutedEventArgs e) => new WorkflowHelpWindow { Owner = this }.ShowDialog();
         private async void SupportReportClicked(object sender, RoutedEventArgs e)
@@ -437,15 +439,18 @@ namespace Heimdall.App
                 var canDeploy = _profile?.IsTest != true && !_moduleOperationBusy && CanDeploySelectedModule(card.ModuleId, destination);
                 var canClear = _profile?.IsTest != true && !_moduleOperationBusy && !_flyNowLoading && !_flyNowReadFailed &&
                     _flyNow is not null && (_flyNowState.Modules.Any(m => m.ModuleId == card.ModuleId) || _activeDeployment?.ModuleId == card.ModuleId);
+                var canDelete = !_moduleOperationBusy && !_flyNowReadFailed && !IsModuleDeployed(card.ModuleId);
                 ModuleCardsHost.Children.Add(DcsLandingCardFactory.CreateModuleCard(
                     card,
                     canDeploy,
                     canClear,
+                    canDelete,
                     selectedId == card.ModuleId,
                     SelectModuleById,
                     OpenModuleById,
                     DeployModuleById,
-                    ClearModuleById));
+                    ClearModuleById,
+                    DeleteModuleById));
             }
             EmptyModulesHint.Visibility = _dashboardState.Modules.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -479,6 +484,13 @@ namespace Heimdall.App
                 ClearModuleClicked(this, new RoutedEventArgs());
             else if (_activeDeployment?.ModuleId == moduleId)
                 ClearFlyNowClicked(this, new RoutedEventArgs());
+        }
+
+        private void DeleteModuleById(Guid moduleId)
+        {
+            SelectModuleById(moduleId);
+            UpdateFlyNowControls();
+            DeleteModule_Click(this, new RoutedEventArgs());
         }
 
         private async void RescanHardwareClicked(object sender, RoutedEventArgs e)
@@ -712,6 +724,7 @@ namespace Heimdall.App
                     saved = await _sharedDefaults.SaveAsync(seed);
                 }
                 new DcsSharedUiLayerWorkspaceWindow(saved, _sharedDefaults, _workspaces) { Owner = this }.ShowDialog();
+                await RefreshDashboardCardsAsync();
             }
             catch (Exception ex)
             {
