@@ -24,6 +24,12 @@ namespace Heimdall.App
         public static RoutedUICommand Destination { get; } = Create("Destination");
         /// <summary>Deploys a saved module.</summary>
         public static RoutedUICommand FlyNow { get; } = Create("FlyNow");
+        /// <summary>Deploys only the selected module's isolated aircraft and kneeboard files.</summary>
+        public static RoutedUICommand DeployModule { get; } = Create("DeployModule");
+        /// <summary>Clears only the selected deployed aircraft module.</summary>
+        public static RoutedUICommand ClearModule { get; } = Create("ClearModule");
+        /// <summary>Composes and deploys a connected-hardware UI Layer for deployed modules.</summary>
+        public static RoutedUICommand SyncUiLayer { get; } = Create("SyncUiLayer");
         /// <summary>Clears recorded deployment files.</summary>
         public static RoutedUICommand ClearDeployment { get; } = Create("ClearDeployment");
         /// <summary>Creates a verified user-data backup.</summary>

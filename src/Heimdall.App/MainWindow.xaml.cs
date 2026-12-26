@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Heimdall.App.Games;
 using Heimdall.Application.Games;
 using System.IO;
@@ -30,6 +31,7 @@ namespace Heimdall.App
         private readonly IDcsFlyNowService? _flyNow;
         private readonly Func<string?>? _savedGamesFolderPicker;
         private DcsFlyNowDeployment? _activeDeployment;
+        private DcsFlyNowState _flyNowState = DcsFlyNowState.Empty;
         private bool _flyNowReadFailed;
         private bool _flyNowLoading = true;
         private readonly IUserDataRecoveryService? _recovery;
@@ -216,7 +218,9 @@ namespace Heimdall.App
                 [MainWindowCommands.ImportModule] = ImportModule_Click, [MainWindowCommands.RestoreModule] = RestoreModuleSnapshotClicked,
                 [MainWindowCommands.DeleteModule] = DeleteModule_Click, [MainWindowCommands.SharedDefaults] = SharedDefaults_Click,
                 [MainWindowCommands.Settings] = Settings_Click, [MainWindowCommands.Destination] = BrowseSavedGamesClicked,
-                [MainWindowCommands.FlyNow] = FlyNowClicked, [MainWindowCommands.ClearDeployment] = ClearFlyNowClicked,
+                [MainWindowCommands.FlyNow] = FlyNowClicked, [MainWindowCommands.DeployModule] = DeployModuleClicked,
+                [MainWindowCommands.ClearModule] = ClearModuleClicked, [MainWindowCommands.SyncUiLayer] = SyncUiLayerClicked,
+                [MainWindowCommands.ClearDeployment] = ClearFlyNowClicked,
                 [MainWindowCommands.Backup] = OpenRecoveryClicked, [MainWindowCommands.RestoreData] = OpenRecoveryClicked,
                 [MainWindowCommands.Recovery] = OpenRecoveryClicked, [MainWindowCommands.DataLocation] = ShowDataLocationClicked,
                 [MainWindowCommands.Profiles] = OpenProfilesClicked,
@@ -238,18 +242,25 @@ namespace Heimdall.App
             if (command == MainWindowCommands.UserMappings) return _userMappings is not null && _hardwareInventory is not null && OwnedWindows.Count == 0;
             if (command == MainWindowCommands.DiscoverHardware || command == MainWindowCommands.ManageHardware)
                 return _hardwareInventory is not null && OwnedWindows.Count == 0;
-            if ((command == MainWindowCommands.FlyNow || command == MainWindowCommands.ClearDeployment) && _profile?.IsTest == true) return false;
+            if ((command == MainWindowCommands.FlyNow || command == MainWindowCommands.DeployModule ||
+                 command == MainWindowCommands.ClearModule || command == MainWindowCommands.SyncUiLayer ||
+                 command == MainWindowCommands.ClearDeployment) && _profile?.IsTest == true) return false;
             if (command == MainWindowCommands.Setup) return _setup is not null && _profileService is not null && !_flyNowLoading && OwnedWindows.Count == 0;
             if (command == MainWindowCommands.Profiles) return _profileService is not null && !_flyNowLoading && OwnedWindows.Count == 0;
             if (command == MainWindowCommands.NewModule || command == MainWindowCommands.SharedDefaults) return _sharedDefaults is not null;
             if (command == MainWindowCommands.RestoreModule) return _workspaces is IDcsEditorWorkspaceCreationRepository;
             var selected = (SavedModules.SelectedItem as DcsSavedModuleChoice)?.Id;
             if (command == MainWindowCommands.OpenModule) return selected is not null;
-            if (command == MainWindowCommands.DeleteModule) return selected is not null && !_flyNowReadFailed && _activeDeployment?.ModuleId != selected;
+            if (command == MainWindowCommands.DeleteModule) return selected is not null && !_flyNowReadFailed && !IsModuleDeployed(selected.Value);
+            var destination = _settings.Current.SavedGamesDcsFolder;
             if (command == MainWindowCommands.FlyNow) return !_flyNowLoading && !_flyNowReadFailed && _flyNow is not null && selected is not null &&
-                _settings.Current.SavedGamesDcsFolder.Length > 0 && (_activeDeployment is null || (!_activeDeployment.Clearing && _activeDeployment.ModuleId == selected &&
-                string.Equals(_activeDeployment.Destination, _settings.Current.SavedGamesDcsFolder, StringComparison.OrdinalIgnoreCase)));
-            if (command == MainWindowCommands.ClearDeployment) return !_flyNowLoading && _flyNow is not null && (_activeDeployment is not null || _flyNowReadFailed);
+                destination.Length > 0 && (_activeDeployment is null || (!_activeDeployment.Clearing && _activeDeployment.ModuleId == selected &&
+                string.Equals(_activeDeployment.Destination, destination, StringComparison.OrdinalIgnoreCase)));
+            if (command == MainWindowCommands.DeployModule) return CanDeploySelectedModule(selected, destination);
+            if (command == MainWindowCommands.ClearModule) return !_flyNowLoading && !_flyNowReadFailed && _flyNow is not null && selected is not null &&
+                _flyNowState.Modules.Any(m => m.ModuleId == selected.Value);
+            if (command == MainWindowCommands.SyncUiLayer) return CanSyncUiLayer(selected, destination);
+            if (command == MainWindowCommands.ClearDeployment) return !_flyNowLoading && _flyNow is not null && (_activeDeployment is not null || !_flyNowState.IsEmpty || _flyNowReadFailed);
             if (command == MainWindowCommands.Backup || command == MainWindowCommands.RestoreData || command == MainWindowCommands.Recovery || command == MainWindowCommands.DataLocation)
                 return _recovery is not null && !_flyNowLoading && OwnedWindows.Count == 0;
             return true;
@@ -370,10 +381,9 @@ namespace Heimdall.App
             try
             {
                 _activeDeployment = _flyNow is null ? null : await _flyNow.GetActiveAsync();
+                _flyNowState = _flyNow is null ? DcsFlyNowState.Empty : await _flyNow.GetStateAsync();
                 _flyNowReadFailed = false;
-                FlyNowStatus.Text = _activeDeployment is null ? "No module is active in Fly Now!."
-                    : $"Active: {_activeDeployment.DisplayName} → {_activeDeployment.Destination}. " +
-                      (_activeDeployment.Clearing ? "Cleanup is incomplete; retry Clear." : "Clear before deploying another module. The active UI Layer belongs to this module.");
+                FlyNowStatus.Text = DcsUiLayerSyncWorkflow.FormatStateStatus(_activeDeployment, _flyNowState);
             }
             catch (Exception ex)
             {
@@ -393,11 +403,125 @@ namespace Heimdall.App
             FlyNowButton.IsEnabled = _profile?.IsTest != true && !_moduleOperationBusy && !_flyNowLoading && !_flyNowReadFailed && _flyNow is not null && selected is not null &&
                 destination.Length > 0 && (_activeDeployment is null || (!_activeDeployment.Clearing && _activeDeployment.ModuleId == selected &&
                     string.Equals(_activeDeployment.Destination, destination, StringComparison.OrdinalIgnoreCase)));
-            ClearFlyNowButton.IsEnabled = _profile?.IsTest != true && !_moduleOperationBusy && !_flyNowLoading && _flyNow is not null && (_activeDeployment is not null || _flyNowReadFailed);
+            DeployModuleButton.IsEnabled = _profile?.IsTest != true && !_moduleOperationBusy && CanDeploySelectedModule(selected, destination);
+            ClearModuleButton.IsEnabled = _profile?.IsTest != true && !_moduleOperationBusy && !_flyNowLoading && !_flyNowReadFailed && _flyNow is not null &&
+                selected is not null && _flyNowState.Modules.Any(m => m.ModuleId == selected.Value);
+            SyncUiLayerButton.IsEnabled = _profile?.IsTest != true && !_moduleOperationBusy && CanSyncUiLayer(selected, destination);
+            ClearFlyNowButton.IsEnabled = _profile?.IsTest != true && !_moduleOperationBusy && !_flyNowLoading && _flyNow is not null &&
+                (_activeDeployment is not null || !_flyNowState.IsEmpty || _flyNowReadFailed);
             BrowseSavedGamesButton.IsEnabled = !_moduleOperationBusy;
-            if (_activeDeployment?.ModuleId == selected || _flyNowReadFailed) DeleteModuleButton.IsEnabled = false;
+            if ((selected is not null && IsModuleDeployed(selected.Value)) || _flyNowReadFailed) DeleteModuleButton.IsEnabled = false;
             CommandManager.InvalidateRequerySuggested();
         }
+
+        private bool IsModuleDeployed(Guid moduleId) =>
+            _activeDeployment?.ModuleId == moduleId || _flyNowState.Modules.Any(m => m.ModuleId == moduleId);
+
+        private bool CanDeploySelectedModule(Guid? selected, string destination) =>
+            !_flyNowLoading && !_flyNowReadFailed && _flyNow is not null && selected is not null &&
+            destination.Length > 0 &&
+            (_flyNowState.Destination is null || string.Equals(_flyNowState.Destination, destination, StringComparison.OrdinalIgnoreCase)) &&
+            !_flyNowState.Modules.Any(m => m.ModuleId == selected.Value && m.Clearing);
+
+        private bool CanSyncUiLayer(Guid? selected, string destination) =>
+            !_flyNowLoading && !_flyNowReadFailed && _flyNow is not null &&
+            destination.Length > 0 &&
+            (_flyNowState.Destination is null || string.Equals(_flyNowState.Destination, destination, StringComparison.OrdinalIgnoreCase)) &&
+            _flyNowState.ActiveUiLayer?.Clearing != true &&
+            (_flyNowState.Modules.Count > 0 || selected is not null);
+
+        private async void DeployModuleClicked(object sender, RoutedEventArgs e)
+        {
+            if (_moduleOperationBusy || !DeployModuleButton.IsEnabled || _flyNow is null || SavedModules.SelectedItem is not DcsSavedModuleChoice selected) return;
+            SetModuleOperationBusy(true);
+            var dcsId = selected.DisplayName;
+            try
+            {
+                FlyNowStatus.Text = "Validating and deploying aircraft module files…";
+                var destination = _settings.Current.SavedGamesDcsFolder;
+                var saved = await _workspaces.GetAsync(selected.Id)
+                    ?? throw new InvalidOperationException("The selected module is no longer in the database.");
+                dcsId = saved.Configuration.Module.DcsId;
+                var devices = await Task.Run(() => DcsPhysicalIdentity.Merge(_deviceDiscovery.Discover(),
+                    DcsSavedGamesDeviceDiscovery.Discover(destination)));
+                EditionAccess.RequireWorkspace(saved, _deviceDiscovery);
+                var captured = DcsModuleAxisCleanup.CaptureDevices(saved,
+                    devices.Where(x => EditionAccess.Policy.HasPremium || EditionAccess.Policy.AllowsDevice(x) ||
+                        saved.Configuration.Profiles.Any(profile => DcsPhysicalIdentity.FromFileName(profile.SourceName) == x.PhysicalGuid))
+                        .Select(x => x.FileName).Concat(saved.Configuration.Profiles.Select(x => x.SourceName)
+                        .Where(x => DcsPhysicalIdentity.FromFileName(x) is not null)));
+                if (!ReferenceEquals(saved, captured)) await _workspaces.SaveAsync(captured);
+                var state = await Task.Run(() => _flyNow.DeployModuleAsync(selected.Id, destination));
+                var deployed = state.Modules.Single(m => m.ModuleId == selected.Id);
+                ImportStatus.Text = $"Deployed {deployed.DisplayName} ({deployed.Files.Count} aircraft/kneeboard files) to {destination}. Use Sync UI Layer to update Config/Input/UiLayer/.";
+            }
+            catch (Exception ex)
+            {
+                ApplicationLog.ModuleOutputFailure(_logger, "Deploy Module", selected.Id, dcsId, "saved", ex);
+                ImportStatus.Text = "Deploy Module did not complete: " + ex.Message;
+            }
+            finally { await RefreshFlyNowAsync(); SetModuleOperationBusy(false); }
+        }
+
+        private async void ClearModuleClicked(object sender, RoutedEventArgs e)
+        {
+            if (_moduleOperationBusy || !ClearModuleButton.IsEnabled || _flyNow is null || SavedModules.SelectedItem is not DcsSavedModuleChoice selected) return;
+            SetModuleOperationBusy(true);
+            try
+            {
+                FlyNowStatus.Text = $"Clearing deployed files for {selected.DisplayName}…";
+                await _flyNow.ClearModuleAsync(selected.Id);
+                ImportStatus.Text = $"Cleared {selected.DisplayName}; other deployed modules and the global UI Layer remain intact.";
+            }
+            catch (Exception ex) { ImportStatus.Text = "Clear Module did not complete: " + ex.Message; }
+            finally { await RefreshFlyNowAsync(); SetModuleOperationBusy(false); }
+        }
+
+        private async void SyncUiLayerClicked(object sender, RoutedEventArgs e)
+        {
+            if (_moduleOperationBusy || !SyncUiLayerButton.IsEnabled || _flyNow is null) return;
+            if (IsDcsRunning() && ThemeMessageBox.Show(this,
+                "DCS World appears to be running. DCS only reads Config/Input/UiLayer/ at startup, so changes will not take effect until DCS restarts.\n\nSync UI Layer anyway?",
+                "DCS World is running", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                return;
+            SetModuleOperationBusy(true);
+            try
+            {
+                var destination = _settings.Current.SavedGamesDcsFolder;
+                var selected = (SavedModules.SelectedItem as DcsSavedModuleChoice)?.Id;
+                var targetModuleIds = _flyNowState.Modules.Count > 0
+                    ? _flyNowState.Modules.Select(m => m.ModuleId).ToArray()
+                    : selected is { } id ? new[] { id } : Array.Empty<Guid>();
+                FlyNowStatus.Text = "Detecting connected controllers and composing UI Layer…";
+                var connectedGuids = await Task.Run(() => _deviceDiscovery.Discover()
+                    .Where(d => d.Connected && d.PhysicalGuid != Guid.Empty)
+                    .Select(d => d.PhysicalGuid)
+                    .ToHashSet());
+                var composition = await Task.Run(() =>
+                    DcsUiLayerSyncWorkflow.ComposeForModulesAsync(_workspaces, targetModuleIds, connectedGuids));
+                if (composition.HasCollisions)
+                {
+                    var report = DcsUiLayerSyncWorkflow.FormatCollisionReport(composition);
+                    ImportStatus.Text = "Sync UI Layer blocked: connected-hardware modifier or binding conflict detected.";
+                    ThemeMessageBox.Show(this, report, "UI Layer Conflict", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                if (!composition.IsDeployable)
+                {
+                    ImportStatus.Text = "No deployable UI Layer files were produced for the deployed modules.";
+                    return;
+                }
+                var label = $"Connected Rig ({composition.IncludedDevices.Count} profile(s))";
+                await Task.Run(() => _flyNow.DeployUiLayerAsync(
+                    targetModuleIds.Length == 1 ? targetModuleIds[0] : null,
+                    label, destination, composition.Files));
+                ImportStatus.Text = DcsUiLayerSyncWorkflow.FormatSyncSummary(composition, destination);
+            }
+            catch (Exception ex) { ImportStatus.Text = "Sync UI Layer did not complete: " + ex.Message; }
+            finally { await RefreshFlyNowAsync(); SetModuleOperationBusy(false); }
+        }
+
+        private static bool IsDcsRunning() => Process.GetProcessesByName("DCS").Length > 0;
 
         private async void FlyNowClicked(object sender, RoutedEventArgs e)
         {

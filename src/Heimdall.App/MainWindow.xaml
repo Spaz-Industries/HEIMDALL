@@ -115,6 +115,11 @@
           <Button x:Name="BrowseSavedGamesButton" Content="Browse…" Padding="16,4" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.Destination}" AutomationProperties.Name="Browse Saved Games DCS Folder"/>
           <Button x:Name="FlyNowButton" Content="Fly Now!" Padding="16,4" Margin="8,0,0,0" IsEnabled="False" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.FlyNow}" AutomationProperties.Name="Fly Now selected module"/>
         </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+          <Button x:Name="DeployModuleButton" Content="Deploy Module" Padding="14,4" IsEnabled="False" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.DeployModule}" AutomationProperties.Name="Deploy selected module without replacing UI Layer" ToolTip="Deploy only this aircraft's input profiles and kneeboards so multiple modules can stay installed simultaneously."/>
+          <Button x:Name="ClearModuleButton" Content="Clear Module" Padding="14,4" Margin="8,0,0,0" IsEnabled="False" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.ClearModule}" AutomationProperties.Name="Clear selected deployed module" ToolTip="Remove only this module's deployed files without disturbing other deployed modules or the global UI Layer."/>
+          <Button x:Name="SyncUiLayerButton" Content="Sync UI Layer" Padding="14,4" Margin="8,0,0,0" IsEnabled="False" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.SyncUiLayer}" AutomationProperties.Name="Sync UI Layer to connected hardware" ToolTip="Compose Config/Input/UiLayer/ for currently connected controllers, omitting disconnected-stick modifiers and dependent bindings."/>
+        </StackPanel>
         <TextBlock x:Name="FlyNowStatus" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" AutomationProperties.LiveSetting="Polite"/>
         <Button x:Name="SharedDefaultsButton" Content="Shared default UI Layer" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.SharedDefaults}"
                 HorizontalAlignment="Left" Padding="16,4" Margin="0,12,0,0"/>
