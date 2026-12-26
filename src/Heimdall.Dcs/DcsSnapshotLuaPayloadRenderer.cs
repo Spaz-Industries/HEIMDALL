@@ -246,7 +246,7 @@ namespace Heimdall.Dcs
                 !name.All(x => char.IsAsciiLetterOrDigit(x) || x is '-' or '_' or '.'))
                 throw new InvalidDataException("Unsafe DCS module ID: " + name);
         }
-        private static string WriteModifiers(IEnumerable<DcsModifier> modifiers)
+        internal static string WriteModifiers(IEnumerable<DcsModifier> modifiers)
         {
             var text = new StringBuilder("local modifiers = {\n");
             foreach (var modifier in modifiers.OrderBy(x => x.Name, StringComparer.Ordinal))
