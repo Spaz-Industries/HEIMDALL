@@ -19,6 +19,12 @@
   <SolidColorBrush x:Key="DisabledTextBrush" Color="#B8C5D8"/>
   <SolidColorBrush x:Key="DisabledBackgroundBrush" Color="#25334A"/>
   <SolidColorBrush x:Key="ErrorTextBrush" Color="#FFB4B4"/>
+  <SolidColorBrush x:Key="SuccessAccentBrush" Color="#4ADE80"/>
+  <SolidColorBrush x:Key="SuccessSurfaceBrush" Color="#14352A"/>
+  <SolidColorBrush x:Key="WarningAccentBrush" Color="#FBBF24"/>
+  <SolidColorBrush x:Key="WarningSurfaceBrush" Color="#3A2D15"/>
+  <SolidColorBrush x:Key="ErrorAccentBrush" Color="#F87171"/>
+  <SolidColorBrush x:Key="ErrorSurfaceBrush" Color="#3F1D24"/>
   <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="#1B2B42"/>
   <SolidColorBrush x:Key="{x:Static SystemColors.WindowTextBrushKey}" Color="#F8FAFC"/>
   <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#23334D"/>

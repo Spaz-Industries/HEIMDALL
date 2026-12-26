@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:Heimdall.App"
         xmlns:games="clr-namespace:Heimdall.App.Games"
         Title="HEIMDALL — Modules" Icon="{x:Static local:ApplicationBranding.Icon}"
-        Width="780" Height="620" MinWidth="620" MinHeight="450"
+        Width="980" Height="740" MinWidth="720" MinHeight="520"
         Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource PrimaryTextBrush}"
         WindowStartupLocation="CenterScreen">
   <DockPanel>
@@ -80,54 +80,109 @@
         <ComboBox Style="{StaticResource AppComboBox}" x:Name="LandingGamePicker" Width="170" SelectionChanged="LandingGameChanged" AutomationProperties.Name="Landing game selection"/><Button Content="Games…" Click="ShowGamesClicked" Margin="8,0,0,0"/>
         </WrapPanel>
         <TextBlock Text="{x:Static local:ApplicationBranding.Descriptor}" Margin="0,0,14,0" VerticalAlignment="Center"/><TextBlock x:Name="EditionStatus" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0"/>
-        <TextBlock x:Name="ProfileIndicator" TextWrapping="Wrap" Margin="0,4,0,4"/>
-        <TextBlock Foreground="{DynamicResource SecondaryTextBrush}" Text="Choose a module to work on"/>
+        <TextBlock x:Name="ProfileIndicator" TextWrapping="Wrap" Margin="0,4,0,0"/>
       </StackPanel>
       </DockPanel>
     </DockPanel>
-    <Border Grid.Row="1" Style="{DynamicResource Card}">
-      <ScrollViewer VerticalScrollBarVisibility="Auto">
+
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel>
-        <TextBlock Style="{DynamicResource SectionTitle}" Text="Modules"/>
-        <TextBlock Style="{DynamicResource Hint}" Margin="0,0,0,16"
-                   Text="Create a module, open a saved module, or import module sources."/>
-        <StackPanel Orientation="Horizontal">
-          <ComboBox Style="{StaticResource AppComboBox}" x:Name="SavedModules" MinWidth="300" HorizontalAlignment="Left"
-                  DisplayMemberPath="DisplayName" AutomationProperties.Name="Saved module selection"
-                  SelectionChanged="SavedModuleChanged"/>
-          <Button x:Name="DeleteModuleButton" Content="Delete" Padding="16,4" Margin="8,0,0,0"
-                  IsEnabled="False" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.DeleteModule}" AutomationProperties.Name="Delete selected module"
-                  ToolTip="Delete the selected module and all of its saved data from the local database."/>
+        <!-- Compact Destination & Primary Actions Strip -->
+        <DockPanel Margin="0,0,0,10">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button x:Name="NewModuleButton" Content="+ New Module" Padding="12,4" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.NewModule}" Margin="0,0,8,0" AutomationProperties.Name="Create new module"/>
+            <Button x:Name="ImportButton" Content="Import…" Padding="12,4" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.ImportModule}" Margin="0,0,8,0" ToolTip="Choose a module Git repository or a DCS Saved Games module/joystick folder."/>
+            <Button x:Name="RescanHardwareButton" Content="Rescan Rig" Padding="12,4" Click="RescanHardwareClicked" ToolTip="Re-detect currently connected DirectInput controllers and refresh card indicators."/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="Saved Games:" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
+            <TextBlock x:Name="SavedGamesDestination" FontSize="12" FontFamily="Consolas" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="360" Margin="0,0,8,0"/>
+            <Button x:Name="BrowseSavedGamesButton" Content="Browse…" Padding="10,3" MinHeight="26" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.Destination}" AutomationProperties.Name="Browse Saved Games DCS Folder"/>
+          </StackPanel>
+        </DockPanel>
+
+        <!-- Compact Status Legend & Global Clear -->
+        <DockPanel Margin="0,0,0,12">
+          <Button x:Name="ClearFlyNowButton" DockPanel.Dock="Right" Content="Clear All Deployments" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.ClearDeployment}" Padding="10,3" MinHeight="26" IsEnabled="False" AutomationProperties.Name="Clear active Fly Now deployment" ToolTip="Remove all deployed aircraft modules and the global UI Layer without touching saved authoring data."/>
+          <WrapPanel VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+              <Ellipse Width="8" Height="8" Fill="{DynamicResource SuccessAccentBrush}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+              <TextBlock Text="Connected &amp; active" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+              <Ellipse Width="8" Height="8" Stroke="{DynamicResource SecondaryTextBrush}" StrokeThickness="1.2" VerticalAlignment="Center" Margin="0,0,5,0"/>
+              <TextBlock Text="Disconnected (omitted from UI Layer)" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <Ellipse Width="8" Height="8" Fill="{DynamicResource ErrorAccentBrush}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+              <TextBlock Text="Connected modifier conflict" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+            </StackPanel>
+          </WrapPanel>
+        </DockPanel>
+
+        <!-- Singular Global DCS UI Layer Hero Card -->
+        <Border x:Name="UiLayerCard" Style="{DynamicResource Card}" Padding="0" Margin="0,0,0,18">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="4"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border x:Name="UiLayerAccentBar" Grid.Column="0" Background="{DynamicResource BorderBrush}" CornerRadius="9,0,0,9"/>
+            <StackPanel Grid.Column="1" Margin="16,14,16,14">
+              <DockPanel Margin="0,0,0,10">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                  <Button x:Name="SyncUiLayerButton" Content="Sync UI Layer" Padding="14,4" IsEnabled="False" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.SyncUiLayer}" AutomationProperties.Name="Sync UI Layer to connected hardware" ToolTip="Compose Config/Input/UiLayer/ for currently connected controllers, omitting disconnected-stick modifiers and dependent bindings."/>
+                  <Button x:Name="ClearUiLayerButton" Content="Clear" Padding="12,4" Margin="8,0,0,0" IsEnabled="False" Click="ClearUiLayerClicked" AutomationProperties.Name="Clear active UI Layer" ToolTip="Remove only Config/Input/UiLayer/ while keeping deployed aircraft modules installed."/>
+                </StackPanel>
+                <StackPanel>
+                  <WrapPanel VerticalAlignment="Center">
+                    <TextBlock Text="GLOBAL SINGLETON" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text=" · " FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="DCS UI Layer" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <Border x:Name="UiLayerStatusBadge" CornerRadius="10" Padding="8,2" BorderThickness="1" Background="{DynamicResource BadgeBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" VerticalAlignment="Center">
+                      <TextBlock x:Name="UiLayerStatusBadgeText" Text="Not Synced" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                    </Border>
+                  </WrapPanel>
+                  <TextBlock Text="Config/Input/UiLayer/" FontSize="11" FontFamily="Consolas" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </DockPanel>
+              <WrapPanel x:Name="UiLayerControllersPanel" Margin="0,0,0,8"/>
+              <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+                <TextBlock x:Name="UiLayerSummaryText" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"/>
+              </Border>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- Aircraft Module Cards Grid -->
+        <DockPanel Margin="0,0,0,10">
+          <TextBlock DockPanel.Dock="Right" Text="Isolated per aircraft · deploy as many as you want" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="AIRCRAFT MODULES" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}"/>
+            <TextBlock x:Name="ModuleCountSummary" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="6,0,0,0"/>
+          </StackPanel>
+        </DockPanel>
+        <WrapPanel x:Name="ModuleCardsHost"/>
+        <Border x:Name="EmptyModulesHint" Style="{DynamicResource Card}" Visibility="Collapsed">
+          <TextBlock Style="{DynamicResource Hint}" Text="No DCS modules saved yet. Click + New Module or Import… above to add your first aircraft."/>
+        </Border>
+
+        <!-- Hidden command/selection backing controls for menu bindings and automated smoke compatibility -->
+        <StackPanel Visibility="Collapsed">
+          <ComboBox Style="{StaticResource AppComboBox}" x:Name="SavedModules" DisplayMemberPath="DisplayName" AutomationProperties.Name="Saved module selection" SelectionChanged="SavedModuleChanged"/>
+          <Button x:Name="OpenModuleButton" Content="Open module" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.OpenModule}"/>
+          <Button x:Name="DeleteModuleButton" Content="Delete" IsEnabled="False" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.DeleteModule}"/>
+          <Button x:Name="RestoreModuleSnapshotButton" Content="Restore module snapshot…" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.RestoreModule}"/>
+          <Button x:Name="FlyNowButton" Content="Fly Now!" IsEnabled="False" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.FlyNow}"/>
+          <Button x:Name="DeployModuleButton" Content="Deploy Module" IsEnabled="False" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.DeployModule}"/>
+          <Button x:Name="ClearModuleButton" Content="Clear Module" IsEnabled="False" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.ClearModule}"/>
+          <Button x:Name="SharedDefaultsButton" Content="Shared default UI Layer" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.SharedDefaults}"/>
         </StackPanel>
-        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-          <Button x:Name="NewModuleButton" Content="New module" Padding="16,4" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.NewModule}" Margin="0,0,8,0" AutomationProperties.Name="Create new module"/>
-          <Button x:Name="OpenModuleButton" Content="Open module" Padding="16,4" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.OpenModule}" Margin="0,0,8,0"/>
-          <Button x:Name="ImportButton" Content="Import module sources" Padding="16,4"
-                  Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.ImportModule}" ToolTip="Choose a module Git repository or a DCS Saved Games module/joystick folder."/>
-        </StackPanel>
-        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-          <Button x:Name="RestoreModuleSnapshotButton" Content="Restore module snapshot…" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.RestoreModule}" Padding="16,4" ToolTip="Restore a verified exported module into the database without replacing an existing module."/>
-          <Button x:Name="ClearFlyNowButton" Content="Clear" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.ClearDeployment}" Padding="16,4" Margin="8,0,0,0" IsEnabled="False" AutomationProperties.Name="Clear active Fly Now deployment" ToolTip="Delete exactly the files copied by the active Fly Now deployment, including its UI Layer."/>
-        </StackPanel>
-        <TextBlock FontWeight="SemiBold" Text="Saved Games DCS Folder" Margin="0,16,0,4"/>
-        <TextBlock x:Name="SavedGamesDestination" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"/>
-        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-          <Button x:Name="BrowseSavedGamesButton" Content="Browse…" Padding="16,4" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.Destination}" AutomationProperties.Name="Browse Saved Games DCS Folder"/>
-          <Button x:Name="FlyNowButton" Content="Fly Now!" Padding="16,4" Margin="8,0,0,0" IsEnabled="False" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.FlyNow}" AutomationProperties.Name="Fly Now selected module"/>
-        </StackPanel>
-        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-          <Button x:Name="DeployModuleButton" Content="Deploy Module" Padding="14,4" IsEnabled="False" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.DeployModule}" AutomationProperties.Name="Deploy selected module without replacing UI Layer" ToolTip="Deploy only this aircraft's input profiles and kneeboards so multiple modules can stay installed simultaneously."/>
-          <Button x:Name="ClearModuleButton" Content="Clear Module" Padding="14,4" Margin="8,0,0,0" IsEnabled="False" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.ClearModule}" AutomationProperties.Name="Clear selected deployed module" ToolTip="Remove only this module's deployed files without disturbing other deployed modules or the global UI Layer."/>
-          <Button x:Name="SyncUiLayerButton" Content="Sync UI Layer" Padding="14,4" Margin="8,0,0,0" IsEnabled="False" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.SyncUiLayer}" AutomationProperties.Name="Sync UI Layer to connected hardware" ToolTip="Compose Config/Input/UiLayer/ for currently connected controllers, omitting disconnected-stick modifiers and dependent bindings."/>
-        </StackPanel>
-        <TextBlock x:Name="FlyNowStatus" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" AutomationProperties.LiveSetting="Polite"/>
-        <Button x:Name="SharedDefaultsButton" Content="Shared default UI Layer" Click="ExecuteMainQuickAction" Tag="{x:Static local:MainWindowCommands.SharedDefaults}"
-                HorizontalAlignment="Left" Padding="16,4" Margin="0,12,0,0"/>
       </StackPanel>
-      </ScrollViewer>
-    </Border>
-    <Border Grid.Row="2" Background="{DynamicResource StatusBackgroundBrush}" CornerRadius="8" Padding="12" Margin="0,14,0,0">
+    </ScrollViewer>
+    <Border Grid.Row="2" Background="{DynamicResource StatusBackgroundBrush}" CornerRadius="8" Padding="12" Margin="0,12,0,0">
       <StackPanel>
+        <TextBlock x:Name="FlyNowStatus" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" AutomationProperties.LiveSetting="Polite"/>
         <TextBlock x:Name="ThemeSaveStatus" TextWrapping="Wrap" Foreground="{DynamicResource StatusTextBrush}"/>
         <TextBlock x:Name="ImportStatus" TextWrapping="Wrap" Foreground="{DynamicResource StatusTextBrush}"/>
       </StackPanel>
