@@ -26,3 +26,12 @@ Because DCS isolates each aircraft under `Config/Input/<AircraftId>/` and `KNEEB
   3. Fails closed with a conflict report if two *currently connected* controllers define conflicting modifier names or same-slot bindings.
   4. Warns if `DCS.exe` is running (DCS reads `Config/Input/UiLayer/` at startup) and atomically replaces obsolete controller `.diff.lua` files with rollback backups on interruption.
 - **Clear:** Removes all recorded deployed modules and the active UI Layer in one step.
+
+## DCS Landing Card Dashboard
+
+The DCS landing page presents your hardware and deployment state as a scannable card board:
+
+- **Top Action Strip:** Shows your configured **Saved Games** DCS folder with **Browse…**, **+ New Module**, **Import…**, and **Rescan Rig** (to re-detect DirectInput controllers after plugging or unplugging sticks).
+- **Global DCS UI Layer Card:** A singular hero card representing `Config/Input/UiLayer/` with a color-coded left accent bar and status badge (**Synced · Connected Rig**, **Rig Changed · Needs Sync**, **Modifier Conflict**, **Not Synced**, or **Clearing…**), per-controller status pills (green = connected & active, muted = disconnected & omitted from UI Layer, red = connected modifier conflict), a single-line Mode A summary, and direct **Sync UI Layer** / **Clear** buttons.
+- **Aircraft Module Cards:** One card per saved DCS module showing its display name, `DcsId`, **Deployed** / **Saved** badge, color-coded connected/disconnected controller pills, connected-controller and kneeboard counts, and direct **Open** and **Deploy** / **Clear** actions. Right-clicking a module card opens a context menu with **Open workspace…**, **Deploy/Clear Module**, and **Delete module…** (disabled while deployed).
+- **Clear All Deployments:** Available above the Global UI Layer card to remove all deployed aircraft modules and `Config/Input/UiLayer/` in one step while preserving all saved authoring data.
