@@ -52,9 +52,10 @@ namespace Heimdall.App.Smoke
             if (!fly.IsEnabled || settings.Current.SavedGamesDcsFolder != destination)
                 throw new InvalidOperationException("Setup browsing did not persist the default destination and enable Fly Now.");
             window.UpdateLayout();
-            var restore = (Button)window.FindName("RestoreModuleSnapshotButton")!;
-            if (clear.Content?.ToString() != "Clear" || clear.TranslatePoint(new Point(), window).X < restore.TranslatePoint(new Point(), window).X + restore.ActualWidth)
-                throw new InvalidOperationException("Clear must appear immediately next to Restore module snapshot.");
+            var uiLayerCard = (Border)window.FindName("UiLayerCard")!;
+            var moduleCards = (WrapPanel)window.FindName("ModuleCardsHost")!;
+            if (!uiLayerCard.IsVisible || !clear.IsVisible || moduleCards.Children.Count != 2)
+                throw new InvalidOperationException("DCS landing card dashboard did not render the Global UI Layer card, Clear All button, and 2 module cards.");
             Click(fly);
             Wait(window, () => clear.IsEnabled && ((TextBlock)window.FindName("ImportStatus")!).Text.StartsWith("Fly Now! deployed", StringComparison.Ordinal));
             var active = service.GetActiveAsync().GetAwaiter().GetResult()!;

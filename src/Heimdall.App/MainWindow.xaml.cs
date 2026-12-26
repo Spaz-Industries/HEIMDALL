@@ -32,6 +32,7 @@ namespace Heimdall.App
         private readonly Func<string?>? _savedGamesFolderPicker;
         private DcsFlyNowDeployment? _activeDeployment;
         private DcsFlyNowState _flyNowState = DcsFlyNowState.Empty;
+        private DcsLandingDashboardState? _dashboardState;
         private bool _flyNowReadFailed;
         private bool _flyNowLoading = true;
         private readonly IUserDataRecoveryService? _recovery;
@@ -391,7 +392,122 @@ namespace Heimdall.App
                 FlyNowStatus.Text = "Fly Now! recovery needs attention: " + ex.Message;
             }
             _flyNowLoading = false;
+            await RefreshDashboardCardsAsync();
             UpdateFlyNowControls();
+        }
+
+        private async Task RefreshDashboardCardsAsync()
+        {
+            if (UiLayerCard is null) return;
+            try
+            {
+                var connectedGuids = await Task.Run(() => _deviceDiscovery.Discover()
+                    .Where(d => d.Connected && d.PhysicalGuid != Guid.Empty)
+                    .Select(d => d.PhysicalGuid)
+                    .ToHashSet());
+                _dashboardState = await DcsLandingDashboardBuilder.BuildAsync(
+                    _workspaces, _flyNowState, _activeDeployment, connectedGuids, _settings.Current.SavedGamesDcsFolder);
+                RenderDashboardCards();
+            }
+            catch (Exception ex)
+            {
+                UiLayerSummaryText.Text = "Unable to refresh DCS landing cards: " + ex.Message;
+            }
+        }
+
+        private void RenderDashboardCards()
+        {
+            if (_dashboardState is null || UiLayerCard is null) return;
+            DcsLandingCardFactory.PopulateUiLayerCard(
+                UiLayerAccentBar,
+                UiLayerStatusBadge,
+                UiLayerStatusBadgeText,
+                UiLayerControllersPanel,
+                UiLayerSummaryText,
+                _dashboardState.UiLayer);
+            var destination = _settings.Current.SavedGamesDcsFolder;
+            ClearUiLayerButton.IsEnabled = _profile?.IsTest != true && !_moduleOperationBusy && !_flyNowLoading &&
+                _flyNow is not null && _dashboardState.UiLayer.CanClear &&
+                (_flyNowState.ActiveUiLayer is not null || _activeDeployment is not null);
+            ModuleCountSummary.Text = $"({_dashboardState.DeployedCount} of {_dashboardState.TotalModuleCount} deployed)";
+            ModuleCardsHost.Children.Clear();
+            var selectedId = (SavedModules.SelectedItem as DcsSavedModuleChoice)?.Id;
+            foreach (var card in _dashboardState.Modules)
+            {
+                var canDeploy = _profile?.IsTest != true && !_moduleOperationBusy && CanDeploySelectedModule(card.ModuleId, destination);
+                var canClear = _profile?.IsTest != true && !_moduleOperationBusy && !_flyNowLoading && !_flyNowReadFailed &&
+                    _flyNow is not null && (_flyNowState.Modules.Any(m => m.ModuleId == card.ModuleId) || _activeDeployment?.ModuleId == card.ModuleId);
+                ModuleCardsHost.Children.Add(DcsLandingCardFactory.CreateModuleCard(
+                    card,
+                    canDeploy,
+                    canClear,
+                    selectedId == card.ModuleId,
+                    SelectModuleById,
+                    OpenModuleById,
+                    DeployModuleById,
+                    ClearModuleById));
+            }
+            EmptyModulesHint.Visibility = _dashboardState.Modules.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void SelectModuleById(Guid moduleId)
+        {
+            var match = SavedModules.Items.Cast<DcsSavedModuleChoice>().FirstOrDefault(x => x.Id == moduleId);
+            if (match is not null && !ReferenceEquals(SavedModules.SelectedItem, match))
+                SavedModules.SelectedItem = match;
+            RenderDashboardCards();
+        }
+
+        private void OpenModuleById(Guid moduleId)
+        {
+            SelectModuleById(moduleId);
+            OpenSaved_Click(this, new RoutedEventArgs());
+        }
+
+        private void DeployModuleById(Guid moduleId)
+        {
+            SelectModuleById(moduleId);
+            UpdateFlyNowControls();
+            DeployModuleClicked(this, new RoutedEventArgs());
+        }
+
+        private void ClearModuleById(Guid moduleId)
+        {
+            SelectModuleById(moduleId);
+            UpdateFlyNowControls();
+            if (_flyNowState.Modules.Any(m => m.ModuleId == moduleId))
+                ClearModuleClicked(this, new RoutedEventArgs());
+            else if (_activeDeployment?.ModuleId == moduleId)
+                ClearFlyNowClicked(this, new RoutedEventArgs());
+        }
+
+        private async void RescanHardwareClicked(object sender, RoutedEventArgs e)
+        {
+            if (_moduleOperationBusy) return;
+            await RefreshDashboardCardsAsync();
+            ImportStatus.Text = "Rescanned connected controllers and refreshed DCS landing cards.";
+        }
+
+        private async void ClearUiLayerClicked(object sender, RoutedEventArgs e)
+        {
+            if (_moduleOperationBusy || !ClearUiLayerButton.IsEnabled || _flyNow is null) return;
+            SetModuleOperationBusy(true);
+            try
+            {
+                FlyNowStatus.Text = "Clearing active Config/Input/UiLayer/…";
+                if (_flyNowState.ActiveUiLayer is not null)
+                {
+                    await _flyNow.ClearUiLayerAsync();
+                    ImportStatus.Text = "Cleared Config/Input/UiLayer/; deployed aircraft modules remain installed.";
+                }
+                else if (_activeDeployment is not null)
+                {
+                    await _flyNow.ClearAsync();
+                    ImportStatus.Text = "Fly Now! cleared. Choose a module to deploy; saved authoring data is preserved.";
+                }
+            }
+            catch (Exception ex) { ImportStatus.Text = "Clear UI Layer did not complete: " + ex.Message; }
+            finally { await RefreshFlyNowAsync(); SetModuleOperationBusy(false); }
         }
 
         private void UpdateFlyNowControls()
@@ -410,7 +526,9 @@ namespace Heimdall.App
             ClearFlyNowButton.IsEnabled = _profile?.IsTest != true && !_moduleOperationBusy && !_flyNowLoading && _flyNow is not null &&
                 (_activeDeployment is not null || !_flyNowState.IsEmpty || _flyNowReadFailed);
             BrowseSavedGamesButton.IsEnabled = !_moduleOperationBusy;
+            if (RescanHardwareButton is not null) RescanHardwareButton.IsEnabled = !_moduleOperationBusy;
             if ((selected is not null && IsModuleDeployed(selected.Value)) || _flyNowReadFailed) DeleteModuleButton.IsEnabled = false;
+            RenderDashboardCards();
             CommandManager.InvalidateRequerySuggested();
         }
 
@@ -578,6 +696,7 @@ namespace Heimdall.App
             if (folder is null) return;
             ThemeSaveStatus.Text = _settings.TryUpdateSavedGamesDcsFolder(folder) ? "Saved Games DCS Folder saved." : _settings.LastError;
             UpdateFlyNowControls();
+            _ = RefreshDashboardCardsAsync();
         }
 
         private async void SharedDefaults_Click(object sender, RoutedEventArgs e)
@@ -896,6 +1015,7 @@ namespace Heimdall.App
             }
             SavedModules.ItemsSource = choices;
             SavedModules.SelectedItem = choices.FirstOrDefault(x => x.Id == previous) ?? choices.FirstOrDefault();
+            await RefreshDashboardCardsAsync();
         }
         private void ShowImportError(string message)
         {
@@ -912,6 +1032,7 @@ namespace Heimdall.App
             if (_games is not null && _lastViewModel.Workspace is { } workspace)
                 RememberDcs(workspace.Configuration.Module.Id, workspace.Configuration.Module.DisplayName);
             window.ShowDialog();
+            _ = RefreshDashboardCardsAsync();
             if (window.RequestedGame is { } requestedGame && _simulators.Find(requestedGame) is not null)
                 OpenSimulator(requestedGame);
             else if (window.RequestedModule is { } id)
