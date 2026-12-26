@@ -12,4 +12,17 @@ Before overwriting existing files, Fly Now saves their bytes under `%LOCALAPPDAT
 
 Copy intents are committed to SQLite before destination writes. An interrupted copy is rolled back from the operation backups on the next service access/startup, restoring the previous activation. If recovery cannot complete, deployment remains blocked and Clear can retry recovery. Operation-specific temporary copy paths are recovered as well. Filesystem links and paths outside the DCS payload families are rejected. A database-associated cross-process lease prevents Fly Now, recovery and Clear from running concurrently.
 
-The initial feature uses one configured default folder and one active deployment. Folder resolution and payload generation are independent, allowing future named or module/type-specific destinations without changing how DCS files are generated.
+The initial single-module **Fly Now!** workflow remains available for one-click single-aircraft deployment.
+
+## Multi-Module Deployment & Connected-Rig UI Layer Sync (Mode A)
+
+Because DCS isolates each aircraft under `Config/Input/<AircraftId>/` and `KNEEBOARD/<AircraftId>/` while sharing a single global `Config/Input/UiLayer/`, HEIMDALL also supports decoupling installed aircraft modules from the active UI Layer:
+
+- **Deploy Module:** Installs only the selected aircraft's input profiles and kneeboards without overwriting other deployed modules or `Config/Input/UiLayer/`. Repeat for each aircraft you want installed simultaneously (for example, F/A-18C and F-16C).
+- **Clear Module:** Removes only the selected deployed module's recorded files, leaving all other deployed aircraft and `Config/Input/UiLayer/` intact.
+- **Sync UI Layer:** Detects currently connected DirectInput controllers and composes `Config/Input/UiLayer/` across your deployed modules (or the selected module if none are deployed yet):
+  1. Omits UI Layer modifiers and joystick `.diff.lua` profiles belonging to disconnected controllers (such as an unplugged sidestick when flying with a center stick).
+  2. Transitively prunes any UI Layer binding on a connected controller whose reformers reference an omitted modifier, preventing broken modifier references in DCS.
+  3. Fails closed with a conflict report if two *currently connected* controllers define conflicting modifier names or same-slot bindings.
+  4. Warns if `DCS.exe` is running (DCS reads `Config/Input/UiLayer/` at startup) and atomically replaces obsolete controller `.diff.lua` files with rollback backups on interruption.
+- **Clear:** Removes all recorded deployed modules and the active UI Layer in one step.
