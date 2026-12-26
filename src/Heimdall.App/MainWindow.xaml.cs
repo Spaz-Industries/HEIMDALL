@@ -305,7 +305,7 @@ namespace Heimdall.App
                 finally { _moduleOperationBusy = false; }
                 if (_settings is SqliteAppSettingsService sqlite) sqlite.ReloadDestination();
                 UpdateFlyNowControls();
-                await RefreshDashboardCardsAsync();
+                _ = RefreshDashboardCardsAsync();
                 if (_recovery is not null && ThemeMessageBox.Show(this,
                     "Setup is saved. Create a verified full-profile backup now? You can then create, import or open a module.",
                     "Setup complete", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) == MessageBoxResult.Yes)
@@ -407,13 +407,19 @@ namespace Heimdall.App
                     .Where(d => d.Connected && d.PhysicalGuid != Guid.Empty)
                     .Select(d => d.PhysicalGuid)
                     .ToHashSet());
-                _dashboardState = await DcsLandingDashboardBuilder.BuildAsync(
+                var state = await DcsLandingDashboardBuilder.BuildAsync(
                     _workspaces, _flyNowState, _activeDeployment, connectedGuids, _settings.Current.SavedGamesDcsFolder);
-                RenderDashboardCards();
+                if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    _dashboardState = state;
+                    RenderDashboardCards();
+                });
             }
             catch (Exception ex)
             {
-                UiLayerSummaryText.Text = "Unable to refresh DCS landing cards: " + ex.Message;
+                if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
+                _ = Dispatcher.InvokeAsync(() => UiLayerSummaryText.Text = "Unable to refresh DCS landing cards: " + ex.Message);
             }
         }
 
@@ -724,7 +730,7 @@ namespace Heimdall.App
                     saved = await _sharedDefaults.SaveAsync(seed);
                 }
                 new DcsSharedUiLayerWorkspaceWindow(saved, _sharedDefaults, _workspaces) { Owner = this }.ShowDialog();
-                await RefreshDashboardCardsAsync();
+                _ = RefreshDashboardCardsAsync();
             }
             catch (Exception ex)
             {
