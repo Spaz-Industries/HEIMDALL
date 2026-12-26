@@ -10,6 +10,7 @@ using Xunit;
 namespace Heimdall.Tests
 {
     /// <summary>Deterministic render regressions for kneeboard typography, split viewports, scoped contrast, and override layout.</summary>
+    [Collection("VisualConfigProvider")]
     public sealed class KneeboardRenderingRegressionTests
     {
         #region BEGIN Public

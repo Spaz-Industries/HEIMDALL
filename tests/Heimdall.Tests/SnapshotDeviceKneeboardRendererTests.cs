@@ -6,6 +6,7 @@ using Xunit;
 namespace Heimdall.Tests
 {
     /// <summary>Checks complete device PNG output from saved assignments and pinned SVGs.</summary>
+    [Collection("VisualConfigProvider")]
     public sealed class SnapshotDeviceKneeboardRendererTests
     {
         private static readonly Guid ModuleId = Guid.Parse("fc35b653-ea6d-4ec6-99d3-bcb22eb5d8d2");
