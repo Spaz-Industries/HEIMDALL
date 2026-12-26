@@ -12,8 +12,22 @@ namespace Heimdall.App.Smoke
         /// <inheritdoc/>
         public Task<DcsFlyNowDeployment?> GetActiveAsync(CancellationToken ct = default) => Task.FromResult<DcsFlyNowDeployment?>(null);
         /// <inheritdoc/>
+        public Task<DcsFlyNowState> GetStateAsync(CancellationToken ct = default) => Task.FromResult(DcsFlyNowState.Empty);
+        /// <inheritdoc/>
         public Task<DcsFlyNowDeployment> DeployAsync(Guid moduleId, string destination, CancellationToken ct = default) =>
             Task.FromException<DcsFlyNowDeployment>(new InvalidDataException(Detail));
+        /// <inheritdoc/>
+        public Task<DcsFlyNowState> DeployModuleAsync(Guid moduleId, string destination, CancellationToken ct = default) =>
+            Task.FromException<DcsFlyNowState>(new InvalidDataException(Detail));
+        /// <inheritdoc/>
+        public Task<DcsFlyNowState> ClearModuleAsync(Guid moduleId, CancellationToken ct = default) =>
+            Task.FromResult(DcsFlyNowState.Empty);
+        /// <inheritdoc/>
+        public Task<DcsFlyNowState> DeployUiLayerAsync(Guid? sourceModuleId, string label, string destination, IReadOnlyDictionary<string, byte[]> files, CancellationToken ct = default) =>
+            Task.FromException<DcsFlyNowState>(new InvalidDataException(Detail));
+        /// <inheritdoc/>
+        public Task<DcsFlyNowState> ClearUiLayerAsync(CancellationToken ct = default) =>
+            Task.FromResult(DcsFlyNowState.Empty);
         /// <inheritdoc/>
         public Task ClearAsync(CancellationToken ct = default) => Task.CompletedTask;
         #endregion END Public
