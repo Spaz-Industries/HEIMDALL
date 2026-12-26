@@ -6,6 +6,7 @@ using Xunit;
 namespace Heimdall.Tests
 {
     /// <summary>Verifies cascading global, device, module, and control kneeboard readability overrides and validation.</summary>
+    [Collection("VisualConfigProvider")]
     public sealed class KneeboardScopedOverridesTests
     {
         #region BEGIN Public

@@ -7,6 +7,7 @@ using Xunit;
 namespace Heimdall.Tests
 {
     /// <summary>Checks overview PNGs come from the frozen authored manifest.</summary>
+    [Collection("VisualConfigProvider")]
     public sealed class SnapshotSummaryKneeboardRendererTests
     {
         #region BEGIN Public

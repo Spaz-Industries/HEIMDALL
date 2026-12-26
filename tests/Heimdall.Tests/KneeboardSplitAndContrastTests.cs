@@ -7,6 +7,7 @@ using Xunit;
 namespace Heimdall.Tests
 {
     /// <summary>Verifies Option 1 zoomed split kneeboard rendering and High-Contrast Dark Cockpit palette overrides.</summary>
+    [Collection("VisualConfigProvider")]
     public sealed class KneeboardSplitAndContrastTests
     {
         #region BEGIN Public

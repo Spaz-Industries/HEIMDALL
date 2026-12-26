@@ -7,6 +7,7 @@ using Xunit;
 namespace Heimdall.Tests
 {
     /// <summary>Checks a single final-style device image with live labels and modifier legend.</summary>
+    [Collection("VisualConfigProvider")]
     public sealed class CompositeKneeboardRendererTests
     {
         #region BEGIN Public

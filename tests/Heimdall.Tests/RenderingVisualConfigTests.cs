@@ -7,6 +7,7 @@ using Xunit;
 namespace Heimdall.Tests
 {
     /// <summary>Verifies Heimdall.Rendering consumers honor declarative HeimdallVisualConfig overrides.</summary>
+    [Collection("VisualConfigProvider")]
     public sealed class RenderingVisualConfigTests
     {
         #region BEGIN Public
