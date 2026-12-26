@@ -24,8 +24,11 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
       value: ${{ steps.version.outputs.value }}
       publish: ${{ steps.version.outputs.publish }}
+      use_notes_file: ${{ steps.version.outputs.use_notes_file }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: Prepare self-hosted Linux tools
         if: runner.os == 'Linux' && runner.environment == 'self-hosted'
         uses: ScottyMac52/shared-github-workflows/.github/actions/setup-linux-tools@87f6b0699071b4b61e1538b0ac1678b810179328
@@ -42,7 +45,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          if ('${{ github.ref }}'.StartsWith('refs/tags/')) {
+          if ('${{ github.actor }}' -eq 'dependabot[bot]') { throw 'Dependabot cannot publish releases.' }
+          $isTag = '${{ github.ref }}'.StartsWith('refs/tags/')
+          if ($isTag) {
+            git merge-base --is-ancestor HEAD refs/remotes/origin/main
+            if ($LASTEXITCODE -ne 0) { throw 'Release tags must point to a commit merged to main.' }
             $tag = '${{ github.ref_name }}'
           } else {
             if ('${{ github.ref }}' -ne 'refs/heads/main') { throw 'Release requests must be merged to main.' }
@@ -50,10 +57,19 @@ jobs:
             $tag = "v$version"
           }
           if ($tag -notmatch '^v\d+\.\d+\.\d+\.\d+$') { throw 'Invalid four-component release tag.' }
-          python scripts/check_documentation.py --version $tag.Substring(1)
-          if ($LASTEXITCODE -ne 0) { throw 'Release metadata mismatch. Merge the version manifest and notes on main before publishing; do not create tags manually.' }
+          if ($isTag) {
+            python scripts/check_documentation.py
+            if ($LASTEXITCODE -ne 0) { throw 'Documentation check failed.' }
+            $heading = (Get-Content release/RELEASE-NOTES.md -TotalCount 1).Trim()
+            $useNotes = if ($heading -eq "# HEIMDALL $tag") { 'true' } else { 'false' }
+          } else {
+            python scripts/check_documentation.py --version $tag.Substring(1)
+            if ($LASTEXITCODE -ne 0) { throw 'Release metadata mismatch. Merge the version manifest and notes on main before publishing; do not create tags manually.' }
+            $useNotes = 'true'
+          }
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "value=$($tag.Substring(1))" >> $env:GITHUB_OUTPUT
+          "use_notes_file=$useNotes" >> $env:GITHUB_OUTPUT
           $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
           $url = '${{ github.api_url }}/repos/${{ github.repository }}/releases/tags/' + $tag
           try {
@@ -202,11 +218,27 @@ jobs:
             exit 1
           fi
       - name: Publish tested artifacts
+        if: needs.preflight.outputs.use_notes_file == 'true'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.preflight.outputs.tag }}
           name: HEIMDALL ${{ needs.preflight.outputs.tag }}
           body_path: release/RELEASE-NOTES.md
+          files: release-assets/*
+          fail_on_unmatched_files: true
+          overwrite_files: false
+          draft: false
+          prerelease: false
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Publish tested artifacts (auto-generated notes)
+        if: needs.preflight.outputs.use_notes_file != 'true'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ needs.preflight.outputs.tag }}
+          name: HEIMDALL ${{ needs.preflight.outputs.tag }}
+          generate_release_notes: true
           files: release-assets/*
           fail_on_unmatched_files: true
           overwrite_files: false

@@ -78,6 +78,8 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn("overwrite_files: false", publish)
         self.assertNotIn("target_commitish:", workflow)
         self.assertLess(publish.index("Verify or create exact release tag"), publish.index("Publish tested artifacts"))
+        self.assertIn("git merge-base --is-ancestor HEAD refs/remotes/origin/main", workflow)
+        self.assertIn("generate_release_notes: true", publish)
 
     def test_invalid_version_fails(self):
         (self.root / "release/version.json").write_text('{"version":"1.1.1"}', encoding="utf-8")
